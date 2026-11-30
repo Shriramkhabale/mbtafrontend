@@ -2401,12 +2401,6 @@ export const generatePanCrIndividualPdf = async (rawData = {}, existingWin = nul
         setTimeout(() => { document.body.removeChild(link); }, 100);
       }
     }
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => { document.body.removeChild(link); }, 100);
     return true;
   } catch (err) {
     console.error('Error generating Individual PAN CR PDF:', err);
@@ -2534,13 +2528,13 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
 
     // Item 3: Office Address
     const off = data.officeAddress || data;
-    drawCenteredCells(cleanDist(off.flatNo || off.flatDoorBuilding || data.flatNo), 176.03, 841.89 - 297.5, 15.34, 25);
-    drawCenteredCells(cleanDist(off.roadStreet || off.roadStreetBlock || data.roadStreet), 176.03, 841.89 - 311.0, 15.34, 25);
-    drawCenteredCells(cleanDist(off.premises || off.postOffice || data.premises || data.postOffice), 175.97, 841.89 - 324.5, 15.34, 25);
-    drawCenteredCells(cleanDist(off.areaTaluka || off.areaLocality || data.areaTaluka), 176.03, 841.89 - 338.0, 15.34, 25);
-    drawCenteredCells(cleanDist(off.district || data.district), 176.03, 841.89 - 351.5, 15.34, 25);
+    drawCenteredCells(cleanDist(data.officeFlatNo || off.officeFlatNo || off.flatNo || off.flatDoorBuilding || data.flatNo), 176.03, 841.89 - 297.5, 15.34, 25);
+    drawCenteredCells(cleanDist(data.officeRoadStreet || off.officeRoadStreet || off.roadStreet || off.roadStreetBlock || data.roadStreet), 176.03, 841.89 - 311.0, 15.34, 25);
+    drawCenteredCells(cleanDist(data.officePostOffice || off.officePostOffice || off.premises || off.postOffice || data.premises || data.postOffice), 175.97, 841.89 - 324.5, 15.34, 25);
+    drawCenteredCells(cleanDist(data.officeAreaTaluka || off.officeAreaTaluka || off.areaTaluka || off.areaLocality || data.areaTaluka), 176.03, 841.89 - 338.0, 15.34, 25);
+    drawCenteredCells(cleanDist(data.officeDistrict || off.officeDistrict || off.district || data.district), 176.03, 841.89 - 351.5, 15.34, 25);
 
-    const offState = cleanDist(off.state || data.state);
+    const offState = cleanDist(data.officeState || off.officeState || off.state || data.state);
     if (offState) {
       page.drawText(String(offState).toUpperCase().slice(0, 15), {
         x: 136.44,
@@ -2550,14 +2544,14 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
         color: rgb(0, 0, 0),
       });
     }
-    page.drawText(String(cleanDist(off.country || data.country) || 'INDIA').toUpperCase(), {
+    page.drawText(String(cleanDist(data.officeCountry || off.officeCountry || off.country || data.country) || 'INDIA').toUpperCase(), {
       x: 286.63,
       y: 841.89 - 364.5,
       size: 6.5,
       font: fontBold,
       color: rgb(0, 0, 0),
     });
-    drawCenteredCells(cleanDist(off.pincode || data.pincode), 452.13, 841.89 - 364.5, 15.355, 7);
+    drawCenteredCells(cleanDist(data.officePincode || off.officePincode || off.pincode || data.pincode), 452.13, 841.89 - 364.5, 15.355, 7);
 
     // Item 4: Taxpayer Identification Number (TIN)
     drawCenteredCells(data.tin || data.taxpayerId || '', 265.04, 841.89 - 391.5, 14.74, 20);
@@ -2867,12 +2861,6 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
         setTimeout(() => { document.body.removeChild(link); }, 100);
       }
     }
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => { document.body.removeChild(link); }, 100);
     return true;
   } catch (err) {
     console.error('Error generating Non-Individual PAN CR PDF:', err);

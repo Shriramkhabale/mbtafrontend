@@ -539,13 +539,15 @@ export const generateForm93Pdf = async (
 
     // 6. Office Address
     const off = data.officeAddress || {};
-    const offFlat = off.flatNo || off.flatDoorBuilding || '';
-    const offRoad = off.roadStreet || off.roadStreetBlock || '';
-    const offPost = off.postOffice || off.premises || '';
-    const offArea = off.areaTaluka || off.areaLocality || '';
-    const offDist = (off.district && off.district !== 'SELECT') ? off.district : '';
-    const offState = (off.state && off.state !== 'PLEASE SELECT') ? off.state : '';
-    const offPin = String(off.pincode || '').replace(/\D/g, '').slice(0, 6);
+    const offFlat = off.flatNo || off.flatDoorBuilding || data.commFlatNo || data.officeFlatNo || '';
+    const offRoad = off.roadStreet || off.roadStreetBlock || data.commRoadStreet || data.officeRoadStreet || '';
+    const offPost = off.postOffice || off.premises || data.commPremises || data.officePremises || '';
+    const offArea = off.areaTaluka || off.areaLocality || data.commAreaTaluka || data.officeAreaTaluka || '';
+    const rawOffDist = off.district || data.commDistrict || data.officeDistrict || '';
+    const offDist = (rawOffDist && rawOffDist !== 'SELECT') ? rawOffDist : '';
+    const rawOffState = off.state || data.commState || data.officeState || '';
+    const offState = (rawOffState && rawOffState !== 'PLEASE SELECT') ? rawOffState : '';
+    const offPin = String(off.pincode || data.commPincode || data.officePincode || '').replace(/\D/g, '').slice(0, 6);
 
     if (offFlat || offRoad || offPost || offDist) {
       drawCells(page1, offFlat, 180.6, 385.1, 15.34, 25);
@@ -933,12 +935,6 @@ export const generateForm93Pdf = async (
         setTimeout(() => { document.body.removeChild(link); }, 100);
       }
     }
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => { document.body.removeChild(link); }, 100);
     return true;
   } catch (err) {
     console.error('Error generating Form 93 PDF:', err);
@@ -3191,12 +3187,6 @@ export const generateForm94Pdf = async (rawData = {}, existingWin = null) => {
         setTimeout(() => { document.body.removeChild(link); }, 100);
       }
     }
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => { document.body.removeChild(link); }, 100);
     return true;
   } catch (err) {
     console.error('Error generating Form 94 PDF:', err);

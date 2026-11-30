@@ -12,6 +12,7 @@
     "core-js": "^3.50.0",
     "core-js-pure": "^3.50.0",
     "html2canvas": "^1.4.1",
+    "jsbarcode": "^3.12.3",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",

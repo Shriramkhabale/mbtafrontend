@@ -116,7 +116,13 @@ export const PERMISSION_ALIASES = {
   'customer_management': 'crm.customer.access',
   'crmBank': 'crm.bank.access',
   'crmMoney': 'crm.money.access',
-  'crmEmployee': 'crm.employee.access'
+  'crmEmployee': 'crm.employee.access',
+
+  // Support Ticket Aliases
+  'supportTicket': 'supportTicket',
+  'support_ticket': 'supportTicket',
+  'raise_support_ticket': 'supportTicket',
+  'support': 'supportTicket'
 };
 
 // Map each module to its sub-permissions
@@ -394,6 +400,8 @@ export const hasUserAccess = (userOrPermissions, permissionId, userRole = null) 
 export const getPanTabPermissionKey = (tabId) => {
   if (!tabId) return 'panCard';
   const clean = String(tabId).replace(/^pan_/, '').toLowerCase().trim();
+  if (clean === 'photo_pdf_reducer' || clean === 'photopdfreducer') return 'pan.access';
+  if (clean === 'status_api' || clean === 'statusapi' || clean === 'pan.statusapi') return 'dyn.statusApi';
   if (clean === 'manual_new_pan' || clean === 'manualnew' || clean === 'pan.manualnew') return 'pan.manualNew';
   if (clean === 'epan_kyc' || clean === 'epankyc' || clean === 'pan.epankyc') return 'pan.epanKyc';
   if (clean === 'epan_correction_otp' || clean === 'epancorrectionotp' || clean === 'pan.epancorrectionotp') return 'pan.epanCorrectionOtp';

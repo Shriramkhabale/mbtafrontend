@@ -69,7 +69,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       try {
         const stored = JSON.parse(localStorage.getItem('user') || '{}');
         if (stored.employeeUid) return String(stored.employeeUid).trim();
-      } catch (_) {}
+      } catch (_) { }
     }
     return null;
   }, [user]);
@@ -95,7 +95,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         if (stored.employeeUid && currentEmployeeUid && stored.employeeUid.toLowerCase() === currentEmployeeUid.toLowerCase()) {
           if (stored.fullName || stored.name) return stored.fullName || stored.name;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     return currentEmployeeUid || 'Employee';
   }, [user, currentEmployeeUid, employees]);
@@ -133,7 +133,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         const rid = String(id).trim();
         return rid.includes('-EMP') ? rid.split('-EMP')[0].trim() : rid;
       }
-    } catch (_) {}
+    } catch (_) { }
     return 'MBTAR000010101';
   }, [user]);
 
@@ -143,15 +143,41 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
     return hasUserAccess(effectivePermissions, 'crm.task.add');
   }, [isEmployee, effectivePermissions]);
 
-  const canEditTask = useMemo(() => {
-    if (!isEmployee) return true;
-    return hasUserAccess(effectivePermissions, 'crm.task.edit');
-  }, [isEmployee, effectivePermissions]);
+  // Permission Helpers
+  const canUserEditTask = useCallback(
+    (task) => {
+      if (!task) return false;
+      if (isEmployee) {
+        if (!hasUserAccess(effectivePermissions, 'crm.task.edit')) return false;
+        const isAssigned =
+          (task.assignedEmployees && task.assignedEmployees.some((e) => e.employeeUid === currentEmployeeUid)) ||
+          task.assignedToUid === currentEmployeeUid;
+        const isCreator =
+          (task.createdBy && task.createdBy.uid === currentEmployeeUid) || task.createdByUid === currentEmployeeUid;
+        return Boolean(isAssigned || isCreator);
+      }
+      // Retailer: can only edit when involved in the task
+      const isCreator =
+        task.createdByRole === 'retailer' ||
+        task.createdBy?.role === 'retailer' ||
+        task.createdByUid === activeRetailerId ||
+        task.createdBy?.uid === activeRetailerId;
+      const isAssignee =
+        task.assignmentType === 'retailer' ||
+        task.assignmentType === 'myself' ||
+        task.assignedToUid === activeRetailerId;
+      return Boolean(isCreator || isAssignee);
+    },
+    [isEmployee, effectivePermissions, currentEmployeeUid, activeRetailerId]
+  );
 
-  const canDeleteTask = useMemo(() => {
-    if (isEmployee) return false; // Strictly only retailers can delete tasks
-    return true;
-  }, [isEmployee]);
+  const canUserDeleteTask = useCallback(
+    (task) => {
+      if (isEmployee) return false; // Strictly only retailers can delete tasks
+      return canUserEditTask(task);
+    },
+    [isEmployee, canUserEditTask]
+  );
 
   // Common Request Headers
   const getRequestHeaders = useCallback(() => {
@@ -408,8 +434,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       startTime: '',
       dueTime: '',
       priority: 'Medium',
-      assignmentType: 'myself',
-      assignedEmployeeUids: [],
+      assignmentType: isEmployee ? 'myself' : 'myself',
+      assignedEmployeeUids: isEmployee && currentEmployeeUid ? [currentEmployeeUid] : [],
       notes: '',
       reminderDateTime: ''
     });
@@ -420,6 +446,16 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
   // Open Edit Modal
   const handleOpenEditModal = (task) => {
     setEditingTask(task);
+    let aType = task.assignmentType || 'myself';
+    if (!isEmployee && aType === 'retailer') {
+      aType = 'myself';
+    }
+    let empUids = Array.isArray(task.assignedEmployees)
+      ? task.assignedEmployees.map((e) => e.employeeUid).filter(Boolean)
+      : [];
+    if (task.assignedToUid && !empUids.includes(task.assignedToUid) && task.assignedToUid.includes('-EMP')) {
+      empUids.push(task.assignedToUid);
+    }
     setFormData({
       title: task.title || '',
       description: task.description || '',
@@ -429,10 +465,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       startTime: task.startTime || '',
       dueTime: task.dueTime || '',
       priority: task.priority || 'Medium',
-      assignmentType: task.assignmentType || 'myself',
-      assignedEmployeeUids: Array.isArray(task.assignedEmployees)
-        ? task.assignedEmployees.map((e) => e.employeeUid)
-        : [],
+      assignmentType: aType,
+      assignedEmployeeUids: empUids,
       notes: task.notes || '',
       reminderDateTime: task.reminderDateTime ? task.reminderDateTime.slice(0, 16) : ''
     });
@@ -445,6 +479,20 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
     setViewingTask(task);
     setQuickStatus(task.workStatus || 'Not Started');
     setQuickRemarks('');
+    // Asynchronously fetch complete single task details to ensure freshest status, remarks, and creator info
+    if (task && (task.taskId || task._id)) {
+      apiFetch(`/api/crm/tasks/${task.taskId || task._id}`, {
+        headers: getRequestHeaders()
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data && data.success && data.task) {
+            setViewingTask(data.task);
+            setQuickStatus(data.task.workStatus || 'Not Started');
+          }
+        })
+        .catch((err) => console.warn('Could not fetch full task details:', err));
+    }
   };
 
   // Save Task (Create or Update)
@@ -463,8 +511,11 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
     if (formData.startDate && formData.dueDate && formData.dueDate < formData.startDate) {
       errors.dueDate = 'Due date cannot be earlier than start date';
     }
-    if (formData.assignmentType === 'employee' && (!formData.assignedEmployeeUids || formData.assignedEmployeeUids.length === 0)) {
-      errors.assignedEmployeeUids = 'Please select at least one employee';
+    if (formData.assignmentType === 'employee') {
+      const isSelfAssignment = isEmployee && formData.assignedEmployeeUids.length === 1 && formData.assignedEmployeeUids[0] === currentEmployeeUid;
+      if (!isSelfAssignment && (!formData.assignedEmployeeUids || formData.assignedEmployeeUids.length === 0)) {
+        errors.assignedEmployeeUids = 'Please select at least one employee';
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -474,9 +525,26 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
 
     setSavingTask(true);
     try {
+      let finalAssignmentType = formData.assignmentType;
+      let finalEmployeeUids = [...(formData.assignedEmployeeUids || [])];
+
+      if (isEmployee) {
+        if (formData.assignmentType === 'myself') {
+          finalAssignmentType = 'myself';
+          if (currentEmployeeUid && !finalEmployeeUids.includes(currentEmployeeUid)) {
+            finalEmployeeUids = [currentEmployeeUid];
+          }
+        } else if (formData.assignmentType === 'retailer') {
+          finalAssignmentType = 'retailer';
+          finalEmployeeUids = [];
+        }
+      }
+
       const payload = {
         retailerId: activeRetailerId,
-        ...formData
+        ...formData,
+        assignmentType: finalAssignmentType,
+        assignedEmployeeUids: finalEmployeeUids
       };
 
       let url = '/api/crm/tasks';
@@ -530,6 +598,14 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
   // Quick Status Update
   const handleUpdateStatus = async () => {
     if (!viewingTask || !quickStatus) return;
+    if (!canUserEditTask(viewingTask)) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'View Only',
+        text: 'You cannot update this task because you are not directly involved.'
+      });
+      return;
+    }
     setUpdatingStatus(true);
     try {
       const res = await apiFetch(`/api/crm/tasks/${viewingTask.taskId || viewingTask._id}/status`, {
@@ -572,11 +648,11 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
 
   // Delete Task
   const handleDeleteTask = async (task) => {
-    if (!canDeleteTask) {
+    if (!canUserDeleteTask(task)) {
       Swal.fire({
         icon: 'warning',
         title: 'Restricted',
-        text: 'Only the retailer has permission to delete tasks.'
+        text: 'You cannot delete this task because you are not directly involved.'
       });
       return;
     }
@@ -730,7 +806,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
           t.dueDate || '',
           t.dueTime || '',
           t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '',
-          t.createdByName || t.createdByRole || '',
+          t.createdByName || t.createdBy?.name || (t.createdByRole === 'employee' ? (t.createdByUid || 'Employee') : 'Retailer'),
           t.completedAt ? new Date(t.completedAt).toLocaleDateString() : '',
           t.completedByName || '',
           t.completionRemarks || '',
@@ -1132,9 +1208,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   return (
                     <div
                       key={cell.dateStr}
-                      className={`task-cal-day-cell ${cell.isCurrentMonth ? '' : 'outside-month'} ${
-                        cell.isToday ? 'is-today' : ''
-                      } ${isSelected ? 'is-selected' : ''}`}
+                      className={`task-cal-day-cell ${cell.isCurrentMonth ? '' : 'outside-month'} ${cell.isToday ? 'is-today' : ''
+                        } ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => setSelectedCalendarDay(cell.dateStr)}
                     >
                       <div className="task-cell-header">
@@ -1281,7 +1356,11 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                               {ev.priority}
                             </span>
                             <span className="task-meta-tag assignee">
-                              👤 {ev.assignmentType === 'employee' ? ev.assignedToName : 'Myself'}
+                              {ev.assignmentType === 'employee'
+                                ? `👔 ${ev.assignedToName || 'Employee'}`
+                                : ev.assignmentType === 'retailer'
+                                  ? `🏬 Retailer (${ev.assignedToUid || ev.retailerId || ''})`
+                                  : '👤 Retailer (Myself)'}
                             </span>
                           </div>
                         </div>
@@ -1349,7 +1428,11 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                         <h5 className="sidebar-task-title">{task.title}</h5>
                         <div className="sidebar-card-bottom">
                           <span className="sidebar-assignee">
-                            👤 {task.assignmentType === 'employee' ? task.assignedToName || 'Employee' : 'Myself'}
+                            {task.assignmentType === 'employee'
+                              ? `👔 ${task.assignedToName || 'Employee'}`
+                              : task.assignmentType === 'retailer'
+                                ? `🏬 Retailer (${task.assignedToUid || task.retailerId || ''})`
+                                : '👤 Retailer (Myself)'}
                           </span>
                           {task.isOverdue && <span className="sidebar-overdue-tag">Overdue</span>}
                         </div>
@@ -1513,13 +1596,15 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   <tbody>
                     {tasks.map((task) => {
                       const isOverdue = task.isOverdue;
-                      let assignedLabel = 'Myself';
+                      let assignedLabel = task.assignedToName || 'Retailer';
                       if (task.assignmentType === 'employee') {
                         if (Array.isArray(task.assignedEmployees) && task.assignedEmployees.length > 0) {
                           assignedLabel = task.assignedEmployees.map((e) => e.employeeName).join(', ');
                         } else if (task.assignedToName) {
                           assignedLabel = task.assignedToName;
                         }
+                      } else if (task.assignmentType === 'retailer') {
+                        assignedLabel = 'Retailer';
                       }
 
                       return (
@@ -1585,7 +1670,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                               >
                                 👁️
                               </button>
-                              {canEditTask && (
+                              {canUserEditTask(task) && (
                                 <button
                                   className="task-act-btn edit"
                                   onClick={() => handleOpenEditModal(task)}
@@ -1594,7 +1679,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                                   ✏️
                                 </button>
                               )}
-                              {canDeleteTask && (
+                              {canUserDeleteTask(task) && (
                                 <button
                                   className="task-act-btn delete"
                                   onClick={() => handleDeleteTask(task)}
@@ -1931,8 +2016,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                                           emp.completionRate >= 75
                                             ? '#10b981'
                                             : emp.completionRate >= 40
-                                            ? '#f59e0b'
-                                            : '#ef4444'
+                                              ? '#f59e0b'
+                                              : '#ef4444'
                                       }}
                                     ></div>
                                   </div>
@@ -1995,7 +2080,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 <div className="task-form-group full-width">
                   <label>Task Description</label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     placeholder="Detailed instructions or context for this assignment..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -2075,45 +2160,158 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   />
                 </div>
 
-                {!isEmployee && (
-                  <div className="task-form-group full-width assignment-box">
-                    <label className="assignment-label">Assignment</label>
-                    <div className="assignment-radio-group">
-                      <label className="assignment-radio">
-                        <input
-                          type="radio"
-                          name="assignmentType"
-                          value="myself"
-                          checked={formData.assignmentType === 'myself'}
-                          onChange={() => setFormData({ ...formData, assignmentType: 'myself', assignedEmployeeUids: [] })}
-                        />
-                        <span>Assign to Myself (Retailer)</span>
-                      </label>
-                      <label className="assignment-radio">
-                        <input
-                          type="radio"
-                          name="assignmentType"
-                          value="employee"
-                          checked={formData.assignmentType === 'employee'}
-                          onChange={() => setFormData({ ...formData, assignmentType: 'employee' })}
-                        />
-                        <span>Assign to Employee</span>
-                      </label>
-                    </div>
+                <div className="task-form-group full-width assignment-box">
+                  <label className="assignment-label">
+                    Assignment <span className="text-orange">*</span>
+                    <span className="assignment-subtext">
+                      {isEmployee
+                        ? 'Assign this task to the shop owner, yourself, or a team member'
+                        : 'Assign to yourself or delegate to your shop employees'}
+                    </span>
+                  </label>
+                  <div className="assignment-radio-group">
+                    {isEmployee ? (
+                      <>
+                        <label className="assignment-radio">
+                          <input
+                            type="radio"
+                            name="assignmentType"
+                            value="retailer"
+                            checked={formData.assignmentType === 'retailer'}
+                            onChange={() =>
+                              setFormData({
+                                ...formData,
+                                assignmentType: 'retailer',
+                                assignedEmployeeUids: []
+                              })
+                            }
+                          />
+                          <span>🏬 Assign to Retailer ({activeRetailerId})</span>
+                        </label>
+                        <label className="assignment-radio">
+                          <input
+                            type="radio"
+                            name="assignmentType"
+                            value="myself"
+                            checked={
+                              formData.assignmentType === 'myself' ||
+                              (formData.assignmentType === 'employee' &&
+                                formData.assignedEmployeeUids.length === 1 &&
+                                formData.assignedEmployeeUids[0] === currentEmployeeUid)
+                            }
+                            onChange={() =>
+                              setFormData({
+                                ...formData,
+                                assignmentType: 'myself',
+                                assignedEmployeeUids: currentEmployeeUid ? [currentEmployeeUid] : []
+                              })
+                            }
+                          />
+                          <span>👤 Assign to Myself ({currentEmployeeName})</span>
+                        </label>
+                        <label className="assignment-radio">
+                          <input
+                            type="radio"
+                            name="assignmentType"
+                            value="employee"
+                            checked={
+                              formData.assignmentType === 'employee' &&
+                              !(
+                                formData.assignedEmployeeUids.length === 1 &&
+                                formData.assignedEmployeeUids[0] === currentEmployeeUid
+                              )
+                            }
+                            onChange={() =>
+                              setFormData({
+                                ...formData,
+                                assignmentType: 'employee',
+                                assignedEmployeeUids: []
+                              })
+                            }
+                          />
+                          <span>👥 Assign to Other Employee(s)</span>
+                        </label>
+                      </>
+                    ) : (
+                      <>
+                        <label className="assignment-radio">
+                          <input
+                            type="radio"
+                            name="assignmentType"
+                            value="myself"
+                            checked={formData.assignmentType === 'myself'}
+                            onChange={() =>
+                              setFormData({
+                                ...formData,
+                                assignmentType: 'myself',
+                                assignedEmployeeUids: []
+                              })
+                            }
+                          />
+                          <span>👤 Assign to Myself (Retailer)</span>
+                        </label>
+                        <label className="assignment-radio">
+                          <input
+                            type="radio"
+                            name="assignmentType"
+                            value="employee"
+                            checked={formData.assignmentType === 'employee'}
+                            onChange={() =>
+                              setFormData({
+                                ...formData,
+                                assignmentType: 'employee'
+                              })
+                            }
+                          />
+                          <span>👥 Assign to Employee(s)</span>
+                        </label>
+                      </>
+                    )}
+                  </div>
 
-                    {formData.assignmentType === 'employee' && (
+                  {isEmployee && formData.assignmentType === 'retailer' && (
+                    <div className="assignment-selected-pill">
+                      <span>🏬 Assigned To:</span>
+                      <strong>Retailer / Shop Owner ({activeRetailerId})</strong>
+                    </div>
+                  )}
+
+                  {isEmployee &&
+                    (formData.assignmentType === 'myself' ||
+                      (formData.assignmentType === 'employee' &&
+                        formData.assignedEmployeeUids.length === 1 &&
+                        formData.assignedEmployeeUids[0] === currentEmployeeUid)) && (
+                      <div className="assignment-selected-pill">
+                        <span>👤 Assigned To:</span>
+                        <strong>
+                          {currentEmployeeName} ({currentEmployeeUid || 'You'})
+                        </strong>
+                      </div>
+                    )}
+
+                  {((!isEmployee && formData.assignmentType === 'employee') ||
+                    (isEmployee &&
+                      formData.assignmentType === 'employee' &&
+                      !(
+                        formData.assignedEmployeeUids.length === 1 &&
+                        formData.assignedEmployeeUids[0] === currentEmployeeUid
+                      ))) && (
                       <div className="employee-select-section">
-                        <label className="required-label">Select Employee(s):</label>
+                        <label className="required-label">Select Employee(s) to assign:</label>
                         {employees.length === 0 ? (
                           <p className="no-emp-msg">
-                            No active employees found under your shop. Please add an employee first in Employee Management.
+                            No active employees found under this shop.
                           </p>
                         ) : (
                           <div className="employee-checkbox-list">
                             {employees.map((emp) => {
                               const isChecked = formData.assignedEmployeeUids.includes(emp.employeeUid);
+                              const isCurrent = isEmployee && emp.employeeUid === currentEmployeeUid;
                               return (
-                                <label key={emp.employeeUid} className={`emp-check-item ${isChecked ? 'checked' : ''}`}>
+                                <label
+                                  key={emp.employeeUid}
+                                  className={`emp-check-item ${isChecked ? 'checked' : ''}`}
+                                >
                                   <input
                                     type="checkbox"
                                     checked={isChecked}
@@ -2121,19 +2319,28 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                                       if (e.target.checked) {
                                         setFormData({
                                           ...formData,
-                                          assignedEmployeeUids: [...formData.assignedEmployeeUids, emp.employeeUid]
+                                          assignedEmployeeUids: [
+                                            ...formData.assignedEmployeeUids,
+                                            emp.employeeUid
+                                          ]
                                         });
                                       } else {
                                         setFormData({
                                           ...formData,
-                                          assignedEmployeeUids: formData.assignedEmployeeUids.filter((id) => id !== emp.employeeUid)
+                                          assignedEmployeeUids: formData.assignedEmployeeUids.filter(
+                                            (id) => id !== emp.employeeUid
+                                          )
                                         });
                                       }
                                     }}
                                   />
                                   <div className="emp-check-info">
-                                    <span className="emp-check-name">{emp.fullName}</span>
-                                    <span className="emp-check-uid">{emp.employeeUid} ({emp.designation || 'Staff'})</span>
+                                    <span className="emp-check-name">
+                                      {emp.fullName} {isCurrent ? '(You)' : ''}
+                                    </span>
+                                    <span className="emp-check-uid">
+                                      {emp.employeeUid} ({emp.designation || 'Staff'})
+                                    </span>
                                   </div>
                                 </label>
                               );
@@ -2145,13 +2352,12 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                         )}
                       </div>
                     )}
-                  </div>
-                )}
+                </div>
 
-                <div className="task-form-group full-width">
+                <div className="task-form-group">
                   <label>Additional Notes / Checklist</label>
                   <textarea
-                    rows={2}
+                    rows={1}
                     placeholder="Reference links, phone numbers, notes or document numbers..."
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
@@ -2235,7 +2441,9 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                       ? Array.isArray(viewingTask.assignedEmployees) && viewingTask.assignedEmployees.length > 0
                         ? viewingTask.assignedEmployees.map((e) => `${e.employeeName} (${e.employeeUid})`).join(', ')
                         : viewingTask.assignedToName || 'Employee'
-                      : 'Retailer (Myself)'}
+                      : viewingTask.assignmentType === 'retailer'
+                        ? `Retailer (${viewingTask.assignedToUid || viewingTask.retailerId})`
+                        : 'Retailer (Myself)'}
                   </span>
                 </div>
                 <div className="meta-box">
@@ -2250,23 +2458,56 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 </div>
                 <div className="meta-box">
                   <span className="meta-label">Created By</span>
-                  <span className="meta-val">{viewingTask.createdByName || viewingTask.createdByRole || 'Retailer'}</span>
+                  <span className="meta-val">
+                    {(() => {
+                      const creatorName = viewingTask.createdByName || viewingTask.createdBy?.name;
+                      const creatorUid = viewingTask.createdByUid || viewingTask.createdBy?.uid;
+                      const creatorRole = viewingTask.createdByRole || viewingTask.createdBy?.role;
+
+                      if (creatorRole === 'employee' || (creatorUid && creatorUid.includes('-EMP'))) {
+                        if (creatorName && creatorUid && creatorName !== creatorUid) {
+                          return `${creatorName} (${creatorUid})`;
+                        }
+                        return creatorName || creatorUid || 'Employee';
+                      }
+
+                      if (creatorName && creatorName.toLowerCase() !== 'retailer') {
+                        return creatorUid ? `${creatorName} (${creatorUid})` : creatorName;
+                      }
+
+                      return `Retailer (${creatorUid || viewingTask.retailerId || 'Owner'})`;
+                    })()}
+                  </span>
+                </div>
+                {viewingTask.reminderDateTime && (
+                  <div className="meta-box">
+                    <span className="meta-label">Reminder Alert</span>
+                    <span className="meta-val">🔔 {viewingTask.reminderDateTime.replace('T', ' ')}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="detail-section">
+                <h4 className="detail-section-title">Description</h4>
+                <div className="detail-text-box">
+                  {viewingTask.description && viewingTask.description.trim() ? (
+                    viewingTask.description
+                  ) : (
+                    <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No detailed description provided.</span>
+                  )}
                 </div>
               </div>
 
-              {viewingTask.description && (
-                <div className="detail-section">
-                  <h4 className="detail-section-title">Description</h4>
-                  <div className="detail-text-box">{viewingTask.description}</div>
+              <div className="detail-section">
+                <h4 className="detail-section-title">Notes / Checklist</h4>
+                <div className="detail-text-box">
+                  {viewingTask.notes && viewingTask.notes.trim() ? (
+                    viewingTask.notes
+                  ) : (
+                    <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No additional notes or checklist.</span>
+                  )}
                 </div>
-              )}
-
-              {viewingTask.notes && (
-                <div className="detail-section">
-                  <h4 className="detail-section-title">Notes / Checklist</h4>
-                  <div className="detail-text-box">{viewingTask.notes}</div>
-                </div>
-              )}
+              </div>
 
               {viewingTask.workStatus === 'Completed' && (
                 <div className="detail-section completion-banner">
@@ -2286,44 +2527,55 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               )}
 
               {/* Status Updater Section */}
-              <div className="detail-section status-updater-card">
-                <h4 className="detail-section-title">Update Work Status</h4>
-                <div className="updater-row">
-                  <div className="updater-select-box">
-                    <label>Change Status:</label>
-                    <select
-                      value={quickStatus}
-                      onChange={(e) => setQuickStatus(e.target.value)}
-                      className="task-select"
+              {canUserEditTask(viewingTask) ? (
+                <div className="detail-section status-updater-card">
+                  <h4 className="detail-section-title">Update Work Status</h4>
+                  <div className="updater-row">
+                    <div className="updater-select-box">
+                      <label>Change Status:</label>
+                      <select
+                        value={quickStatus}
+                        onChange={(e) => setQuickStatus(e.target.value)}
+                        className="task-select"
+                      >
+                        {WORK_STATUSES.map((st) => (
+                          <option key={st.value} value={st.value}>
+                            {st.icon} {st.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="updater-input-box">
+                      <label>Progress Remarks / Completion Notes:</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Documents verified, awaiting customer signature..."
+                        value={quickRemarks}
+                        onChange={(e) => setQuickRemarks(e.target.value)}
+                        className="task-input"
+                      />
+                    </div>
+
+                    <button
+                      className="task-btn-primary update-btn"
+                      onClick={handleUpdateStatus}
+                      disabled={updatingStatus}
                     >
-                      {WORK_STATUSES.map((st) => (
-                        <option key={st.value} value={st.value}>
-                          {st.icon} {st.label}
-                        </option>
-                      ))}
-                    </select>
+                      {updatingStatus ? 'Updating...' : 'Save Status'}
+                    </button>
                   </div>
-
-                  <div className="updater-input-box">
-                    <label>Progress Remarks / Completion Notes:</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Documents verified, awaiting customer signature..."
-                      value={quickRemarks}
-                      onChange={(e) => setQuickRemarks(e.target.value)}
-                      className="task-input"
-                    />
-                  </div>
-
-                  <button
-                    className="task-btn-primary update-btn"
-                    onClick={handleUpdateStatus}
-                    disabled={updatingStatus}
-                  >
-                    {updatingStatus ? 'Updating...' : 'Save Status'}
-                  </button>
                 </div>
-              </div>
+              ) : (
+                <div className="detail-section status-updater-card" style={{ background: '#f8fafc', borderColor: '#e2e8f0', padding: '14px 18px', borderRadius: '10px' }}>
+                  <h4 className="detail-section-title" style={{ color: '#475569', marginBottom: '4px' }}>
+                    Work Status: <span className={`task-status-badge status-${(viewingTask.workStatus || '').replace(/\s+/g, '-').toLowerCase()}`} style={{ verticalAlign: 'middle', marginLeft: '6px' }}>{viewingTask.workStatus}</span>
+                  </h4>
+                  <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
+                    👁️ <em>View Only: You can monitor this task, but cannot edit or change status because you are not directly involved.</em>
+                  </p>
+                </div>
+              )}
 
               {/* Status History / Activity Log */}
               {Array.isArray(viewingTask.statusHistory) && viewingTask.statusHistory.length > 0 && (
@@ -2357,7 +2609,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
 
             <div className="task-modal-footer">
               <div className="footer-left">
-                {canDeleteTask && (
+                {canUserDeleteTask(viewingTask) && (
                   <button
                     className="task-btn-danger"
                     onClick={() => handleDeleteTask(viewingTask)}
@@ -2367,7 +2619,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 )}
               </div>
               <div className="footer-right">
-                {canEditTask && (
+                {canUserEditTask(viewingTask) && (
                   <button
                     className="task-btn-secondary"
                     onClick={() => {

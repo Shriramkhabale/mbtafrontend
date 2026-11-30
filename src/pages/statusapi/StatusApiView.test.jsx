@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import StatusApiView from './StatusApiView';
+import StatusApiView, { STATUS_API_SERVICES } from './StatusApiView';
 
 describe('StatusApiView', () => {
   const originalFetch = global.fetch;
@@ -19,13 +19,58 @@ describe('StatusApiView', () => {
     global.fetch = originalFetch;
   });
 
-  test('shows only the seven selected services and sends no API key from the browser', async () => {
+  test('displays all six individual service cards with correct names and badges', () => {
     render(<StatusApiView />);
-    expect(screen.getAllByRole('option')).toHaveLength(7);
+    
+    // Check all 6 cards exist by their exact labels
+    expect(screen.getByText('Aadhaar Card Details by OTP')).toBeInTheDocument();
+    expect(screen.getByText('Advance PAN Verification')).toBeInTheDocument();
+    expect(screen.getByText('Aadhaar Paperless Offline e-KYC')).toBeInTheDocument();
+    expect(screen.getByText('PAN-Aadhaar Link Status')).toBeInTheDocument();
+    expect(screen.getByText('India Post Tracking')).toBeInTheDocument();
+    expect(screen.getByText('Pro PAN Verification by PAN Number')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Choose a service'), {
-      target: { value: 'pro_pan_verification' }
-    });
+    // Check header and back navigation
+    expect(screen.getByText('Status API Services')).toBeInTheDocument();
+    expect(screen.getByText('Back to Pan Card Services')).toBeInTheDocument();
+  });
+
+  test('clicking an individual card automatically selects that service in the form dropdown', () => {
+    render(<StatusApiView />);
+
+    // Click on "Advance PAN Verification" card
+    fireEvent.click(screen.getByText('Advance PAN Verification'));
+
+    // Should now show the form view with "Advance PAN Verification" preselected
+    expect(screen.getByLabelText('Choose a service')).toHaveValue('advance_pan_verification');
+    expect(screen.getByText('Back to Status Services')).toBeInTheDocument();
+
+    // All 6 options should be in the dropdown
+    expect(screen.getAllByRole('option')).toHaveLength(6);
+  });
+
+  test('back navigation works from form to cards, and cards to parent page', () => {
+    const mockBack = jest.fn();
+    render(<StatusApiView onBack={mockBack} />);
+
+    // Click on "India Post Tracking" card
+    fireEvent.click(screen.getByText('India Post Tracking'));
+    expect(screen.getByLabelText('Choose a service')).toHaveValue('indiapost');
+
+    // Click Back to Status Services
+    fireEvent.click(screen.getByText('Back to Status Services'));
+    expect(screen.getByText('Status API Services')).toBeInTheDocument();
+    expect(screen.getByText('India Post Tracking')).toBeInTheDocument();
+
+    // Click Back to Pan Card Services
+    fireEvent.click(screen.getByText('Back to Pan Card Services'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('executes API request for selected service without sending client API key', async () => {
+    render(<StatusApiView initialServiceId="pro_pan_verification" />);
+
+    expect(screen.getByLabelText('Choose a service')).toHaveValue('pro_pan_verification');
     fireEvent.change(screen.getByLabelText('Request parameters'), {
       target: { value: '{"pan":"ABCDE1234F"}' }
     });
@@ -40,37 +85,6 @@ describe('StatusApiView', () => {
     expect(JSON.parse(request.body)).not.toHaveProperty('apikeyfill');
   });
 
-  test('shows a valid mobile plans example and explains provider failures', async () => {
-    global.fetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        success: true,
-        data: {
-          success: false,
-          response: { code: '103', text: 'Recharge plans not available for the specified operator, circle.' }
-        }
-      })
-    });
-
-    render(<StatusApiView />);
-    fireEvent.change(screen.getByLabelText('Choose a service'), {
-      target: { value: 'mobile_number_plans' }
-    });
-
-    const parameters = screen.getByLabelText('Request parameters');
-    expect(parameters).toHaveValue(JSON.stringify({ mobile_number: '' }, null, 2));
-    fireEvent.change(parameters, {
-      target: { value: '{"mobile_number":"9876543210"}' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Run service' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Recharge plans not available for the specified operator, circle.'
-    );
-    expect(screen.getByLabelText('Provider error details')).toHaveTextContent('"code": "103"');
-  });
-
   test('treats a failed provider status as a failure even when HTTP succeeds', async () => {
     global.fetch.mockResolvedValueOnce({
       ok: true,
@@ -81,7 +95,7 @@ describe('StatusApiView', () => {
       })
     });
 
-    render(<StatusApiView />);
+    render(<StatusApiView initialServiceId="aadhar_card_details_by_otp_api" />);
     fireEvent.change(screen.getByLabelText('Request parameters'), {
       target: { value: '{"uidno":"123456789012"}' }
     });
@@ -95,7 +109,7 @@ describe('StatusApiView', () => {
   });
 
   test('rejects malformed JSON before sending a request', async () => {
-    render(<StatusApiView />);
+    render(<StatusApiView initialServiceId="aadhar_card_details_by_otp_api" />);
     fireEvent.change(screen.getByLabelText('Request parameters'), {
       target: { value: '{7020181674}' }
     });
@@ -122,7 +136,7 @@ describe('StatusApiView', () => {
         json: async () => ({ success: true, data: { verified: true } })
       });
 
-    render(<StatusApiView />);
+    render(<StatusApiView initialServiceId="aadhar_card_details_by_otp_api" />);
     fireEvent.change(screen.getByLabelText('Request parameters'), {
       target: { value: '{"uidno":"123456789012"}' }
     });
