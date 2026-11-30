@@ -30,14 +30,18 @@ export default function AdminSupportTickets({ onStatsUpdate }) {
       if (priorityFilter !== 'All') q.append('priority', priorityFilter);
       if (categoryFilter !== 'All') q.append('category', categoryFilter);
 
-      const res = await fetch(`${API_URL}/api/support-tickets/admin/all?${q.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setTickets(data.tickets || []);
-        if (data.stats) {
-          setStats(data.stats);
-          if (typeof onStatsUpdate === 'function') {
-            onStatsUpdate(data.stats);
+      const targetBase = API_URL || (typeof window !== 'undefined' && window.location.hostname.includes('mbmitra.in') ? 'https://api.mbmitra.in' : '');
+      const res = await fetch(`${targetBase}/api/support-tickets/admin/all?${q.toString()}`);
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data && data.success) {
+          setTickets(data.tickets || []);
+          if (data.stats) {
+            setStats(data.stats);
+            if (typeof onStatsUpdate === 'function') {
+              onStatsUpdate(data.stats);
+            }
           }
         }
       }
@@ -64,7 +68,8 @@ export default function AdminSupportTickets({ onStatsUpdate }) {
     setIsUpdating(true);
     try {
       const adminName = localStorage.getItem('currentUser') || 'Admin';
-      const res = await fetch(`${API_URL}/api/support-tickets/admin/${selectedTicket.ticketId}/status`, {
+      const targetBase = API_URL || (typeof window !== 'undefined' && window.location.hostname.includes('mbmitra.in') ? 'https://api.mbmitra.in' : '');
+      const res = await fetch(`${targetBase}/api/support-tickets/admin/${selectedTicket.ticketId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -75,9 +80,14 @@ export default function AdminSupportTickets({ onStatsUpdate }) {
         })
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Failed to update ticket status.');
+      const contentType = res.headers.get('content-type') || '';
+      let data = null;
+      if (contentType.includes('application/json')) {
+        data = await res.json();
+      }
+
+      if (!res.ok || !data || !data.success) {
+        throw new Error((data && data.message) || 'Failed to update ticket status.');
       }
 
       Swal.fire({
