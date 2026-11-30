@@ -3064,10 +3064,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Manual New PAN
                       </span>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Application
                       </span>
                     </div>
@@ -3126,10 +3126,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Manual PAN
                       </span>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Correction & Reprint
                       </span>
                     </div>
@@ -3191,10 +3191,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         E-PAN KYC -
                       </span>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         New PAN
                       </span>
                     </div>
@@ -3254,10 +3254,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         E-PAN KYC -
                       </span>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Correction
                       </span>
                     </div>
@@ -3317,7 +3317,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         E-Sign New PAN
                       </span>
                     </div>
@@ -3378,10 +3378,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         E-Sign PAN
                       </span>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Correction
                       </span>
                     </div>
@@ -3441,7 +3441,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         Find PAN Card
                       </span>
                     </div>
@@ -3582,11 +3582,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                           {meta.icon}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                          <span style={{ fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {meta.line1}
                           </span>
                           {meta.line2 && (
-                            <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {meta.line2}
                             </span>
                           )}
