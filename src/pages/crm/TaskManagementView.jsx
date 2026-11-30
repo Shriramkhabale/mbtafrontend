@@ -69,7 +69,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       try {
         const stored = JSON.parse(localStorage.getItem('user') || '{}');
         if (stored.employeeUid) return String(stored.employeeUid).trim();
-      } catch (_) {}
+      } catch (_) { }
     }
     return null;
   }, [user]);
@@ -95,7 +95,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         if (stored.employeeUid && currentEmployeeUid && stored.employeeUid.toLowerCase() === currentEmployeeUid.toLowerCase()) {
           if (stored.fullName || stored.name) return stored.fullName || stored.name;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     return currentEmployeeUid || 'Employee';
   }, [user, currentEmployeeUid, employees]);
@@ -133,7 +133,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         const rid = String(id).trim();
         return rid.includes('-EMP') ? rid.split('-EMP')[0].trim() : rid;
       }
-    } catch (_) {}
+    } catch (_) { }
     return 'MBTAR000010101';
   }, [user]);
 
@@ -1208,9 +1208,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   return (
                     <div
                       key={cell.dateStr}
-                      className={`task-cal-day-cell ${cell.isCurrentMonth ? '' : 'outside-month'} ${
-                        cell.isToday ? 'is-today' : ''
-                      } ${isSelected ? 'is-selected' : ''}`}
+                      className={`task-cal-day-cell ${cell.isCurrentMonth ? '' : 'outside-month'} ${cell.isToday ? 'is-today' : ''
+                        } ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => setSelectedCalendarDay(cell.dateStr)}
                     >
                       <div className="task-cell-header">
@@ -2017,8 +2016,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                                           emp.completionRate >= 75
                                             ? '#10b981'
                                             : emp.completionRate >= 40
-                                            ? '#f59e0b'
-                                            : '#ef4444'
+                                              ? '#f59e0b'
+                                              : '#ef4444'
                                       }}
                                     ></div>
                                   </div>
@@ -2297,62 +2296,62 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                         formData.assignedEmployeeUids.length === 1 &&
                         formData.assignedEmployeeUids[0] === currentEmployeeUid
                       ))) && (
-                    <div className="employee-select-section">
-                      <label className="required-label">Select Employee(s) to assign:</label>
-                      {employees.length === 0 ? (
-                        <p className="no-emp-msg">
-                          No active employees found under this shop.
-                        </p>
-                      ) : (
-                        <div className="employee-checkbox-list">
-                          {employees.map((emp) => {
-                            const isChecked = formData.assignedEmployeeUids.includes(emp.employeeUid);
-                            const isCurrent = isEmployee && emp.employeeUid === currentEmployeeUid;
-                            return (
-                              <label
-                                key={emp.employeeUid}
-                                className={`emp-check-item ${isChecked ? 'checked' : ''}`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setFormData({
-                                        ...formData,
-                                        assignedEmployeeUids: [
-                                          ...formData.assignedEmployeeUids,
-                                          emp.employeeUid
-                                        ]
-                                      });
-                                    } else {
-                                      setFormData({
-                                        ...formData,
-                                        assignedEmployeeUids: formData.assignedEmployeeUids.filter(
-                                          (id) => id !== emp.employeeUid
-                                        )
-                                      });
-                                    }
-                                  }}
-                                />
-                                <div className="emp-check-info">
-                                  <span className="emp-check-name">
-                                    {emp.fullName} {isCurrent ? '(You)' : ''}
-                                  </span>
-                                  <span className="emp-check-uid">
-                                    {emp.employeeUid} ({emp.designation || 'Staff'})
-                                  </span>
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {formErrors.assignedEmployeeUids && (
-                        <span className="field-err">{formErrors.assignedEmployeeUids}</span>
-                      )}
-                    </div>
-                  )}
+                      <div className="employee-select-section">
+                        <label className="required-label">Select Employee(s) to assign:</label>
+                        {employees.length === 0 ? (
+                          <p className="no-emp-msg">
+                            No active employees found under this shop.
+                          </p>
+                        ) : (
+                          <div className="employee-checkbox-list">
+                            {employees.map((emp) => {
+                              const isChecked = formData.assignedEmployeeUids.includes(emp.employeeUid);
+                              const isCurrent = isEmployee && emp.employeeUid === currentEmployeeUid;
+                              return (
+                                <label
+                                  key={emp.employeeUid}
+                                  className={`emp-check-item ${isChecked ? 'checked' : ''}`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={(e) => {
+                                      if (e.target.checked) {
+                                        setFormData({
+                                          ...formData,
+                                          assignedEmployeeUids: [
+                                            ...formData.assignedEmployeeUids,
+                                            emp.employeeUid
+                                          ]
+                                        });
+                                      } else {
+                                        setFormData({
+                                          ...formData,
+                                          assignedEmployeeUids: formData.assignedEmployeeUids.filter(
+                                            (id) => id !== emp.employeeUid
+                                          )
+                                        });
+                                      }
+                                    }}
+                                  />
+                                  <div className="emp-check-info">
+                                    <span className="emp-check-name">
+                                      {emp.fullName} {isCurrent ? '(You)' : ''}
+                                    </span>
+                                    <span className="emp-check-uid">
+                                      {emp.employeeUid} ({emp.designation || 'Staff'})
+                                    </span>
+                                  </div>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {formErrors.assignedEmployeeUids && (
+                          <span className="field-err">{formErrors.assignedEmployeeUids}</span>
+                        )}
+                      </div>
+                    )}
                 </div>
 
                 <div className="task-form-group">

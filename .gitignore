@@ -11,6 +11,7 @@
 # production
 /build
 /frontend.zip
+*.zip
 
 # misc
 .DS_Store

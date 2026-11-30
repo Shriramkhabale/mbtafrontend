@@ -41,6 +41,8 @@ function App() {
             <Route path="/tools" element={<Dashboard />} />
             <Route path="/crm" element={<Dashboard />} />
             <Route path="/crm/*" element={<Dashboard />} />
+            <Route path="/support-ticket" element={<Dashboard />} />
+            <Route path="/raise-support-ticket" element={<Dashboard />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />
             <Route path="/etds-result" element={<ETDSResultPage />} />

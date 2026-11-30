@@ -17,6 +17,7 @@ import OfflineFormsManager from './OfflineFormsManager';
 import OfflineSubmissionsManager from './OfflineSubmissionsManager';
 import ServiceLogsPanel from './ServiceLogsPanel';
 import AdminCustomerManagement from './AdminCustomerManagement';
+import AdminSupportTickets from './AdminSupportTickets';
 
 const showCustomToast = (title, text = '', icon = 'success', duration = 5000) => {
   const existingContainer = document.getElementById('custom-app-toast-container');
@@ -144,6 +145,37 @@ const getApplicantDisplayFullName = (app) => {
   return cleanApplicantTitle(app.applicantName || '—');
 };
 
+const copySingleFieldValue = (label, value) => {
+  if (value === undefined || value === null || String(value).trim() === '' || String(value).trim() === '—') return;
+  const cleanVal = String(value).trim();
+  const onCopied = () => {
+    showCustomToast(`Copied ${label}`, cleanVal, 'success', 2200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cleanVal).then(onCopied).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = cleanVal;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      onCopied();
+    });
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = cleanVal;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    onCopied();
+  }
+};
+
 const copyApplicationDetailsToClipboard = (app) => {
   if (!app) return;
   const d = app.details || {};
@@ -154,42 +186,51 @@ const copyApplicationDetailsToClipboard = (app) => {
   const district = (d.district && d.district !== 'SELECT') ? d.district : (app.district || '—');
   const state = (d.state && d.state !== 'PLEASE SELECT') ? d.state : (app.state || 'MAHARASHTRA');
 
+  const formatDob = (v) => {
+    if (!v) return '—';
+    const s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const [y, m, day] = s.split('-');
+      return `${day}/${m}/${y}`;
+    }
+    return s;
+  };
+
   let text;
   if (isNonIndiv) {
     const entityName = d.entityName || app.applicantName || d.lastName || '—';
-    const incDate = d.dateOfIncorporation || app.dob || d.dob || '—';
+    const incDate = formatDob(d.dateOfIncorporation || app.dob || d.dob);
     const regNum = d.registrationNumber || d.cin || d.llpin || '—';
     const verName = d.verifierName || d.raName || app.fatherName || '—';
-    const verCap = d.verifierCapacity || d.designation || 'DIRECTOR';
+    const verCap = d.verifierCapacity || d.designation || d.designationofsignatory || 'DIRECTOR';
     const verPlace = d.verifierPlace || d.place || district || '—';
     const verDate = d.verifierDate || d.date || (app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—');
+    const officeAddr = [(d.officeAddress && d.officeAddress.flatNo) || d.flatNo, (d.officeAddress && d.officeAddress.premises) || d.premises, (d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet, (d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka, (d.officeAddress && d.officeAddress.district) || district, (d.officeAddress && d.officeAddress.state) || state, ((d.officeAddress && d.officeAddress.pincode) || d.pincode) ? `- ${(d.officeAddress && d.officeAddress.pincode) || d.pincode}` : ''].filter(Boolean).join(', ');
 
     text = [
       `=== PAN APPLICATION DETAILS (NON-INDIVIDUAL) ===`,
       `Ack Number: ${app.ackNumber || 'N/A'}`,
+      app.tid ? `Transaction ID (TID): ${app.tid}` : '',
+      (app.nsdlAckNo || app.nsdlReceiptNumber) ? `NSDL Ack No: ${app.nsdlAckNo || app.nsdlReceiptNumber}` : '',
       `Submitted By: ${app.userId || app.userMobile || 'Retailer'}`,
       `Status: ${(app.status || 'Submitted').toUpperCase()}`,
       `Service Type: ${app.applicationType || 'Manual New PAN'}`,
+      `Fee Amount: ₹${app.feeAmount || 107}`,
       `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}`,
       app.nsdlReceiptNumber ? `NSDL Receipt / Remark: ${app.nsdlReceiptNumber}` : '',
       app.adminRemarks ? `Admin Remarks: ${app.adminRemarks}` : '',
-      ``,
+      '',
       `--- ENTITY PARTICULARS ---`,
       `Category of Applicant: ${catStr || 'COMPANY'}`,
       `Name of Entity / Company / Firm: ${entityName}`,
       `Date of Incorporation: ${incDate}`,
       `Registration / CIN / LLPIN Number: ${regNum}`,
+      d.tin ? `TIN / GSTIN Number: ${d.tin}` : '',
       (app.panNumber || d.panNumber) ? `Existing PAN Number: ${app.panNumber || d.panNumber}` : '',
       `Mobile Number: ${app.mobileNumber || d.mobileNumber || '—'}`,
       `Email Address: ${app.email || d.email || '—'}`,
       `Source of Income: ${d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'BUSINESS / PROFESSION'}`,
-      ``,
-      `--- AUTHORIZED REPRESENTATIVE / SIGNATORY ---`,
-      `Authorized Signatory Name: ${verName}`,
-      `Capacity / Designation: ${verCap}`,
-      `Place: ${verPlace}`,
-      `Date: ${verDate}`,
-      ``,
+      '',
       `--- REGISTERED / OFFICE ADDRESS ---`,
       `Flat/Door/Block: ${(d.officeAddress && d.officeAddress.flatNo) || d.flatNo || '—'}`,
       `Building/Premises: ${(d.officeAddress && d.officeAddress.premises) || d.premises || '—'}`,
@@ -198,53 +239,128 @@ const copyApplicationDetailsToClipboard = (app) => {
       `District: ${(d.officeAddress && d.officeAddress.district) || district}`,
       `State: ${(d.officeAddress && d.officeAddress.state) || state}`,
       `Pincode: ${(d.officeAddress && d.officeAddress.pincode) || d.pincode || '—'}`,
+      `Full Office Address: ${officeAddr || '—'}`,
+      '',
+      `--- AO CODE DETAILS ---`,
+      `Area Code: ${d.aoAreaCode || 'MUM'} | AO Type: ${d.aoType || 'C'} | Range Code: ${d.aoRangeCode || '11'} | AO No: ${d.aoNo || '1'} | City: ${d.aoCity || district || 'MUMBAI'}`,
+      `Full AO Code: ${d.aoAreaCode || 'MUM'}-${d.aoType || 'C'}-${d.aoRangeCode || '11'}-${d.aoNo || '1'} (${d.aoCity || district || 'MUMBAI'})`,
+      '',
+      `--- DOCUMENTS / PROOFS ---`,
+      d.proofOfIdentity ? `Proof of Identity: ${d.proofOfIdentity}` : '',
+      d.proofOfAddress ? `Proof of Address: ${d.proofOfAddress}` : '',
+      d.proofOfIncorporation ? `Proof of Incorporation: ${d.proofOfIncorporation}` : '',
+      '',
+      `--- AUTHORIZED REPRESENTATIVE / SIGNATORY ---`,
+      `Authorized Signatory Name: ${verName}`,
+      `Capacity / Designation: ${verCap}`,
+      `Place: ${verPlace}`,
+      `Date: ${verDate}`,
       `===============================================`
     ].filter(line => line !== false && line !== undefined && line !== '').join('\n');
   } else {
-    const fullName = [d.firstName, d.middleName, d.lastName || app.applicantName].filter(Boolean).join(' ') || app.applicantName || '—';
-    const fatherName = app.fatherName || `${d.fatherFirstName || ''} ${d.fatherMiddleName || ''} ${d.fatherLastName || ''}`.trim() || '—';
-    const motherName = `${d.motherFirstName || ''} ${d.motherMiddleName || ''} ${d.motherLastName || ''}`.trim() || '—';
+    const fullName = [d.title || app.title, d.firstName, d.middleName, d.lastName || app.applicantName].filter(Boolean).join(' ') || app.applicantName || '—';
+    const fatherFullName = [d.fatherFirstName, d.fatherMiddleName, d.fatherLastName].filter(Boolean).join(' ') || app.fatherName || '—';
+    const motherFullName = [d.motherFirstName, d.motherMiddleName, d.motherLastName].filter(Boolean).join(' ') || '—';
+    const resAddress = [d.flatNo, d.premises, d.roadStreet, d.areaTaluka, d.postOffice, district, state, d.pincode ? `- ${d.pincode}` : ''].filter(Boolean).join(', ');
+    const commAddress = (!d.sameAsOfficeAddress && (d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo))) ? [d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo), d.commPremises || (d.officeAddress && d.officeAddress.premises), d.commRoadStreet || (d.officeAddress && d.officeAddress.roadStreet), d.commAreaTaluka || (d.officeAddress && d.officeAddress.areaTaluka), d.commDistrict || (d.officeAddress && d.officeAddress.district), d.commState || (d.officeAddress && d.officeAddress.state), (d.commPincode || (d.officeAddress && d.officeAddress.pincode)) ? `- ${(d.commPincode || (d.officeAddress && d.officeAddress.pincode))}` : ''].filter(Boolean).join(', ') : '';
 
     text = [
       `=== PAN APPLICATION DETAILS ===`,
       `Ack Number: ${app.ackNumber || 'N/A'}`,
+      app.tid ? `Transaction ID (TID): ${app.tid}` : '',
+      (app.nsdlAckNo || app.nsdlReceiptNumber) ? `NSDL Ack No: ${app.nsdlAckNo || app.nsdlReceiptNumber}` : '',
       `Submitted By: ${app.userId || app.userMobile || 'Retailer'}`,
       `Status: ${(app.status || 'Submitted').toUpperCase()}`,
       `Service Type: ${app.applicationType || 'Manual New PAN'}`,
+      `PAN Card Type: ${d.panType || app.panType || 'Physical PAN Card & e-PAN'}`,
+      `Category: ${catStr || 'INDIVIDUAL'}`,
+      `Fee Amount: ₹${app.feeAmount || 107}`,
       `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}`,
       app.nsdlReceiptNumber ? `NSDL Receipt / Remark: ${app.nsdlReceiptNumber}` : '',
       app.adminRemarks ? `Admin Remarks: ${app.adminRemarks}` : '',
-      ``,
+      '',
       `--- PERSONAL PARTICULARS ---`,
       `Title: ${d.title || app.title || 'SHRI'}`,
-      `Applicant Name: ${fullName}`,
+      `Full Name: ${fullName}`,
+      `First Name: ${d.firstName || '—'}`,
+      `Middle Name: ${d.middleName || '—'}`,
+      `Last Name: ${d.lastName || app.applicantName || '—'}`,
+      `Name as per Aadhaar / on Card: ${d.nameAsPerAadhaar || '—'}`,
       `Gender: ${app.gender || d.gender || 'Male'}`,
-      `Date of Birth: ${app.dob || d.dob || '—'}`,
+      `Date of Birth: ${formatDob(app.dob || d.dob)}`,
       `Aadhaar Number: ${app.aadhaarNumber || d.aadhaarNumber || '—'}`,
-      `Mobile Number: ${app.mobileNumber || '—'}`,
-      `Email Address: ${app.email || '—'}`,
-      ``,
+      (app.panNumber || d.panNumber) ? `Existing PAN Number: ${app.panNumber || d.panNumber}` : '',
+      `Mobile Number: ${app.mobileNumber || d.mobileNumber || '—'}`,
+      `Email Address: ${app.email || d.email || '—'}`,
+      `Source of Income: ${d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'Salary'}`,
+      d.addressType ? `Address Type for Communication: ${d.addressType}` : '',
+      d.parentToPrint ? `Parent's Name to be printed on Card: ${d.parentToPrint}` : '',
+      d.passportNumber ? `Passport Number: ${d.passportNumber}` : '',
+      '',
       `--- PARENTS DETAILS ---`,
-      `Father's Name: ${fatherName}`,
-      `Mother's Name: ${motherName}`,
-      ``,
+      `Single Parent: ${d.isSingleParent || 'NO'}`,
+      `Father's Full Name: ${fatherFullName}`,
+      d.fatherFirstName ? `Father's First Name: ${d.fatherFirstName}` : '',
+      d.fatherMiddleName ? `Father's Middle Name: ${d.fatherMiddleName}` : '',
+      d.fatherLastName ? `Father's Last Name: ${d.fatherLastName}` : '',
+      `Mother's Full Name: ${motherFullName}`,
+      d.motherFirstName ? `Mother's First Name: ${d.motherFirstName}` : '',
+      d.motherMiddleName ? `Mother's Middle Name: ${d.motherMiddleName}` : '',
+      d.motherLastName ? `Mother's Last Name: ${d.motherLastName}` : '',
+      '',
       `--- RESIDENCE ADDRESS ---`,
       `Flat/Door/Block: ${d.flatNo || '—'}`,
       `Building/Premises: ${d.premises || '—'}`,
       `Road/Street: ${d.roadStreet || '—'}`,
       `Area/Taluka: ${d.areaTaluka || '—'}`,
+      d.postOffice ? `Post Office: ${d.postOffice}` : '',
       `District: ${district}`,
       `State: ${state}`,
       `Pincode: ${d.pincode || '—'}`,
-      ``,
+      `Full Residence Address: ${resAddress || '—'}`,
+      commAddress ? [
+        '',
+        `--- OFFICE / COMMUNICATION ADDRESS ---`,
+        `Office Flat: ${d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo) || '—'}`,
+        `Office Building: ${d.commPremises || (d.officeAddress && d.officeAddress.premises) || '—'}`,
+        `Office Road: ${d.commRoadStreet || (d.officeAddress && d.officeAddress.roadStreet) || '—'}`,
+        `Office Area: ${d.commAreaTaluka || (d.officeAddress && d.officeAddress.areaTaluka) || '—'}`,
+        `Office District: ${d.commDistrict || (d.officeAddress && d.officeAddress.district) || '—'}`,
+        `Office State: ${d.commState || (d.officeAddress && d.officeAddress.state) || '—'}`,
+        `Office Pincode: ${d.commPincode || (d.officeAddress && d.officeAddress.pincode) || '—'}`,
+        `Full Office Address: ${commAddress}`
+      ].join('\n') : '',
+      '',
       `--- AO CODE DETAILS ---`,
       `Area Code: ${d.aoAreaCode || 'MUM'} | AO Type: ${d.aoType || 'C'} | Range Code: ${d.aoRangeCode || '11'} | AO No: ${d.aoNo || '1'} | City: ${d.aoCity || district || 'MUMBAI'}`,
+      `Full AO Code: ${d.aoAreaCode || 'MUM'}-${d.aoType || 'C'}-${d.aoRangeCode || '11'}-${d.aoNo || '1'} (${d.aoCity || district || 'MUMBAI'})`,
+      '',
+      `--- DOCUMENTS / PROOFS SUBMITTED ---`,
+      `Proof of Identity: ${d.proofOfIdentity || '—'}`,
+      `Proof of Address: ${d.proofOfAddress || '—'}`,
+      `Proof of Date of Birth: ${d.proofOfDob || '—'}`,
+      d.copyOfPan ? `Proof of PAN / Copy of PAN: ${d.copyOfPan}` : '',
+      (d.raFirstName || d.raLastName) ? [
+        '',
+        `--- REPRESENTATIVE ASSESSEE (RA) ---`,
+        `RA Name: ${[d.raTitle, d.raFirstName, d.raMiddleName, d.raLastName].filter(Boolean).join(' ')}`,
+        `RA Aadhaar: ${d.raAadhaarNumber || '—'}`,
+        `RA Mobile: ${d.raMobileNumber || '—'}`,
+        `RA Email: ${d.raEmail || '—'}`,
+        `RA Address: ${[d.raFlatNo, d.raRoadStreet, d.raAreaTaluka, d.raDistrict, d.raState, d.raPincode].filter(Boolean).join(', ')}`
+      ].join('\n') : '',
+      '',
+      `--- VERIFICATION ---`,
+      `Verifier Name: ${d.verifierName || fullName}`,
+      `Capacity: ${d.verifierCapacity || d.designationofsignatory || 'HIMSELF'}`,
+      `Place: ${d.verifierPlace || district || '—'}`,
+      `Date: ${d.verifierDate || (app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—')}`,
       `===============================`
-    ].filter(line => line !== false && line !== undefined).join('\n');
+    ].filter(line => line !== false && line !== undefined && line !== '').join('\n');
   }
 
   const showToast = () => {
-    showCustomToast('Details Copied!', 'All application details copied to clipboard.', 'success');
+    showCustomToast('All Details Copied!', 'Complete PAN application details copied to clipboard.', 'success');
   };
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -899,6 +1015,15 @@ const AdminPanel = () => {
       ]
     },
     {
+      id: 'supportTickets',
+      label: 'Support Tickets',
+      icon: '🎧',
+      subPermissions: [
+        { id: 'supportTickets.view', label: 'View & Manage Tickets', icon: '👁️' },
+        { id: 'supportTickets.resolve', label: 'Resolve & Update Status', icon: '✅' },
+      ]
+    },
+    {
       id: 'ledgerHistory',
       label: 'Ledger History',
       icon: '📒',
@@ -1462,6 +1587,8 @@ const AdminPanel = () => {
   const [newStatusRemarks, setNewStatusRemarks] = useState('');
   const [newReceiptFileUrl, setNewReceiptFileUrl] = useState('');
   const [newNsdlReceiptNumber, setNewNsdlReceiptNumber] = useState('');
+  const [newNsdlAckNo, setNewNsdlAckNo] = useState('');
+  const [newTid, setNewTid] = useState('');
   const [pdfTargetData, setPdfTargetData] = useState(null);
 
   const handleDownloadPdf = (app) => {
@@ -1534,11 +1661,18 @@ const AdminPanel = () => {
 
     const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (normalized.panNumber && !normalized.aadhaarNumber);
 
+    const pdfWin = window.open('about:blank', '_blank');
+    if (pdfWin) {
+      try {
+        pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF is prepared for viewing.</p></div></body></html>');
+      } catch (err) {}
+    }
+
     setTimeout(() => {
       if (isCorr) {
-        generatePanCrPdf(normalized);
+        generatePanCrPdf(normalized, 'pancr-pdf-container', pdfWin);
       } else {
-        generateForm49APdf(normalized);
+        generateForm49APdf(normalized, 'form93-pdf-container', pdfWin);
       }
     }, 200);
   };
@@ -1809,7 +1943,15 @@ const AdminPanel = () => {
   const [newsImages, setNewsImages] = useState([]);
   const [quickLinks, setQuickLinks] = useState([]);
   const [users, setUsers] = useState([]);
+  const [openSupportTicketsCount, setOpenSupportTicketsCount] = useState(0);
   const [marqueeInput, setMarqueeInput] = useState('WELCOME TO MB MITRA');
+
+  const handleSupportTicketStatsUpdate = (stats) => {
+    if (stats) {
+      const activeCount = Math.max(0, (stats.total || 0) - (stats.closed || 0));
+      setOpenSupportTicketsCount(activeCount);
+    }
+  };
 
   // States for Wallet Ledger History Reports
   const [ledgerTransactions, setLedgerTransactions] = useState([]);
@@ -1883,6 +2025,13 @@ const AdminPanel = () => {
         { name: 'state', label: 'STATE', type: 'select', options: ['PLEASE SELECT', ...ALL_INDIAN_STATES], required: true, formType: 'Form 93' },
         { name: 'district', label: 'TOWN/DISTRICT', type: 'select', options: ['SELECT', ...ALL_INDIAN_DISTRICTS], required: true, formType: 'Form 93' },
         { name: 'pincode', label: 'PINCODE', type: 'text', placeholder: 'PINCODE', required: true, formType: 'Form 93' },
+        { name: 'commFlatNo', label: 'OFFICE FLAT/DOOR/BLOCK NO', type: 'text', placeholder: 'OFFICE FLAT/DOOR/BLOCK NO', required: false, formType: 'Both' },
+        { name: 'commPremises', label: 'OFFICE PREMISES/BUILDING/VILLAGE', type: 'text', placeholder: 'OFFICE PREMISES/BUILDING/VILLAGE', required: false, formType: 'Both' },
+        { name: 'commRoadStreet', label: 'OFFICE ROAD/STREET/POST OFFICE', type: 'text', placeholder: 'OFFICE ROAD/STREET/POST OFFICE', required: false, formType: 'Both' },
+        { name: 'commAreaTaluka', label: 'OFFICE AREA/TALUKA/SUB DIVISION', type: 'text', placeholder: 'OFFICE AREA/TALUKA/SUB DIVISION', required: false, formType: 'Both' },
+        { name: 'commState', label: 'OFFICE STATE', type: 'select', options: ['PLEASE SELECT', ...ALL_INDIAN_STATES], required: false, formType: 'Both' },
+        { name: 'commDistrict', label: 'OFFICE TOWN/DISTRICT', type: 'select', options: ['SELECT', ...ALL_INDIAN_DISTRICTS], required: false, formType: 'Both' },
+        { name: 'commPincode', label: 'OFFICE PINCODE', type: 'text', placeholder: 'OFFICE PINCODE', required: false, formType: 'Both' },
         { name: 'proofOfIdentity', label: 'PROOF OF IDENTITY', type: 'select', options: PROOF_OF_IDENTITY_OPTIONS, required: true, formType: 'Form 93' },
         { name: 'proofOfAddress', label: 'PROOF OF ADDRESS', type: 'select', options: PROOF_OF_ADDRESS_OPTIONS, required: true, formType: 'Form 93' },
 
@@ -1973,6 +2122,14 @@ const AdminPanel = () => {
         { name: 'district', label: 'DISTRICT', type: 'select', options: ['SELECT', ...ALL_INDIAN_DISTRICTS], required: true, formType: 'Both' },
         { name: 'country', label: 'COUNTRY / REGION', type: 'text', placeholder: 'INDIA', required: true, formType: 'Both' },
         { name: 'pincode', label: 'PIN / ZIP CODE', type: 'text', placeholder: 'PIN / ZIP CODE', required: true, formType: 'Both' },
+        { name: 'officeFlatNo', label: 'OFFICE FLAT / DOOR / BUILDING', type: 'text', placeholder: 'OFFICE FLAT / DOOR / BUILDING', required: false, formType: 'Both' },
+        { name: 'officeRoadStreet', label: 'OFFICE ROAD / STREET / BLOCK / SECTOR', type: 'text', placeholder: 'OFFICE ROAD / STREET / BLOCK / SECTOR', required: false, formType: 'Both' },
+        { name: 'officePostOffice', label: 'OFFICE POST OFFICE', type: 'text', placeholder: 'OFFICE POST OFFICE', required: false, formType: 'Both' },
+        { name: 'officeAreaTaluka', label: 'OFFICE AREA / LOCALITY / TOWN / CITY', type: 'text', placeholder: 'OFFICE AREA / LOCALITY / TOWN / CITY', required: false, formType: 'Both' },
+        { name: 'officeState', label: 'OFFICE STATE / UNION TERRITORY', type: 'select', options: ['PLEASE SELECT', ...ALL_INDIAN_STATES], required: false, formType: 'Both' },
+        { name: 'officeDistrict', label: 'OFFICE DISTRICT', type: 'select', options: ['SELECT', ...ALL_INDIAN_DISTRICTS], required: false, formType: 'Both' },
+        { name: 'officeCountry', label: 'OFFICE COUNTRY / REGION', type: 'text', placeholder: 'INDIA', required: false, formType: 'Both' },
+        { name: 'officePincode', label: 'OFFICE PIN / ZIP CODE', type: 'text', placeholder: 'OFFICE PIN / ZIP CODE', required: false, formType: 'Both' },
 
         // Part B - Declarations & Proof Documents (Both & Form 94)
         { name: 'proofOfIdentity', label: 'PROOF OF IDENTITY', type: 'select', options: PROOF_OF_IDENTITY_OPTIONS, required: true, formType: 'Both' },
@@ -2520,6 +2677,25 @@ const AdminPanel = () => {
     }
   }, [activeTab, dynamicLinkMenusList]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Support ticket active count badge refresher (polls periodically so new retailer tickets show automatically)
+  useEffect(() => {
+    const fetchSupportTicketBadge = () => {
+      apiFetch('/api/support-tickets/admin/all?limit=1')
+        .then(r => r.json())
+        .then(data => {
+          if (data && data.stats) {
+            const activeCount = Math.max(0, (data.stats.total || 0) - (data.stats.closed || 0));
+            setOpenSupportTicketsCount(activeCount);
+          }
+        })
+        .catch(() => {});
+    };
+
+    fetchSupportTicketBadge();
+    const timer = setInterval(fetchSupportTicketBadge, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
 
   const fetchLedgerTransactions = async () => {
     setLedgerLoading(true);
@@ -3000,6 +3176,12 @@ const AdminPanel = () => {
     }
     load('/api/users', setUsers);
     load('/api/payment-requisitions', setPaymentRequisitions);
+    load('/api/support-tickets/admin/all?limit=1', data => {
+      if (data && data.stats) {
+        const activeCount = Math.max(0, (data.stats.total || 0) - (data.stats.closed || 0));
+        setOpenSupportTicketsCount(activeCount);
+      }
+    });
     load('/api/wallet-transactions/report', data => {
       if (Array.isArray(data)) {
         setLedgerTransactions(data);
@@ -3019,16 +3201,36 @@ const AdminPanel = () => {
             fields = defaultTabObj ? defaultTabObj.fields : [];
           }
           
-          // Ensure state and district fields have upper case labels and complete option lists
+          // Ensure state and district fields have upper case labels, clean office labels, and complete option lists
           fields = fields.map(f => {
-            if (f.name === 'state') {
-              return { ...f, label: (f.label && f.label !== 'state') ? f.label : 'STATE', options: ['PLEASE SELECT', ...ALL_INDIAN_STATES] };
+            if (f.name && (f.name.startsWith('comm') || f.name.startsWith('office'))) {
+              const cleanLabel = f.label ? f.label.replace(/\s*\(FORM 94\)/gi, '').trim() : f.label;
+              f = { ...f, label: cleanLabel, formType: 'Both' };
             }
-            if (f.name === 'district') {
-              return { ...f, label: (f.label && f.label !== 'district') ? f.label : 'TOWN/DISTRICT', options: ['SELECT', ...ALL_INDIAN_DISTRICTS] };
+            if (f.name === 'state' || f.name === 'commState' || f.name === 'officeState') {
+              const defaultLabel = f.name === 'state' ? 'STATE' : (f.name === 'officeState' ? 'OFFICE STATE / UNION TERRITORY' : 'OFFICE STATE');
+              return { ...f, label: (f.label && f.label !== 'state' && !f.label.includes('(FORM 94)')) ? f.label : defaultLabel, options: ['PLEASE SELECT', ...ALL_INDIAN_STATES] };
+            }
+            if (f.name === 'district' || f.name === 'commDistrict' || f.name === 'officeDistrict') {
+              const defaultLabel = f.name === 'district' ? 'TOWN/DISTRICT' : (f.name === 'officeDistrict' ? 'OFFICE DISTRICT' : 'OFFICE TOWN/DISTRICT');
+              return { ...f, label: (f.label && f.label !== 'district' && !f.label.includes('(FORM 94)')) ? f.label : defaultLabel, options: ['SELECT', ...ALL_INDIAN_DISTRICTS] };
             }
             return f;
           });
+
+          // Ensure default office address fields exist in manual_new_pan
+          if (defaultTabObj && Array.isArray(defaultTabObj.fields)) {
+            defaultTabObj.fields.forEach(defField => {
+              if (defField.name && defField.name.startsWith('comm') && !fields.some(f => f.name === defField.name)) {
+                const pinIdx = fields.findIndex(f => f.name === 'pincode');
+                if (pinIdx !== -1) {
+                  fields.splice(pinIdx + 1, 0, { ...defField });
+                } else {
+                  fields.push({ ...defField });
+                }
+              }
+            });
+          }
 
           return { ...tab, fields };
         });
@@ -3500,7 +3702,9 @@ const AdminPanel = () => {
           status: newStatusVal,
           adminRemarks: newStatusRemarks,
           receiptUrl: newReceiptFileUrl || undefined,
-          nsdlReceiptNumber: newNsdlReceiptNumber
+          nsdlReceiptNumber: newNsdlReceiptNumber,
+          nsdlAckNo: newNsdlAckNo,
+          tid: newTid
         })
       });
       const data = await res.json();
@@ -3516,6 +3720,8 @@ const AdminPanel = () => {
         setNewStatusRemarks('');
         setNewReceiptFileUrl('');
         setNewNsdlReceiptNumber('');
+        setNewNsdlAckNo('');
+        setNewTid('');
         fetchAll();
       } else {
         Toast.fire({ icon: 'error', title: data.message || 'Failed to update status' });
@@ -4817,6 +5023,7 @@ const AdminPanel = () => {
     { id: 'offlineServiceLogs', label: 'Offline Work Service Logs', icon: '📜', adminOnly: true },
     { id: 'offlineForms', label: 'Offline Form Manager', icon: '📑' },
     { id: 'walletRequests', label: 'Wallet Requests', icon: '💼' },
+    { id: 'supportTickets', label: 'Support Tickets', icon: '🎧' },
     { id: 'payInHistory', label: 'Pay-In History', icon: '📥' },
     { id: 'payOutHistory', label: 'Pay-Out History', icon: '📤' },
     { id: 'ledgerHistory', label: 'Ledger History', icon: '📒' },
@@ -4885,6 +5092,7 @@ const AdminPanel = () => {
 
   const standaloneItems = [
     { id: 'walletRequests', label: 'Wallet Requests', icon: '💼' },
+    { id: 'supportTickets', label: 'Support Tickets', icon: '🎧' },
     { id: 'users', label: 'User Management', icon: '👥' },
     { id: 'customerManagement', label: 'Customer Management', icon: '📇', adminOnly: true },
     { id: 'staffMembers', label: 'Staff Management', icon: '👔', adminOnly: true },
@@ -5259,7 +5467,11 @@ const AdminPanel = () => {
 
           {/* Standalone Items */}
           {standaloneItems.map(item => {
-            const pendingCount = item.id === 'users' ? users.filter(u => u.status === 'Pending').length : 0;
+            const pendingCount = item.id === 'users' 
+              ? users.filter(u => u.status === 'Pending').length 
+              : item.id === 'supportTickets'
+                ? openSupportTicketsCount
+                : 0;
             return (
               <button 
                 key={item.id} 
@@ -7520,8 +7732,8 @@ const AdminPanel = () => {
                     </div>
                   </div>
 
-                  {/* Summary Metric Pills & Refresh Button */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  {/* Summary Metric Cards & Refresh Button */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {(() => {
                       const allApps = panSubmissionsData.applications || [];
                       const activeApps = panRetailerFilter === 'All'
@@ -7529,23 +7741,98 @@ const AdminPanel = () => {
                         : allApps.filter(a => (a.userId || '').toLowerCase() === panRetailerFilter.toLowerCase());
 
                       const totalCnt = activeApps.length;
-                      const pendingCnt = activeApps.filter(a => (a.status || 'Submitted').toLowerCase() === 'submitted' || (a.status || '').toLowerCase() === 'in progress').length;
-                      const approvedCnt = activeApps.filter(a => (a.status || '').toLowerCase() === 'approved' || (a.status || '').toLowerCase() === 'completed').length;
-                      const rejectedCnt = activeApps.filter(a => (a.status || '').toLowerCase() === 'rejected').length;
+                      const pendingCnt = activeApps.filter(a => {
+                        const s = (a.status || 'Submitted').toLowerCase();
+                        return s === 'pending' || s === 'submitted' || s === 'in progress' || s === 'in process';
+                      }).length;
+                      const approvedCnt = activeApps.filter(a => {
+                        const s = (a.status || '').toLowerCase();
+                        return s === 'approved' || s === 'completed' || s === 'success';
+                      }).length;
+                      const onHoldCnt = activeApps.filter(a => {
+                        const s = (a.status || '').toLowerCase();
+                        return s === 'hold' || s === 'on hold' || s === 'annexure';
+                      }).length;
+                      const rejectedCnt = activeApps.filter(a => {
+                        const s = (a.status || '').toLowerCase();
+                        return s === 'rejected';
+                      }).length;
+                      const dispatchedCnt = activeApps.filter(a => {
+                        const s = (a.status || '').toLowerCase();
+                        return s === 'dispatch' || s === 'dispatched';
+                      }).length;
+
+                      const cardBaseStyle = {
+                        padding: '6px 12px',
+                        borderRadius: '9px',
+                        minWidth: '78px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
+                        transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                      };
 
                       return (
                         <>
-                          <div style={{ padding: '6px 14px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '20px', fontSize: '12px', color: '#334155' }}>
-                            Total Forms: <strong>{totalCnt}</strong>
+                          {/* TOTAL FORMS */}
+                          <div
+                            onClick={() => { setPanStatusFilter('All'); setPanPage(1); }}
+                            style={{ ...cardBaseStyle, background: '#f0f7ff', border: '1px solid #bfdbfe' }}
+                            title="Click to view All Forms"
+                          >
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>TOTAL FORMS</span>
+                            <span style={{ fontSize: '18px', fontWeight: 800, color: '#0284c7', lineHeight: 1.2, marginTop: '2px' }}>{totalCnt}</span>
                           </div>
-                          <div style={{ padding: '6px 14px', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: '20px', fontSize: '12px', color: '#92400e' }}>
-                            Pending/Submitted: <strong>{pendingCnt}</strong>
+
+                          {/* PENDING */}
+                          <div
+                            onClick={() => { setPanStatusFilter('Pending'); setPanPage(1); }}
+                            style={{ ...cardBaseStyle, background: '#fffbe6', border: '1px solid #fde68a' }}
+                            title="Click to filter Pending Forms"
+                          >
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>PENDING</span>
+                            <span style={{ fontSize: '18px', fontWeight: 800, color: '#d97706', lineHeight: 1.2, marginTop: '2px' }}>{pendingCnt}</span>
                           </div>
-                          <div style={{ padding: '6px 14px', background: '#dcfce7', border: '1px solid #86efac', borderRadius: '20px', fontSize: '12px', color: '#166534' }}>
-                            Approved: <strong>{approvedCnt}</strong>
+
+                          {/* APPROVED */}
+                          <div
+                            onClick={() => { setPanStatusFilter('Success'); setPanPage(1); }}
+                            style={{ ...cardBaseStyle, background: '#f0fdf4', border: '1px solid #bbf7d0' }}
+                            title="Click to filter Approved Forms"
+                          >
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>APPROVED</span>
+                            <span style={{ fontSize: '18px', fontWeight: 800, color: '#16a34a', lineHeight: 1.2, marginTop: '2px' }}>{approvedCnt}</span>
                           </div>
-                          <div style={{ padding: '6px 14px', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: '20px', fontSize: '12px', color: '#991b1b' }}>
-                            Rejected: <strong>{rejectedCnt}</strong>
+
+                          {/* ON HOLD */}
+                          <div
+                            onClick={() => { setPanStatusFilter('Hold'); setPanPage(1); }}
+                            style={{ ...cardBaseStyle, background: '#ecfeff', border: '1px solid #a5f3fc' }}
+                            title="Click to filter On Hold Forms"
+                          >
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>ON HOLD</span>
+                            <span style={{ fontSize: '18px', fontWeight: 800, color: '#0891b2', lineHeight: 1.2, marginTop: '2px' }}>{onHoldCnt}</span>
+                          </div>
+
+                          {/* REJECTED */}
+                          <div
+                            onClick={() => { setPanStatusFilter('Rejected'); setPanPage(1); }}
+                            style={{ ...cardBaseStyle, background: '#fef2f2', border: '1px solid #fecaca' }}
+                            title="Click to filter Rejected Forms"
+                          >
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>REJECTED</span>
+                            <span style={{ fontSize: '18px', fontWeight: 800, color: '#dc2626', lineHeight: 1.2, marginTop: '2px' }}>{rejectedCnt}</span>
+                          </div>
+
+                          {/* DISPATCHED */}
+                          <div
+                            onClick={() => { setPanStatusFilter('Dispatch'); setPanPage(1); }}
+                            style={{ ...cardBaseStyle, background: '#f5f3ff', border: '1px solid #ddd6fe' }}
+                            title="Click to filter Dispatched Forms"
+                          >
+                            <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>DISPATCHED</span>
+                            <span style={{ fontSize: '18px', fontWeight: 800, color: '#7c3aed', lineHeight: 1.2, marginTop: '2px' }}>{dispatchedCnt}</span>
                           </div>
                         </>
                       );
@@ -7553,7 +7840,8 @@ const AdminPanel = () => {
 
                     <button
                       onClick={fetchAll}
-                      style={{ padding: '8px 16px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 6px rgba(37,99,235,0.2)' }}
+                      style={{ padding: '8px 14px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '9px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 6px rgba(37,99,235,0.2)', height: '46px', whiteSpace: 'nowrap' }}
+                      title="Refresh Submissions"
                     >
                       🔄 Refresh
                     </button>
@@ -7740,7 +8028,7 @@ const AdminPanel = () => {
                         </div>
 
                         <div className="ledger-field-group">
-                          <label>Start Date</label>
+                          <label>From Date</label>
                           <input
                             type="date"
                             className="ledger-filter-input"
@@ -7750,7 +8038,7 @@ const AdminPanel = () => {
                         </div>
 
                         <div className="ledger-field-group">
-                          <label>End Date</label>
+                          <label>To Date</label>
                           <input
                             type="date"
                             className="ledger-filter-input"
@@ -7776,11 +8064,13 @@ const AdminPanel = () => {
                             value={panStatusFilter}
                             onChange={(e) => { setPanStatusFilter(e.target.value); setPanPage(1); }}
                           >
+                            <option value="In Process">In Process</option>
                             <option value="All">All Statuses</option>
-                            <option value="Submitted">Submitted</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Approved">Approved</option>
-                            <option value="Completed">Completed</option>
+                            <option value="Success">Success</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Hold">Hold</option>
+                            <option value="Annexure">Annexure</option>
+                            <option value="Dispatch">Dispatch</option>
                             <option value="Rejected">Rejected</option>
                           </select>
                         </div>
@@ -7869,19 +8159,29 @@ const AdminPanel = () => {
                   }
 
                   if (panStatusFilter !== 'All') {
-                    filtered = filtered.filter(app => (app.status || 'Submitted').toLowerCase() === panStatusFilter.toLowerCase());
+                    const pFilter = panStatusFilter.toLowerCase();
+                    filtered = filtered.filter(app => {
+                      const s = (app.status || 'Submitted').toLowerCase();
+                      if (pFilter === 'in process') return s === 'in process' || s === 'in progress' || s === 'submitted';
+                      if (pFilter === 'pending') return s === 'pending' || s === 'submitted';
+                      if (pFilter === 'success') return s === 'success' || s === 'approved' || s === 'completed';
+                      if (pFilter === 'hold') return s === 'hold';
+                      if (pFilter === 'annexure') return s === 'annexure';
+                      if (pFilter === 'dispatch') return s === 'dispatch';
+                      return s === pFilter;
+                    });
                   }
 
                   // Date range filter
                   if (panStartDate) {
                     const start = new Date(panStartDate);
                     start.setHours(0, 0, 0, 0);
-                    filtered = filtered.filter(app => new Date(app.createdAt) >= start);
+                    filtered = filtered.filter(app => new Date(app.createdAt || app.submittedDate || 0) >= start);
                   }
                   if (panEndDate) {
                     const end = new Date(panEndDate);
                     end.setHours(23, 59, 59, 999);
-                    filtered = filtered.filter(app => new Date(app.createdAt) <= end);
+                    filtered = filtered.filter(app => new Date(app.createdAt || app.submittedDate || 0) <= end);
                   }
 
                   // Specific month filter (YYYY-MM)
@@ -7897,6 +8197,9 @@ const AdminPanel = () => {
                     const q = panSearchQuery.toLowerCase();
                     filtered = filtered.filter(app =>
                       (app.ackNumber || '').toLowerCase().includes(q) ||
+                      (app.tid || '').toLowerCase().includes(q) ||
+                      (app.nsdlAckNo || '').toLowerCase().includes(q) ||
+                      (app.nsdlReceiptNumber || '').toLowerCase().includes(q) ||
                       (app.userId || '').toLowerCase().includes(q) ||
                       (app.applicantName || '').toLowerCase().includes(q) ||
                       getApplicantDisplayFullName(app).toLowerCase().includes(q) ||
@@ -7925,23 +8228,30 @@ const AdminPanel = () => {
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                           <thead>
                             <tr style={{ background: '#f8fafc', color: '#334155', borderBottom: '2px solid #e2e8f0', textAlign: 'left', position: 'sticky', top: 0, zIndex: 10 }}>
-                              <th style={{ padding: '10px 12px', fontWeight: 700 }}>Ack Number</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700 }}>User ID</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700 }}>Service Type</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700 }}>Applicant Name</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700 }}>Contact Info</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700 }}>Date Submitted</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center' }}>Status</th>
-                              <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center' }}>Actions</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Ack Number</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>TID</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>NSDL Ack No</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>User ID</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Service Type</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Applicant Name</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>DOB</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Contact Info</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Date Submitted</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Status</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Actions</th>
                             </tr>
                           </thead>
                           <tbody>
                             {paginated.map(app => {
                               const st = app.status || 'Submitted';
                               let stBg = '#fef9c3', stFg = '#854d0e';
-                              if (st === 'Approved' || st === 'Completed') { stBg = '#dcfce7'; stFg = '#166534'; }
-                              else if (st === 'Rejected') { stBg = '#fee2e2'; stFg = '#991b1b'; }
-                              else if (st === 'In Progress') { stBg = '#e0f2fe'; stFg = '#0369a1'; }
+                              if (st === 'Approved' || st === 'Completed' || st === 'Success') { stBg = '#ecfdf5'; stFg = '#059669'; }
+                              else if (st === 'Rejected') { stBg = '#fee2e2'; stFg = '#dc2626'; }
+                              else if (st === 'In Progress' || st === 'In Process') { stBg = '#eff6ff'; stFg = '#2563eb'; }
+                              else if (st === 'Hold') { stBg = '#ecfeff'; stFg = '#0891b2'; }
+                              else if (st === 'Annexure') { stBg = '#f1f5f9'; stFg = '#475569'; }
+                              else if (st === 'Dispatch') { stBg = '#f5f3ff'; stFg = '#7c3aed'; }
+                              else if (st === 'Pending') { stBg = '#fffbe6'; stFg = '#d97706'; }
 
                               return (
                                 <tr
@@ -7952,8 +8262,26 @@ const AdminPanel = () => {
                                   onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                   title="Click row to view full application details"
                                 >
-                                  <td style={{ padding: '10px 12px', fontWeight: 700, fontFamily: 'monospace', color: '#0f172a' }}>
+                                  <td style={{ padding: '10px 12px', fontWeight: 700, fontFamily: 'monospace', color: '#0f172a', whiteSpace: 'nowrap' }}>
                                     {app.ackNumber}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                                    {app.tid ? (
+                                      <span style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #86efac', padding: '2px 7px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 800, fontFamily: 'monospace' }} title={`Transaction ID: ${app.tid}`}>
+                                        {app.tid}
+                                      </span>
+                                    ) : (
+                                      <span style={{ color: '#94a3b8', fontSize: '12px' }}>—</span>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                                    {(app.nsdlAckNo || app.nsdlReceiptNumber) ? (
+                                      <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', padding: '2px 7px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 800, fontFamily: 'monospace' }} title={`NSDL Ack Number: ${app.nsdlAckNo || app.nsdlReceiptNumber}`}>
+                                        {app.nsdlAckNo || app.nsdlReceiptNumber}
+                                      </span>
+                                    ) : (
+                                      <span style={{ color: '#94a3b8', fontSize: '12px' }}>—</span>
+                                    )}
                                   </td>
                                   <td style={{ padding: '10px 12px', fontWeight: 600, color: '#1d4ed8' }}>
                                     <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, fontFamily: 'monospace' }}>
@@ -7978,7 +8306,18 @@ const AdminPanel = () => {
                                   </td>
                                   <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1e293b' }}>
                                     {getApplicantDisplayFullName(app)}
-                                    {app.dob && <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 400 }}>DOB: {app.dob}</div>}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', fontSize: '12px', color: '#334155', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                    {(() => {
+                                      const rawDob = app.dob || app.details?.dob || app.details?.dateOfBirth || app.details?.dateofbirth;
+                                      if (!rawDob) return '—';
+                                      const s = String(rawDob).trim();
+                                      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                                        const [y, m, d] = s.split('-');
+                                        return `${d}/${m}/${y}`;
+                                      }
+                                      return s;
+                                    })()}
                                   </td>
                                   <td style={{ padding: '10px 12px', color: '#475569' }}>
                                     <div>📞 {app.mobileNumber}</div>
@@ -8058,6 +8397,8 @@ const AdminPanel = () => {
                                             setNewStatusVal(app.status || 'Submitted');
                                             setNewStatusRemarks(app.adminRemarks || '');
                                             setNewNsdlReceiptNumber(app.nsdlReceiptNumber || app.ackNumber || '');
+                                            setNewNsdlAckNo(app.nsdlAckNo || app.nsdlReceiptNumber || '');
+                                            setNewTid(app.tid || '');
                                             setNewReceiptFileUrl('');
                                           }}
                                           style={{ padding: '5px 9px', background: '#8b5cf6', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 600 }}
@@ -8088,6 +8429,8 @@ const AdminPanel = () => {
                                               setNewStatusVal(app.status === 'Submitted' ? 'Approved' : (app.status || 'Approved'));
                                               setNewStatusRemarks(app.adminRemarks || '');
                                               setNewNsdlReceiptNumber(app.nsdlReceiptNumber || app.ackNumber || '');
+                                              setNewNsdlAckNo(app.nsdlAckNo || app.nsdlReceiptNumber || '');
+                                              setNewTid(app.tid || '');
                                               setNewReceiptFileUrl('');
                                             }}
                                             style={{ padding: '5px 9px', background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700 }}
@@ -8112,21 +8455,7 @@ const AdminPanel = () => {
                                         </button>
                                       )}
 
-                                      {/* Delete Application Button */}
-                                      {(userRole === 'admin') && (
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleAdminDeletePanApp(app);
-                                          }}
-                                          style={{ padding: '5px 9px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700 }}
-                                          title="Delete PAN application"
-                                        >
-                                          🗑️ Delete
-                                        </button>
-                                      )}
-
-                                    </div>
+                                      </div>
                                   </td>
                                 </tr>
                               );
@@ -8449,12 +8778,15 @@ const AdminPanel = () => {
                             if (f.formType === 'Form 94' || f.formType === 'Both') return true;
                             if (f.formType === 'Form 93') return false;
                             const name = f.name || '';
-                            return name.startsWith('comm') || name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
+                            if (name.startsWith('comm') || name.startsWith('office')) return true;
+                            return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
                           };
                           const isF93 = (f) => {
                             if (!f) return false;
                             if (f.formType === 'Form 93' || f.formType === 'Both') return true;
                             if (f.formType === 'Form 94') return false;
+                            const name = f.name || '';
+                            if (name.startsWith('comm') || name.startsWith('office')) return true;
                             return !isF94(f);
                           };
 
@@ -8751,12 +9083,15 @@ const AdminPanel = () => {
                             if (f.formType === 'Form 94' || f.formType === 'Both') return true;
                             if (f.formType === 'Form 93') return false;
                             const name = f.name || '';
-                            return name.startsWith('comm') || name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
+                            if (name.startsWith('comm') || name.startsWith('office')) return true;
+                            return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
                           };
                           const isF93 = (f) => {
                             if (!f) return false;
                             if (f.formType === 'Form 93' || f.formType === 'Both') return true;
                             if (f.formType === 'Form 94') return false;
+                            const name = f.name || '';
+                            if (name.startsWith('comm') || name.startsWith('office')) return true;
                             return !isF94(f);
                           };
 
@@ -8871,7 +9206,11 @@ const AdminPanel = () => {
                                           {/* Form Badge (Physical / Traditional Forms only) */}
                                           {isDualFormTab && (
                                             <td style={{ padding: '10px 14px' }}>
-                                              {isForm94Field ? (
+                                              {field.formType === 'Both' || (field.name && (field.name.startsWith('comm') || field.name.startsWith('office'))) ? (
+                                                <span style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
+                                                  🌐 Both Forms
+                                                </span>
+                                              ) : isForm94Field ? (
                                                 <span style={{ background: '#f3e8ff', color: '#9333ea', border: '1px solid #d8b4fe', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
                                                   🏢 Form 94
                                                 </span>
@@ -10511,6 +10850,15 @@ const AdminPanel = () => {
             />
           )}
 
+          {/* Support Tickets Tab */}
+          {activeTab === 'supportTickets' && (
+            <AdminSupportTickets
+              hasStaffActionAccess={hasStaffActionAccess}
+              userRole={userRole}
+              onStatsUpdate={handleSupportTicketStatsUpdate}
+            />
+          )}
+
           {/* Staff Management Tab (Admin Only) */}
           {activeTab === 'staffMembers' && userRole === 'admin' && (() => {
             const totalStaffCount = staffList.length;
@@ -11008,20 +11356,54 @@ const AdminPanel = () => {
       {/* MODAL: VIEW FULL APPLICATION DETAILS (ADMIN PANEL) WITH COPY OPTION */}
       {/* ========================================================================= */}
       {selectedPanAppForModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.85)', zIndex: 99999, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '24px 12px 12px 12px', backdropFilter: 'blur(4px)', overflowY: 'auto' }}>
-          <div style={{ background: '#1e293b', border: '1.5px solid #0284c7', borderRadius: '16px', width: '96%', maxWidth: '940px', maxHeight: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column', color: '#fff', boxShadow: '0 25px 60px rgba(0,0,0,0.7)', overflow: 'hidden' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0, 0, 0, 0.88)', zIndex: 99999, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '16px 12px', backdropFilter: 'blur(5px)', overflowY: 'auto' }}>
+          <div style={{ background: '#1e293b', border: '1.5px solid #0284c7', borderRadius: '16px', width: '98%', maxWidth: '1080px', maxHeight: 'calc(100vh - 32px)', display: 'flex', flexDirection: 'column', color: '#fff', boxShadow: '0 25px 60px rgba(0,0,0,0.75)', overflow: 'hidden' }}>
 
             {/* Fixed Header Bar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#0f172a', borderBottom: '1px solid rgba(255,255,255,0.1)', padding: '12px 20px', gap: '10px' }}>
-              <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#0f172a', borderBottom: '1px solid rgba(255,255,255,0.1)', padding: '12px 20px', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <h4 style={{ margin: 0, fontSize: '16px', color: '#38bdf8', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span>📋</span> <span>PAN Form Details</span>
-                  <span style={{ fontSize: '12px', background: 'rgba(2, 132, 199, 0.25)', border: '1px solid rgba(56, 189, 248, 0.4)', color: '#7dd3fc', padding: '2px 8px', borderRadius: '6px', fontWeight: '700' }}>
-                    ACK: {selectedPanAppForModal.ackNumber || 'N/A'}
-                  </span>
                 </h4>
-                <div style={{ fontSize: '11.5px', color: '#94a3b8', marginTop: '2px' }}>
-                  Submitted by Retailer: <strong style={{ color: '#e2e8f0' }}>{selectedPanAppForModal.userId || selectedPanAppForModal.userMobile || 'Retailer'}</strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  {selectedPanAppForModal.ackNumber && (
+                    <button
+                      type="button"
+                      onClick={() => copySingleFieldValue('ACK Number', selectedPanAppForModal.ackNumber)}
+                      title="Click to copy ACK Number"
+                      style={{ fontSize: '11.5px', background: 'rgba(2, 132, 199, 0.25)', border: '1px solid rgba(56, 189, 248, 0.45)', color: '#7dd3fc', padding: '2px 8px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <span>ACK: {selectedPanAppForModal.ackNumber}</span> <span>📋</span>
+                    </button>
+                  )}
+                  {selectedPanAppForModal.tid && (
+                    <button
+                      type="button"
+                      onClick={() => copySingleFieldValue('Transaction ID (TID)', selectedPanAppForModal.tid)}
+                      title="Click to copy TID"
+                      style={{ fontSize: '11.5px', background: 'rgba(34, 197, 94, 0.25)', border: '1px solid rgba(74, 222, 128, 0.45)', color: '#86efac', padding: '2px 8px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <span>TID: {selectedPanAppForModal.tid}</span> <span>📋</span>
+                    </button>
+                  )}
+                  {(selectedPanAppForModal.nsdlAckNo || selectedPanAppForModal.nsdlReceiptNumber) && (
+                    <button
+                      type="button"
+                      onClick={() => copySingleFieldValue('NSDL ACK NO', selectedPanAppForModal.nsdlAckNo || selectedPanAppForModal.nsdlReceiptNumber)}
+                      title="Click to copy NSDL Ack No"
+                      style={{ fontSize: '11.5px', background: 'rgba(59, 130, 246, 0.25)', border: '1px solid rgba(96, 165, 250, 0.45)', color: '#93c5fd', padding: '2px 8px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <span>NSDL ACK: {selectedPanAppForModal.nsdlAckNo || selectedPanAppForModal.nsdlReceiptNumber}</span> <span>📋</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => copySingleFieldValue('Retailer User ID', selectedPanAppForModal.userId || selectedPanAppForModal.userMobile || 'Retailer')}
+                    title="Click to copy Retailer User ID"
+                    style={{ fontSize: '11.5px', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.15)', color: '#e2e8f0', padding: '2px 8px', borderRadius: '6px', fontWeight: '600', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <span>Retailer: {selectedPanAppForModal.userId || selectedPanAppForModal.userMobile || 'Retailer'}</span> <span>📋</span>
+                  </button>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -11045,7 +11427,7 @@ const AdminPanel = () => {
                   }}
                   title="Copy all application details to clipboard"
                 >
-                  <span>📋</span> <span>Copy Details</span>
+                  <span>📋</span> <span>Copy All Details</span>
                 </button>
                 <button
                   type="button"
@@ -11053,14 +11435,15 @@ const AdminPanel = () => {
                   style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', width: '30px', height: '30px', borderRadius: '50%', cursor: 'pointer', fontSize: '16px', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.background = '#ef4444'}
                   onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+                  title="Close modal"
                 >
                   ✕
                 </button>
               </div>
             </div>
 
-            {/* Scrollable Body Content (Compact 2-Column Dashboard Layout) */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px' }}>
+            {/* Scrollable Body Content */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '12px' }}>
               {(() => {
                 const d = selectedPanAppForModal.details || {};
                 const catStr = String(d.category || selectedPanAppForModal.category || d.applicantStatus || selectedPanAppForModal.applicantStatus || '').toUpperCase();
@@ -11071,167 +11454,231 @@ const AdminPanel = () => {
                 const statusColor = appStatus === 'APPROVED' || appStatus === 'COMPLETED' ? '#10b981' : appStatus === 'REJECTED' ? '#ef4444' : '#f59e0b';
                 const statusBg = appStatus === 'APPROVED' || appStatus === 'COMPLETED' ? 'rgba(16, 185, 129, 0.15)' : appStatus === 'REJECTED' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.15)';
 
+                const district = (d.district && d.district !== 'SELECT') ? d.district : (selectedPanAppForModal.district || '—');
+                const state = (d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedPanAppForModal.state || 'MAHARASHTRA');
+
+                const formatDob = (v) => {
+                  if (!v) return '—';
+                  const s = String(v).trim();
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                    const [y, m, day] = s.split('-');
+                    return `${day}/${m}/${y}`;
+                  }
+                  return s;
+                };
+
+                const fullName = [d.title || selectedPanAppForModal.title, d.firstName, d.middleName, d.lastName || selectedPanAppForModal.applicantName].filter(Boolean).join(' ') || selectedPanAppForModal.applicantName || '—';
+                const fatherFullName = [d.fatherFirstName, d.fatherMiddleName, d.fatherLastName].filter(Boolean).join(' ') || selectedPanAppForModal.fatherName || '—';
+                const motherFullName = [d.motherFirstName, d.motherMiddleName, d.motherLastName].filter(Boolean).join(' ') || '—';
+                const resAddress = [d.flatNo, d.premises, d.roadStreet, d.areaTaluka, d.postOffice, district, state, d.pincode ? `- ${d.pincode}` : ''].filter(Boolean).join(', ');
+                const commAddress = (!d.sameAsOfficeAddress && (d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo))) ? [d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo), d.commPremises || (d.officeAddress && d.officeAddress.premises), d.commRoadStreet || (d.officeAddress && d.officeAddress.roadStreet), d.commAreaTaluka || (d.officeAddress && d.officeAddress.areaTaluka), d.commDistrict || (d.officeAddress && d.officeAddress.district), d.commState || (d.officeAddress && d.officeAddress.state), (d.commPincode || (d.officeAddress && d.officeAddress.pincode)) ? `- ${(d.commPincode || (d.officeAddress && d.officeAddress.pincode))}` : ''].filter(Boolean).join(', ') : '';
+
+                // Reusable Field Item with Click to Copy button
+                const renderField = (label, val, fullWidth = false, customCopyVal = null) => {
+                  const displayVal = (val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '—') ? String(val).trim() : '—';
+                  const hasValue = displayVal !== '—';
+                  const copyTarget = customCopyVal || displayVal;
+
+                  return (
+                    <div
+                      style={{
+                        gridColumn: fullWidth ? '1 / -1' : 'span 1',
+                        background: 'rgba(255, 255, 255, 0.035)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: '8px',
+                        padding: '6px 10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        minHeight: '44px',
+                        boxSizing: 'border-box',
+                        transition: 'all 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        if (hasValue) {
+                          e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.45)';
+                          e.currentTarget.style.background = 'rgba(2, 132, 199, 0.08)';
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
+                        e.currentTarget.style.background = 'rgba(255, 255, 255, 0.035)';
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ color: '#94a3b8', fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
+                          {label}
+                        </div>
+                        <div
+                          style={{
+                            color: hasValue ? '#f8fafc' : '#64748b',
+                            fontSize: '12px',
+                            fontWeight: '700',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: fullWidth ? 'normal' : 'nowrap',
+                            wordBreak: fullWidth ? 'break-word' : 'normal'
+                          }}
+                          title={hasValue ? displayVal : ''}
+                        >
+                          {displayVal}
+                        </div>
+                      </div>
+                      {hasValue && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            copySingleFieldValue(label, copyTarget);
+                          }}
+                          title={`Copy ${label}: ${copyTarget}`}
+                          style={{
+                            background: 'rgba(2, 132, 199, 0.2)',
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            color: '#38bdf8',
+                            borderRadius: '5px',
+                            padding: '3px 6px',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '2px',
+                            flexShrink: 0,
+                            transition: 'all 0.15s ease'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = '#0284c7';
+                            e.currentTarget.style.color = '#ffffff';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'rgba(2, 132, 199, 0.2)';
+                            e.currentTarget.style.color = '#38bdf8';
+                          }}
+                        >
+                          <span>📋</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                };
+
                 return (
                   <>
-                    {/* Top Status & Type Bar */}
-                    <div style={{ background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '8px 14px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ color: '#94a3b8', fontSize: '11.5px', fontWeight: '600' }}>Current Status:</span>
-                        <span style={{ background: statusBg, border: `1px solid ${statusColor}`, color: statusColor, padding: '2px 10px', borderRadius: '14px', fontWeight: '800', fontSize: '11.5px', letterSpacing: '0.4px' }}>
-                          {appStatus}
-                        </span>
-                        {selectedPanAppForModal.nsdlReceiptNumber && (
-                          <span style={{ background: 'rgba(245, 158, 11, 0.15)', border: '1px solid #f59e0b', color: '#fbbf24', padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: '700', fontFamily: 'monospace' }}>
-                            NSDL: {selectedPanAppForModal.nsdlReceiptNumber}
+                    {/* Top Status & Summary Bar */}
+                    <div style={{ background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, rgba(15, 23, 42, 0.5) 100%)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '10px 14px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ color: '#94a3b8', fontSize: '11px', fontWeight: '600' }}>Current Status:</span>
+                          <span style={{ background: statusBg, border: `1px solid ${statusColor}`, color: statusColor, padding: '3px 10px', borderRadius: '12px', fontWeight: '800', fontSize: '11.5px', letterSpacing: '0.4px' }}>
+                            {appStatus}
                           </span>
+                        </div>
+                        {selectedPanAppForModal.nsdlReceiptNumber && (
+                          <button
+                            type="button"
+                            onClick={() => copySingleFieldValue('NSDL Receipt / Remark', selectedPanAppForModal.nsdlReceiptNumber)}
+                            style={{ background: 'rgba(245, 158, 11, 0.15)', border: '1px solid #f59e0b', color: '#fbbf24', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', fontFamily: 'monospace', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                            title="Click to copy NSDL Receipt Number"
+                          >
+                            <span>NSDL: {selectedPanAppForModal.nsdlReceiptNumber}</span> <span>📋</span>
+                          </button>
                         )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ color: '#94a3b8', fontSize: '11px' }}>Service Type:</span>
+                          <strong style={{ color: '#38bdf8', background: 'rgba(2, 132, 199, 0.2)', padding: '2px 8px', borderRadius: '5px', fontSize: '11.5px' }}>
+                            {selectedPanAppForModal.applicationType || 'Manual New PAN'}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ color: '#94a3b8', fontSize: '11px' }}>Fee:</span>
+                          <strong style={{ color: '#4ade80', fontSize: '11.5px' }}>
+                            ₹{selectedPanAppForModal.feeAmount || 107}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ color: '#94a3b8', fontSize: '11px' }}>Submitted:</span>
+                          <span style={{ color: '#cbd5e1', fontSize: '11px' }}>
+                            {selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleString() : 'N/A'}
+                          </span>
+                        </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                         {selectedPanAppForModal.receiptUrl && (
                           <button
                             type="button"
                             onClick={() => window.open(selectedPanAppForModal.receiptUrl, '_blank')}
-                            style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)' }}
+                            style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '6px', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)' }}
                           >
                             📄 View Approved Receipt
                           </button>
                         )}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ color: '#94a3b8', fontSize: '11.5px' }}>Type:</span>
-                          <strong style={{ color: '#38bdf8', background: 'rgba(2, 132, 199, 0.2)', padding: '2px 8px', borderRadius: '5px', fontSize: '11.5px' }}>
-                            {selectedPanAppForModal.applicationType || 'Manual New PAN'}
-                          </strong>
-                        </div>
                       </div>
                     </div>
 
-                    {/* 2-Column Responsive Dashboard */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '10px' }}>
+                    {/* 2-Column Responsive Dashboard Layout */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '12px' }}>
                       {isNonIndiv ? (
                         <>
-                          {/* Non-Individual Left Column: Entity Particulars & Authorized Signatory */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {/* Left Column: Non-Individual Entity & Authorized Signatory */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {/* Entity Particulars Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                 <span>🏢</span> <span>Entity Particulars</span>
                               </h5>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: '#cbd5e1', fontSize: '12px' }}>
-                                <div style={{ gridColumn: 'span 2' }}><span style={{ color: '#94a3b8' }}>Entity Name:</span> <strong style={{ color: '#f8fafc' }}>{d.entityName || selectedPanAppForModal.applicantName || d.lastName || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Category:</span> <strong style={{ color: '#38bdf8' }}>{catStr || 'COMPANY'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Date of Incorp:</span> <strong style={{ color: '#f8fafc' }}>{d.dateOfIncorporation || selectedPanAppForModal.dob || d.dob || '—'}</strong></div>
-                                <div style={{ gridColumn: 'span 2' }}><span style={{ color: '#94a3b8' }}>Reg / CIN / LLPIN:</span> <strong style={{ color: '#f8fafc' }}>{d.registrationNumber || d.cin || d.llpin || '—'}</strong></div>
-                                {(selectedPanAppForModal.panNumber || d.panNumber) && (
-                                  <div><span style={{ color: '#94a3b8' }}>Existing PAN:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.panNumber || d.panNumber}</strong></div>
-                                )}
-                                <div><span style={{ color: '#94a3b8' }}>Mobile:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.mobileNumber || d.mobileNumber || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Email:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.email || d.email || '—'}</strong></div>
-                                <div style={{ gridColumn: 'span 2' }}><span style={{ color: '#94a3b8' }}>Income Source:</span> <strong style={{ color: '#f8fafc' }}>{d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'BUSINESS / PROFESSION'}</strong></div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Entity Name', d.entityName || selectedPanAppForModal.applicantName || d.lastName, true)}
+                                {renderField('Category', catStr || 'COMPANY')}
+                                {renderField('Date of Incorp', formatDob(d.dateOfIncorporation || selectedPanAppForModal.dob || d.dob))}
+                                {renderField('Reg / CIN / LLPIN', d.registrationNumber || d.cin || d.llpin)}
+                                {d.tin && renderField('TIN / GSTIN', d.tin)}
+                                {(selectedPanAppForModal.panNumber || d.panNumber) && renderField('Existing PAN', selectedPanAppForModal.panNumber || d.panNumber)}
+                                {renderField('Mobile Number', selectedPanAppForModal.mobileNumber || d.mobileNumber)}
+                                {renderField('Email Address', selectedPanAppForModal.email || d.email)}
+                                {renderField('Income Source', d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'BUSINESS / PROFESSION', true)}
                               </div>
                             </div>
 
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>✍️</span> <span>Authorized Signatory</span>
+                            {/* Authorized Signatory Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>✍️</span> <span>Authorized Signatory & Declaration</span>
                               </h5>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: '#cbd5e1', fontSize: '12px' }}>
-                                <div><span style={{ color: '#94a3b8' }}>Signatory Name:</span> <strong style={{ color: '#f8fafc' }}>{d.verifierName || d.raName || selectedPanAppForModal.fatherName || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Designation:</span> <strong style={{ color: '#f8fafc' }}>{d.verifierCapacity || d.designation || 'DIRECTOR'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Place:</span> <strong style={{ color: '#f8fafc' }}>{d.verifierPlace || d.place || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Date:</span> <strong style={{ color: '#f8fafc' }}>{d.verifierDate || d.date || '—'}</strong></div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Signatory Name', d.verifierName || d.raName || selectedPanAppForModal.fatherName)}
+                                {renderField('Capacity / Designation', d.verifierCapacity || d.designation || d.designationofsignatory || 'DIRECTOR')}
+                                {renderField('Verification Place', d.verifierPlace || d.place || district)}
+                                {renderField('Verification Date', d.verifierDate || d.date || (selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleDateString() : '—'))}
                               </div>
                             </div>
                           </div>
 
-                          {/* Non-Individual Right Column: Office Address & Seal/Signature */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {/* Right Column: Registered Office Address & AO Code */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {/* Registered Office Address */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                 <span>🏢</span> <span>Registered / Office Address</span>
                               </h5>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', color: '#cbd5e1', fontSize: '12px' }}>
-                                <div><span style={{ color: '#94a3b8' }}>Flat/Door:</span> <strong style={{ color: '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.flatNo) || d.flatNo || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Building:</span> <strong style={{ color: '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.premises) || d.premises || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Street:</span> <strong style={{ color: '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Area:</span> <strong style={{ color: '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>District:</span> <strong style={{ color: '#38bdf8' }}>{(d.officeAddress && d.officeAddress.district) || ((d.district && d.district !== 'SELECT') ? d.district : (selectedPanAppForModal.district || '—'))}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>State:</span> <strong style={{ color: '#38bdf8' }}>{(d.officeAddress && d.officeAddress.state) || ((d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedPanAppForModal.state || 'MAHARASHTRA'))}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Pincode:</span> <strong style={{ color: '#f8fafc' }}>{(d.officeAddress && d.officeAddress.pincode) || d.pincode || '—'}</strong></div>
-                              </div>
-                            </div>
-
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 6px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>🖼️</span> <span>Authorized Stamp & Signature</span>
-                              </h5>
-                              <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                                {(selectedPanAppForModal.signatureUrl || d.signatureUrl) && (
-                                  <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '3px' }}>Authorized Stamp / Signature</div>
-                                    <img src={selectedPanAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedPanAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '150px', height: '65px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer' }} title="Click to view full signature" />
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          {/* Individual Left Column: Personal Particulars & Parents */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {/* Personal Particulars */}
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>👤</span> <span>Personal Particulars</span>
-                              </h5>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: '#cbd5e1', fontSize: '12px' }}>
-                                <div><span style={{ color: '#94a3b8' }}>Title:</span> <strong style={{ color: '#f8fafc' }}>{d.title || selectedPanAppForModal.title || 'SHRI'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Gender:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.gender || d.gender || 'Male'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Last Name:</span> <strong style={{ color: '#f8fafc' }}>{d.lastName || selectedPanAppForModal.applicantName || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>DOB:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.dob || d.dob || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>First Name:</span> <strong style={{ color: '#f8fafc' }}>{d.firstName || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Aadhaar:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.aadhaarNumber || d.aadhaarNumber || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Middle Name:</span> <strong style={{ color: '#f8fafc' }}>{d.middleName || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Mobile:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.mobileNumber || '—'}</strong></div>
-                                <div style={{ gridColumn: 'span 2' }}><span style={{ color: '#94a3b8' }}>Email:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.email || '—'}</strong></div>
-                              </div>
-                            </div>
-
-                            {/* Parents Details */}
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>👨‍👩‍👦</span> <span>Parents Details</span>
-                              </h5>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: '#cbd5e1', fontSize: '12px' }}>
-                                <div><span style={{ color: '#94a3b8' }}>Father's Name:</span> <strong style={{ color: '#f8fafc' }}>{selectedPanAppForModal.fatherName || `${d.fatherFirstName || ''} ${d.fatherLastName || ''}`.trim() || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Mother's Name:</span> <strong style={{ color: '#f8fafc' }}>{`${d.motherFirstName || ''} ${d.motherLastName || ''}`.trim() || '—'}</strong></div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Individual Right Column: Address, AO Code & Attachments */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {/* Residence Address */}
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>🏠</span> <span>Residence Address</span>
-                              </h5>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', color: '#cbd5e1', fontSize: '12px' }}>
-                                <div><span style={{ color: '#94a3b8' }}>Flat/Door:</span> <strong style={{ color: '#e2e8f0' }}>{d.flatNo || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Building:</span> <strong style={{ color: '#e2e8f0' }}>{d.premises || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Street:</span> <strong style={{ color: '#e2e8f0' }}>{d.roadStreet || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Area:</span> <strong style={{ color: '#e2e8f0' }}>{d.areaTaluka || '—'}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>District:</span> <strong style={{ color: '#38bdf8' }}>{(d.district && d.district !== 'SELECT') ? d.district : (selectedPanAppForModal.district || '—')}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>State:</span> <strong style={{ color: '#38bdf8' }}>{(d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedPanAppForModal.state || 'MAHARASHTRA')}</strong></div>
-                                <div><span style={{ color: '#94a3b8' }}>Pincode:</span> <strong style={{ color: '#f8fafc' }}>{d.pincode || '—'}</strong></div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Flat/Door/Block', (d.officeAddress && d.officeAddress.flatNo) || d.flatNo)}
+                                {renderField('Building/Premises', (d.officeAddress && d.officeAddress.premises) || d.premises)}
+                                {renderField('Road/Street', (d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet)}
+                                {renderField('Area/Taluka', (d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka)}
+                                {renderField('District', (d.officeAddress && d.officeAddress.district) || district)}
+                                {renderField('State', (d.officeAddress && d.officeAddress.state) || state)}
+                                {renderField('Pincode', (d.officeAddress && d.officeAddress.pincode) || d.pincode)}
+                                {renderField('Full Office Address', [(d.officeAddress && d.officeAddress.flatNo) || d.flatNo, (d.officeAddress && d.officeAddress.premises) || d.premises, (d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet, (d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka, (d.officeAddress && d.officeAddress.district) || district, (d.officeAddress && d.officeAddress.state) || state, ((d.officeAddress && d.officeAddress.pincode) || d.pincode) ? `- ${(d.officeAddress && d.officeAddress.pincode) || d.pincode}` : ''].filter(Boolean).join(', '), true)}
                               </div>
                             </div>
 
                             {/* AO Code Details */}
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 6px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>🏢</span> <span>AO Code Details</span>
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>🏛️</span> <span>AO Code Details</span>
                               </h5>
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', textAlign: 'center' }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', textAlign: 'center', marginBottom: '8px' }}>
                                 <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
                                   <div style={{ fontSize: '10px', color: '#94a3b8' }}>Area</div>
                                   <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoAreaCode || 'MUM'}</strong>
@@ -11250,46 +11697,252 @@ const AdminPanel = () => {
                                 </div>
                                 <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
                                   <div style={{ fontSize: '10px', color: '#94a3b8' }}>City</div>
-                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoCity || d.district || 'MUMBAI'}</strong>
+                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoCity || district || 'MUMBAI'}</strong>
                                 </div>
+                              </div>
+                              {renderField('Full AO Code', `${d.aoAreaCode || 'MUM'}-${d.aoType || 'C'}-${d.aoRangeCode || '11'}-${d.aoNo || '1'} (${d.aoCity || district || 'MUMBAI'})`, true)}
+                            </div>
+
+                            {/* Attachments Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>🖼️</span> <span>Authorized Stamp & Signature</span>
+                              </h5>
+                              <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                {(selectedPanAppForModal.signatureUrl || d.signatureUrl) && (
+                                  <div style={{ textAlign: 'center' }}>
+                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '3px' }}>Authorized Stamp / Signature</div>
+                                    <img src={selectedPanAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedPanAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '150px', height: '65px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer' }} title="Click to view full signature" />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          {/* Left Column: Individual Applicant & Parents Details */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {/* Personal Particulars Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>👤</span> <span>Applicant Particulars</span>
+                              </h5>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Title', d.title || selectedPanAppForModal.title || 'SHRI')}
+                                {renderField('First Name', d.firstName)}
+                                {renderField('Middle Name', d.middleName)}
+                                {renderField('Last Name', d.lastName || selectedPanAppForModal.applicantName)}
+                                {renderField('Full Name', fullName, true)}
+                                {d.nameAsPerAadhaar && renderField('Name on Card / As per Aadhaar', d.nameAsPerAadhaar, true)}
+                                {renderField('Gender', selectedPanAppForModal.gender || d.gender || 'Male')}
+                                {renderField('Date of Birth (DOB)', formatDob(selectedPanAppForModal.dob || d.dob))}
+                                {renderField('Aadhaar Number', selectedPanAppForModal.aadhaarNumber || d.aadhaarNumber)}
+                                {(selectedPanAppForModal.panNumber || d.panNumber) && renderField('Existing PAN Number', selectedPanAppForModal.panNumber || d.panNumber)}
+                                {renderField('Mobile Number', selectedPanAppForModal.mobileNumber || d.mobileNumber)}
+                                {renderField('Email Address', selectedPanAppForModal.email || d.email)}
+                                {renderField('Category', catStr || 'INDIVIDUAL')}
+                                {renderField('PAN Card Type', d.panType || selectedPanAppForModal.panType || 'Physical PAN Card & e-PAN')}
+                                {renderField('Source of Income', d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'Salary', true)}
+                                {d.addressType && renderField('Address Type', d.addressType)}
+                                {d.parentToPrint && renderField('Parent on Card', d.parentToPrint)}
+                                {d.passportNumber && renderField('Passport Number', d.passportNumber)}
                               </div>
                             </div>
 
-                            {/* Photo & Signature Attachments */}
-                            <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              <h5 style={{ margin: '0 0 6px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            {/* Parents Details Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>👨‍👩‍👦</span> <span>Parents Details</span>
+                              </h5>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Single Parent', d.isSingleParent || 'NO')}
+                                {renderField("Father's First Name", d.fatherFirstName)}
+                                {renderField("Father's Middle Name", d.fatherMiddleName)}
+                                {renderField("Father's Last Name", d.fatherLastName)}
+                                {renderField("Father's Full Name", fatherFullName, true)}
+                                {renderField("Mother's First Name", d.motherFirstName)}
+                                {renderField("Mother's Middle Name", d.motherMiddleName)}
+                                {renderField("Mother's Last Name", d.motherLastName)}
+                                {renderField("Mother's Full Name", motherFullName, true)}
+                              </div>
+                            </div>
+
+                            {/* Verification Particulars Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>✍️</span> <span>Verification Particulars</span>
+                              </h5>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Verifier Name', d.verifierName || fullName)}
+                                {renderField('Capacity', d.verifierCapacity || d.designationofsignatory || 'HIMSELF')}
+                                {renderField('Verification Place', d.verifierPlace || district)}
+                                {renderField('Verification Date', d.verifierDate || (selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleDateString() : '—'))}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right Column: Address, AO Code, Proofs, Attachments */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {/* Residence Address Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>🏠</span> <span>Residence Address</span>
+                              </h5>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                {renderField('Flat/Door/Block', d.flatNo)}
+                                {renderField('Building/Premises', d.premises)}
+                                {renderField('Road/Street', d.roadStreet)}
+                                {renderField('Area/Taluka', d.areaTaluka)}
+                                {d.postOffice && renderField('Post Office', d.postOffice)}
+                                {renderField('District / City', district)}
+                                {renderField('State', state)}
+                                {renderField('Pincode', d.pincode)}
+                                {renderField('Country', d.country || 'INDIA')}
+                                {renderField('Full Residence Address', resAddress, true)}
+                              </div>
+                            </div>
+
+                            {/* Office Address Card (if filled/present) */}
+                            {(!d.sameAsOfficeAddress && (d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo))) && (
+                              <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                                <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <span>🏢</span> <span>Office / Communication Address</span>
+                                </h5>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                  {renderField('Office Flat/Door', d.commFlatNo || (d.officeAddress && d.officeAddress.flatNo))}
+                                  {renderField('Office Building', d.commPremises || (d.officeAddress && d.officeAddress.premises))}
+                                  {renderField('Office Road', d.commRoadStreet || (d.officeAddress && d.officeAddress.roadStreet))}
+                                  {renderField('Office Area', d.commAreaTaluka || (d.officeAddress && d.officeAddress.areaTaluka))}
+                                  {renderField('Office District', d.commDistrict || (d.officeAddress && d.officeAddress.district))}
+                                  {renderField('Office State', d.commState || (d.officeAddress && d.officeAddress.state))}
+                                  {renderField('Office Pincode', d.commPincode || (d.officeAddress && d.officeAddress.pincode))}
+                                  {renderField('Full Office Address', commAddress, true)}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* AO Code Details Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>🏛️</span> <span>AO Code Details</span>
+                              </h5>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', textAlign: 'center', marginBottom: '8px' }}>
+                                <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>Area</div>
+                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoAreaCode || 'MUM'}</strong>
+                                </div>
+                                <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>Type</div>
+                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoType || 'C'}</strong>
+                                </div>
+                                <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>Range</div>
+                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoRangeCode || '11'}</strong>
+                                </div>
+                                <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>AO No</div>
+                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoNo || '1'}</strong>
+                                </div>
+                                <div style={{ background: 'rgba(2, 132, 199, 0.15)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>City</div>
+                                  <strong style={{ color: '#38bdf8', fontSize: '12px' }}>{d.aoCity || district || 'MUMBAI'}</strong>
+                                </div>
+                              </div>
+                              {renderField('Full AO Code', `${d.aoAreaCode || 'MUM'}-${d.aoType || 'C'}-${d.aoRangeCode || '11'}-${d.aoNo || '1'} (${d.aoCity || district || 'MUMBAI'})`, true)}
+                            </div>
+
+                            {/* Submitted Proof Documents Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span>📑</span> <span>Proof Documents Submitted</span>
+                              </h5>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                  <div style={{ flex: 1 }}>
+                                    {renderField('Proof of Identity', d.proofOfIdentity, true)}
+                                  </div>
+                                  {d.proofOfIdentityUrl && (
+                                    <button type="button" onClick={() => window.open(d.proofOfIdentityUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                      👁️ View Doc
+                                    </button>
+                                  )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                  <div style={{ flex: 1 }}>
+                                    {renderField('Proof of Address', d.proofOfAddress, true)}
+                                  </div>
+                                  {d.proofOfAddressUrl && (
+                                    <button type="button" onClick={() => window.open(d.proofOfAddressUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                      👁️ View Doc
+                                    </button>
+                                  )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                  <div style={{ flex: 1 }}>
+                                    {renderField('Proof of Date of Birth', d.proofOfDob, true)}
+                                  </div>
+                                  {d.proofOfDobUrl && (
+                                    <button type="button" onClick={() => window.open(d.proofOfDobUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                      👁️ View Doc
+                                    </button>
+                                  )}
+                                </div>
+                                {d.copyOfPan && renderField('Proof of PAN / Copy of PAN', d.copyOfPan, true)}
+                              </div>
+                            </div>
+
+                            {/* Representative Assessee (RA) Card (if filled) */}
+                            {(d.raFirstName || d.raLastName) && (
+                              <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                                <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <span>👤</span> <span>Representative Assessee (RA)</span>
+                                </h5>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                  {renderField('RA Full Name', [d.raTitle, d.raFirstName, d.raMiddleName, d.raLastName].filter(Boolean).join(' '), true)}
+                                  {renderField('RA Aadhaar', d.raAadhaarNumber)}
+                                  {renderField('RA Mobile', d.raMobileNumber)}
+                                  {renderField('RA Email', d.raEmail)}
+                                  {renderField('RA Address', [d.raFlatNo, d.raRoadStreet, d.raAreaTaluka, d.raDistrict, d.raState, d.raPincode].filter(Boolean).join(', '), true)}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Photo & Signature Attachments Card */}
+                            <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                              <h5 style={{ margin: '0 0 10px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                 <span>🖼️</span> <span>Attachments</span>
                               </h5>
-                              <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                              <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
                                 {(selectedPanAppForModal.photoUrl || d.photoUrl) && (
                                   <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '3px' }}>Photo</div>
-                                    <img src={selectedPanAppForModal.photoUrl || d.photoUrl} alt="Photo" onClick={() => window.open(selectedPanAppForModal.photoUrl || d.photoUrl, '_blank')} style={{ width: '65px', height: '75px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer' }} title="Click to view full photo" />
+                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '4px' }}>Applicant Photo</div>
+                                    <img src={selectedPanAppForModal.photoUrl || d.photoUrl} alt="Photo" onClick={() => window.open(selectedPanAppForModal.photoUrl || d.photoUrl, '_blank')} style={{ width: '70px', height: '82px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }} title="Click to view full photo" />
                                   </div>
                                 )}
                                 {(selectedPanAppForModal.signatureUrl || d.signatureUrl) && (
                                   <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '3px' }}>Signature</div>
-                                    <img src={selectedPanAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedPanAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '120px', height: '50px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer' }} title="Click to view full signature" />
+                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '4px' }}>Applicant Signature</div>
+                                    <img src={selectedPanAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedPanAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '130px', height: '54px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }} title="Click to view full signature" />
                                   </div>
                                 )}
                                 {(d.raPhotoUrl || d.proofOfOtherUrl) && (
                                   <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '3px' }}>Guardian</div>
-                                    <img src={d.raPhotoUrl || d.proofOfOtherUrl} alt="RA Photo" onClick={() => window.open(d.raPhotoUrl || d.proofOfOtherUrl, '_blank')} style={{ width: '65px', height: '75px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #f97316', cursor: 'pointer' }} title="Click to view full photo" />
+                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginBottom: '4px' }}>Guardian Photo</div>
+                                    <img src={d.raPhotoUrl || d.proofOfOtherUrl} alt="RA Photo" onClick={() => window.open(d.raPhotoUrl || d.proofOfOtherUrl, '_blank')} style={{ width: '70px', height: '82px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #f97316', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }} title="Click to view full photo" />
                                   </div>
                                 )}
                               </div>
                             </div>
-
                           </div>
                         </>
                       )}
                     </div>
 
+                    {/* Additional Documents from Retailer */}
                     {(selectedPanAppForModal.additionalDocuments || []).length > 0 && (
-                      <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                        <h5 style={{ margin: '0 0 6px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                        <h5 style={{ margin: '0 0 8px 0', color: '#fb923c', fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span>📎</span> <span>Additional Documents from Retailer</span>
                         </h5>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -11319,15 +11972,16 @@ const AdminPanel = () => {
                   background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
                   color: '#ffffff',
                   border: 'none',
-                  padding: '8px 16px',
+                  padding: '8px 18px',
                   borderRadius: '6px',
                   fontWeight: '800',
                   cursor: 'pointer',
-                  fontSize: '12px',
+                  fontSize: '12.5px',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  boxShadow: '0 2px 8px rgba(245, 158, 11, 0.3)'
+                  boxShadow: '0 2px 8px rgba(245, 158, 11, 0.35)',
+                  transition: 'all 0.15s ease'
                 }}
                 title="Copy all application details to clipboard"
               >
@@ -11440,10 +12094,12 @@ const AdminPanel = () => {
                   onChange={(e) => setNewStatusVal(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '14px', background: '#fff' }}
                 >
-                  <option value="Submitted">Submitted (Pending)</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Completed">Completed</option>
+                  <option value="In Process">In Process</option>
+                  <option value="Success">Success</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Hold">Hold</option>
+                  <option value="Annexure">Annexure</option>
+                  <option value="Dispatch">Dispatch</option>
                   <option value="Rejected">Rejected</option>
                 </select>
               </div>
@@ -11459,6 +12115,61 @@ const AdminPanel = () => {
                   onChange={(e) => setNewStatusRemarks(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
+              </div>
+
+              {/* NSDL Ack No & TID Inputs */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                    NSDL Ack No
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter NSDL ack number..."
+                    value={newNsdlAckNo}
+                    onChange={(e) => {
+                      setNewNsdlAckNo(e.target.value);
+                      if (!newNsdlReceiptNumber) setNewNsdlReceiptNumber(e.target.value);
+                    }}
+                    maxLength={50}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      border: '1.5px solid #0284c7',
+                      borderRadius: '8px',
+                      fontSize: '13px',
+                      fontFamily: 'monospace',
+                      fontWeight: 700,
+                      color: '#0369a1',
+                      background: '#f0f9ff',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                    TID (Transaction ID)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter TID (e.g. 10 digits)..."
+                    value={newTid}
+                    onChange={(e) => setNewTid(e.target.value)}
+                    maxLength={30}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      border: '1.5px solid #16a34a',
+                      borderRadius: '8px',
+                      fontSize: '13px',
+                      fontFamily: 'monospace',
+                      fontWeight: 700,
+                      color: '#15803d',
+                      background: '#f0fdf4',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
               </div>
 
               {/* NSDL Receipt / Ack Slip Remark */}
@@ -11486,7 +12197,7 @@ const AdminPanel = () => {
                   }}
                 />
                 <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
-                  💡 This receipt number / remark will be sent to retailer and displayed under the <strong>NSDL RECEIPT</strong> column in their application history.
+                  💡 This receipt number / remark will be sent to retailer and displayed under the <strong>NSDL ACK NO / RECEIPT</strong> in their application history.
                 </span>
               </div>
 

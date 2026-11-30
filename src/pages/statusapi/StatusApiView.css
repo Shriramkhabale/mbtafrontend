@@ -1,32 +1,752 @@
 .status-api {
   box-sizing: border-box;
-  width: min(1120px, calc(100% - 32px));
-  margin: 24px auto;
-  padding: 28px;
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  background: #fff;
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 10px 14px 40px;
   color: #172033;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  animation: statusApiFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes statusApiFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .status-api--dark {
-  border-color: #334155;
-  background: #1e293b;
   color: #e2e8f0;
+}
+
+/* Top Navigation Bar */
+.status-api-nav-bar {
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.status-api-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 12px;
+  border: 1.5px solid #fed7aa;
+  background: #ffffff;
+  color: #ea580c;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.08);
+}
+
+.status-api-back-btn:hover {
+  background: #fff7ed;
+  border-color: #ea580c;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.22);
+  transform: translateX(-3px);
+}
+
+.status-api--dark .status-api-back-btn {
+  background: #1e293b;
+  border-color: rgba(249, 115, 22, 0.35);
+  color: #fb923c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.status-api--dark .status-api-back-btn:hover {
+  background: #0f172a;
+  border-color: #ea580c;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.35);
+}
+
+.status-api-gateway-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.status-api--dark .status-api-gateway-badge {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #4ade80;
+}
+
+.status-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7);
+  animation: pulseGreen 2s infinite;
+}
+
+.status-api--dark .status-pulse-dot {
+  background: #4ade80;
+  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+}
+
+@keyframes pulseGreen {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+/* Executive Hero Banner */
+.status-api-hero-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 45%, #fed7aa 100%);
+  border: 1.5px solid #fed7aa;
+  border-radius: 20px;
+  padding: 26px 32px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 24px -6px rgba(234, 88, 12, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.status-api--dark .status-api-hero-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border-color: rgba(249, 115, 22, 0.3);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.status-api-hero-decor {
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(234, 88, 12, 0.15) 0%, rgba(234, 88, 12, 0) 70%);
+  pointer-events: none;
+}
+
+.status-api--dark .status-api-hero-decor {
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.22) 0%, rgba(249, 115, 22, 0) 70%);
+}
+
+.status-api-hero-main {
+  flex: 1;
+  min-width: 280px;
+  z-index: 1;
+}
+
+.status-api-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: #ffffff;
+  border: 1px solid #fdba74;
+  border-radius: 99px;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  margin-bottom: 10px;
+}
+
+.status-api--dark .status-api-hero-pill {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.4);
+  color: #fb923c;
+}
+
+.status-api-hero-title {
+  margin: 0 0 8px 0;
+  font-size: 26px;
+  font-weight: 800;
+  color: #172033;
+  letter-spacing: -0.5px;
+  line-height: 1.25;
+}
+
+.status-api--dark .status-api-hero-title {
+  color: #f8fafc;
+}
+
+.status-api-hero-desc {
+  margin: 0;
+  color: #475569;
+  font-size: 13.5px;
+  line-height: 1.6;
+  max-width: 680px;
+}
+
+.status-api--dark .status-api-hero-desc {
+  color: #94a3b8;
+}
+
+.status-api-hero-features {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  z-index: 1;
+}
+
+.status-hero-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #ffffff;
+  border: 1.5px solid #fed7aa;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.08);
+  min-width: 170px;
+}
+
+.status-api--dark .status-hero-feature-item {
+  background: #131d32;
+  border-color: rgba(249, 115, 22, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.status-hero-feature-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.status-hero-feature-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.status-hero-feature-text strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #172033;
+  line-height: 1.3;
+}
+
+.status-api--dark .status-hero-feature-text strong {
+  color: #f8fafc;
+}
+
+.status-hero-feature-text small {
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.3;
+}
+
+.status-api--dark .status-hero-feature-text small {
+  color: #94a3b8;
+}
+
+/* Six Service Cards Grid */
+.status-service-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+
+@media (max-width: 1100px) {
+  .status-service-cards-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 11px;
+  }
+}
+
+@media (max-width: 768px) {
+  .status-service-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .status-service-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.status-service-card {
+  background: #ffffff;
+  border: 1.5px solid #fed7aa;
+  border-radius: 12px;
+  padding: 13px 14px 11px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.02);
+  position: relative;
+  overflow: hidden;
+}
+
+.status-api--dark .status-service-card {
+  background: #111a2e;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.status-card-top-beam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  opacity: 0.9;
+  transition: height 0.25s ease, opacity 0.25s ease;
+}
+
+.status-service-card:hover .status-card-top-beam {
+  height: 4px;
+  opacity: 1;
+}
+
+.status-service-card:hover {
+  transform: translateY(-4px);
+}
+
+.status-service-card:focus-visible {
+  outline: 3px solid #ea580c;
+  outline-offset: 2px;
+}
+
+.status-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.status-card-icon-wrap {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  border: 1.5px solid transparent;
+  flex-shrink: 0;
+}
+
+.status-card-icon-wrap svg {
+  width: 17px;
+  height: 17px;
+}
+
+.status-service-card:hover .status-card-icon-wrap {
+  transform: scale(1.08) rotate(-2deg);
+}
+
+.status-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border: 1px solid transparent;
+}
+
+.status-badge-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.status-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.status-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 4px 0;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+  transition: color 0.2s ease;
+}
+
+.status-api--dark .status-card-title {
+  color: #f8fafc;
+}
+
+.status-service-card:hover .status-card-title {
+  color: #ea580c;
+}
+
+.status-api--dark .status-service-card:hover .status-card-title {
+  color: #fb923c;
+}
+
+.status-card-desc {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.4;
+  margin: 0 0 8px 0;
+  flex-grow: 1;
+}
+
+.status-api--dark .status-card-desc {
+  color: #94a3b8;
+}
+
+/* Micro-Features */
+.status-card-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 9px;
+}
+
+.status-feature-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.status-api--dark .status-feature-tag {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+.status-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.status-api--dark .status-card-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.status-card-endpoint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.status-api--dark .status-card-endpoint-pill {
+  color: #94a3b8;
+}
+
+.status-endpoint-indicator {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.status-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #ea580c;
+  font-size: 11px;
+  font-weight: 800;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.status-card-action-arrow {
+  transition: transform 0.2s ease;
+}
+
+.status-service-card:hover .status-card-action {
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  color: #ffffff;
+  border-color: #ea580c;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.32);
+}
+
+.status-service-card:hover .status-card-action-arrow {
+  transform: translateX(4px);
+}
+
+.status-api--dark .status-card-action {
+  background: #1e293b;
+  border-color: rgba(249, 115, 22, 0.3);
+  color: #fb923c;
+}
+
+.status-api--dark .status-service-card:hover .status-card-action {
+  background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  color: #ffffff;
+  border-color: #ea580c;
+}
+
+/* ========================================================= */
+/* THEMES FOR 6 SERVICES                                     */
+/* ========================================================= */
+
+/* 1. Azure / Blue (Aadhaar Card Details by OTP) */
+.status-card--blue .status-card-top-beam {
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+}
+.status-icon--blue {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #bfdbfe;
+  color: #2563eb;
+}
+.status-service-card:hover.status-card--blue {
+  border-color: #3b82f6;
+  box-shadow: 0 16px 36px -8px rgba(37, 99, 235, 0.22);
+}
+.status-badge--blue {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.status-badge--blue .status-badge-dot {
+  background: #2563eb;
+}
+
+.status-api--dark .status-icon--blue {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(96, 165, 250, 0.3);
+  color: #60a5fa;
+}
+.status-api--dark .status-badge--blue {
+  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #93c5fd;
+}
+
+/* 2. Emerald / Green (Advance PAN Verification) */
+.status-card--emerald .status-card-top-beam {
+  background: linear-gradient(90deg, #059669, #34d399);
+}
+.status-icon--emerald {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #a7f3d0;
+  color: #059669;
+}
+.status-service-card:hover.status-card--emerald {
+  border-color: #10b981;
+  box-shadow: 0 16px 36px -8px rgba(5, 150, 105, 0.22);
+}
+.status-badge--emerald {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+.status-badge--emerald .status-badge-dot {
+  background: #059669;
+}
+
+.status-api--dark .status-icon--emerald {
+  background: rgba(5, 150, 105, 0.16);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #34d399;
+}
+.status-api--dark .status-badge--emerald {
+  background: rgba(5, 150, 105, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+
+/* 3. Indigo (Aadhaar Paperless Offline e-KYC) */
+.status-card--indigo .status-card-top-beam {
+  background: linear-gradient(90deg, #4f46e5, #818cf8);
+}
+.status-icon--indigo {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border-color: #c7d2fe;
+  color: #4f46e5;
+}
+.status-service-card:hover.status-card--indigo {
+  border-color: #6366f1;
+  box-shadow: 0 16px 36px -8px rgba(79, 70, 229, 0.22);
+}
+.status-badge--indigo {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+}
+.status-badge--indigo .status-badge-dot {
+  background: #4f46e5;
+}
+
+.status-api--dark .status-icon--indigo {
+  background: rgba(79, 70, 229, 0.16);
+  border-color: rgba(129, 140, 248, 0.3);
+  color: #818cf8;
+}
+.status-api--dark .status-badge--indigo {
+  background: rgba(79, 70, 229, 0.14);
+  border-color: rgba(129, 140, 248, 0.35);
+  color: #c7d2fe;
+}
+
+/* 4. Purple (PAN-Aadhaar Link Status) */
+.status-card--purple .status-card-top-beam {
+  background: linear-gradient(90deg, #7c3aed, #a78bfa);
+}
+.status-icon--purple {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  border-color: #ddd6fe;
+  color: #7c3aed;
+}
+.status-service-card:hover.status-card--purple {
+  border-color: #8b5cf6;
+  box-shadow: 0 16px 36px -8px rgba(124, 58, 237, 0.22);
+}
+.status-badge--purple {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #6d28d9;
+}
+.status-badge--purple .status-badge-dot {
+  background: #7c3aed;
+}
+
+.status-api--dark .status-icon--purple {
+  background: rgba(124, 58, 237, 0.16);
+  border-color: rgba(167, 139, 250, 0.3);
+  color: #a78bfa;
+}
+.status-api--dark .status-badge--purple {
+  background: rgba(124, 58, 237, 0.14);
+  border-color: rgba(167, 139, 250, 0.35);
+  color: #ddd6fe;
+}
+
+/* 5. Rose / Red (India Post Tracking) */
+.status-card--rose .status-card-top-beam {
+  background: linear-gradient(90deg, #e11d48, #fb7185);
+}
+.status-icon--rose {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border-color: #fecdd3;
+  color: #e11d48;
+}
+.status-service-card:hover.status-card--rose {
+  border-color: #f43f5e;
+  box-shadow: 0 16px 36px -8px rgba(225, 29, 72, 0.22);
+}
+.status-badge--rose {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+.status-badge--rose .status-badge-dot {
+  background: #e11d48;
+}
+
+.status-api--dark .status-icon--rose {
+  background: rgba(225, 29, 72, 0.16);
+  border-color: rgba(251, 113, 133, 0.3);
+  color: #fb7185;
+}
+.status-api--dark .status-badge--rose {
+  background: rgba(225, 29, 72, 0.14);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: #fecdd3;
+}
+
+/* 6. Orange (Pro PAN Verification by PAN Number) */
+.status-card--orange .status-card-top-beam {
+  background: linear-gradient(90deg, #ea580c, #fb923c);
+}
+.status-icon--orange {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fed7aa;
+  color: #ea580c;
+}
+.status-service-card:hover.status-card--orange {
+  border-color: #ea580c;
+  box-shadow: 0 16px 36px -8px rgba(234, 88, 12, 0.25);
+}
+.status-badge--orange {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+.status-badge--orange .status-badge-dot {
+  background: #ea580c;
+}
+
+.status-api--dark .status-icon--orange {
+  background: rgba(234, 88, 12, 0.16);
+  border-color: rgba(251, 146, 60, 0.3);
+  color: #fb923c;
+}
+.status-api--dark .status-badge--orange {
+  background: rgba(234, 88, 12, 0.14);
+  border-color: rgba(251, 146, 60, 0.35);
+  color: #fed7aa;
 }
 
 .status-api__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding-bottom: 22px;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 24px 28px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 45%, #fed7aa 100%);
+  border: 1.5px solid #fed7aa;
+  border-radius: 18px;
+  margin-bottom: 24px;
+  box-shadow: 0 6px 20px -4px rgba(234, 88, 12, 0.1);
 }
 
 .status-api--dark .status-api__header {
-  border-color: #334155;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border-color: rgba(249, 115, 22, 0.3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
 .status-api__eyebrow {
@@ -39,11 +759,19 @@
 .status-api__header h2 {
   margin: 6px 0;
   font-size: 26px;
+  font-weight: 800;
+  color: #172033;
+  letter-spacing: -0.4px;
+}
+
+.status-api--dark .status-api__header h2 {
+  color: #f8fafc;
 }
 
 .status-api__header p {
   margin: 0;
-  color: #64748b;
+  color: #475569;
+  font-size: 13.5px;
 }
 
 .status-api--dark .status-api__header p,
@@ -55,28 +783,41 @@
 .status-api__security {
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 260px;
-  padding: 10px 12px;
-  border: 1px solid #dbeafe;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: #475569;
+  gap: 10px;
+  max-width: 280px;
+  padding: 10px 14px;
+  border: 1px solid #fdba74;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #9a3412;
   font-size: 12px;
-  line-height: 1.5;
+  font-weight: 700;
+  line-height: 1.45;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.08);
 }
 
 .status-api--dark .status-api__security {
-  border-color: #334155;
-  background: #0f172a;
-  color: #cbd5e1;
+  border-color: rgba(249, 115, 22, 0.35);
+  background: #131d32;
+  color: #fdba74;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .status-api__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 24px;
-  padding-top: 24px;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 26px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1.5px solid #fed7aa;
+  border-radius: 20px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.status-api--dark .status-api__layout {
+  background: #111a2e;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
 }
 
 .status-api__form {

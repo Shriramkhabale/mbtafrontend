@@ -48,6 +48,13 @@ export const Form49ADirectEditModal = ({ selectedPanAppDetails, onClose, onSaveS
         district: d.district || '',
         state: d.state || 'MAHARASHTRA',
         pincode: d.pincode || '',
+        commFlatNo: d.commFlatNo || d.officeFlatNo || '',
+        commPremises: d.commPremises || d.officePremises || '',
+        commRoadStreet: d.commRoadStreet || d.officeRoadStreet || '',
+        commAreaTaluka: d.commAreaTaluka || d.officeAreaTaluka || '',
+        commDistrict: d.commDistrict || d.officeDistrict || '',
+        commState: d.commState || d.officeState || 'MAHARASHTRA',
+        commPincode: d.commPincode || d.officePincode || '',
         commAddress: d.commAddress || 'RESIDENCE',
         mobileNumber: app.mobileNumber || d.mobileNumber || '',
         email: app.email || d.email || '',
@@ -562,6 +569,46 @@ export const Form49ADirectEditModal = ({ selectedPanAppDetails, onClose, onSaveS
                     <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Pincode / Zip Code | Country</span>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <input type="text" value={editPanData.pincode} onChange={e => setEditPanData({...editPanData, pincode: e.target.value})} style={{ ...inputStyle, width: '130px' }} />
+                      <input type="text" value="INDIA" disabled style={{ ...inputStyle, width: '100px', background: '#e2e8f0' }} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 7B. OFFICE ADDRESS PARTICULARS */}
+              <div style={{ borderTop: '1.2px solid #000', paddingTop: '4px', marginBottom: '6px' }}>
+                <div style={{ fontWeight: 'bold', fontSize: '10px', textAlign: 'center', marginBottom: '4px' }}>
+                  Address - Office Address
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Office Flat / Room / Door / Block No.</span>
+                    <input type="text" value={editPanData.commFlatNo || ''} onChange={e => setEditPanData({...editPanData, commFlatNo: e.target.value.toUpperCase()})} style={inputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Name of Office Premises / Building / Village</span>
+                    <input type="text" value={editPanData.commPremises || ''} onChange={e => setEditPanData({...editPanData, commPremises: e.target.value.toUpperCase()})} style={inputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Office Road / Street / Lane / Post Office</span>
+                    <input type="text" value={editPanData.commRoadStreet || ''} onChange={e => setEditPanData({...editPanData, commRoadStreet: e.target.value.toUpperCase()})} style={inputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Office Area / Locality / Taluka / Sub-Division</span>
+                    <input type="text" value={editPanData.commAreaTaluka || ''} onChange={e => setEditPanData({...editPanData, commAreaTaluka: e.target.value.toUpperCase()})} style={inputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Office Town / City / District</span>
+                    <input type="text" value={editPanData.commDistrict || ''} onChange={e => setEditPanData({...editPanData, commDistrict: e.target.value.toUpperCase()})} style={inputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Office State / Union Territory</span>
+                    <input type="text" value={editPanData.commState || ''} onChange={e => setEditPanData({...editPanData, commState: e.target.value.toUpperCase()})} style={inputStyle} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 'bold', fontSize: '9px' }}>Office Pincode / Zip Code | Country</span>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input type="text" value={editPanData.commPincode || ''} onChange={e => setEditPanData({...editPanData, commPincode: e.target.value})} style={{ ...inputStyle, width: '130px' }} />
                       <input type="text" value="INDIA" disabled style={{ ...inputStyle, width: '100px', background: '#e2e8f0' }} />
                     </div>
                   </div>

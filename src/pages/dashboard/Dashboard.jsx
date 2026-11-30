@@ -11,6 +11,7 @@ import OfflineWorkView from '../offlinework/OfflineWorkView';
 import ToolsView from '../tools/ToolsView';
 import CrmView from '../crm/CrmView';
 import StatusApiView from '../statusapi/StatusApiView';
+import SupportTicketView from '../supportticket/SupportTicketView';
 import NotificationBell from '../../context/NotificationBell';
 import { API_URL } from '../../utils/apiClient';
 import { DYNAMIC_LINK_MENUS, findDynamicMenu, getDynamicMenuForSidebarItem } from '../../utils/dynamicLinkMenus';
@@ -54,6 +55,7 @@ const getMenuIcon = (label, url) => {
   if (l.includes('pdf')) return <span className="icon-badge icon-orange">📄</span>;
   if (l.includes('offline') || l.includes('work')) return <span className="icon-badge icon-blue">📁</span>;
   if (l.includes('crm')) return <span className="icon-badge icon-purple">👥</span>;
+  if (l.includes('support') || l.includes('ticket')) return <span className="icon-badge icon-orange">🎧</span>;
   return <span className="icon-badge icon-orange">⚡</span>;
 };
 
@@ -115,11 +117,12 @@ const Dashboard = () => {
   const location = useLocation();
   const isLedgerRoute = location.pathname === '/ledger';
   const isWalletRoute = location.pathname === '/wallet';
-  const isPanCardRoute = location.pathname === '/pancard' || location.pathname === '/pan-card';
+  const isPanCardRoute = location.pathname === '/pancard' || location.pathname === '/pan-card' || location.pathname === '/photo-pdf-reducer';
   const isQuickLinksRoute = location.pathname === '/quick-links' || location.pathname === '/view-links';
   const isOfflineWorkRoute = location.pathname === '/offline-work' || location.pathname === '/offlinework';
   const isToolsRoute = location.pathname.toLowerCase() === '/tools';
   const isCrmRoute = location.pathname.toLowerCase() === '/crm' || location.pathname.toLowerCase().startsWith('/crm');
+  const isSupportTicketRoute = location.pathname.toLowerCase() === '/support-ticket' || location.pathname.toLowerCase() === '/raise-support-ticket' || location.pathname.toLowerCase().startsWith('/support-ticket');
 
   const [userPermissions, setUserPermissions] = useState(getStoredUserPermissions);
 
@@ -135,13 +138,22 @@ const Dashboard = () => {
   const [activeTabId, setActiveTabId] = useState(null);
 
   const activeDynLinkMenu = React.useMemo(() => {
+    const isStatusApiRoute = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api';
+    if (isStatusApiRoute) {
+      return {
+        key: 'statusApi',
+        label: 'Status API',
+        icon: '⚡',
+        route: '/status-api'
+      };
+    }
     const std = findDynamicMenu(location.pathname);
     if (std) return std;
     const customMatch = (sidebarMenuData || []).find(m => {
       if (!m.url || !m.url.startsWith('/')) return false;
       const lowerUrl = (m.url || '').toLowerCase();
       const lowerLabel = (m.label || '').toLowerCase();
-      if (lowerUrl.includes('offline') || lowerLabel.includes('offline') || lowerUrl.includes('pan') || lowerLabel.includes('pan') || lowerUrl.includes('tool') || lowerLabel.includes('tool') || lowerUrl.includes('crm') || lowerLabel.includes('crm')) {
+      if (lowerUrl.includes('offline') || lowerLabel.includes('offline') || lowerUrl.includes('pan') || lowerLabel.includes('pan') || lowerUrl.includes('tool') || lowerLabel.includes('tool') || lowerUrl.includes('crm') || lowerLabel.includes('crm') || lowerUrl.includes('support') || lowerLabel.includes('support') || lowerUrl.includes('ticket') || lowerLabel.includes('ticket')) {
         return false;
       }
       const cleanPath = location.pathname.toLowerCase().replace(/\/+$/, '');
@@ -160,7 +172,8 @@ const Dashboard = () => {
     return null;
   }, [location.pathname, sidebarMenuData]);
   const isDynLinkMenuRoute = Boolean(activeDynLinkMenu);
-  const isStandaloneRoute = isLedgerRoute || isWalletRoute || isPanCardRoute || isQuickLinksRoute || isDynLinkMenuRoute || isOfflineWorkRoute || isToolsRoute || isCrmRoute;
+  const isStatusApiRoute = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api';
+  const isStandaloneRoute = isLedgerRoute || isWalletRoute || isPanCardRoute || isQuickLinksRoute || isDynLinkMenuRoute || isOfflineWorkRoute || isToolsRoute || isCrmRoute || isStatusApiRoute || isSupportTicketRoute;
   const [activeCardId, setActiveCardId] = useState(null);
   const [activeBannerId, setActiveBannerId] = useState(null);
 
@@ -281,6 +294,17 @@ const Dashboard = () => {
         });
         if (!hasCrm) {
           menus.push({ _id: 'menu_crm_item', label: 'CRM', url: '/crm', isActive: true, dynamicActive: true });
+        }
+
+        // Ensure Raise Support Ticket menu is present in sidebar
+        const hasSupportTicket = menus.some(m => {
+          if (!m.label) return false;
+          const l = m.label.toLowerCase();
+          const u = (m.url || '').toLowerCase();
+          return l.includes('support') || l.includes('ticket') || u === '/support-ticket' || u === '/raise-support-ticket';
+        });
+        if (!hasSupportTicket) {
+          menus.push({ _id: 'menu_support_ticket_item', label: 'Raise Support Ticket', url: '/support-ticket', isActive: true, dynamicActive: true });
         }
 
         // Ensure all 10 standard dynamic link menus are present (without duplicating)
@@ -874,6 +898,9 @@ const Dashboard = () => {
 
               const l = menu.label.toLowerCase();
               const u = (menu.url || '').toLowerCase();
+              const isStatusApi = l.includes('status') || u === '/status-api' || u.includes('status-api');
+              if (isStatusApi) return false; // Status API moved to Pan Card services card
+
               const isDash = l.includes('dash');
               const isPan = l.includes('pan');
               const isOffline = l.includes('offline');
@@ -901,6 +928,7 @@ const Dashboard = () => {
               const isOffline = menu.label && menu.label.toLowerCase().includes('offline');
               const isTools = menu.label && menu.label.toLowerCase().includes('tool');
               const isCrm = (menu.label && menu.label.toLowerCase().includes('crm')) || menu.url === '/crm';
+              const isSupportTicket = (menu.label && (menu.label.toLowerCase().includes('support') || menu.label.toLowerCase().includes('ticket'))) || menu.url === '/support-ticket' || menu.url === '/raise-support-ticket';
               const matchedDyn = getDynamicMenuForSidebarItem(menu) || findDynamicMenu(menu.url || menu.label);
               const isQuick = !matchedDyn && (
                 menu.url === '/quick-links' ||
@@ -909,7 +937,7 @@ const Dashboard = () => {
               );
               const isDynSelected = matchedDyn && activeDynLinkMenu && matchedDyn.key === activeDynLinkMenu.key;
               const isUrlMatched = Boolean(menu.url && menu.url.trim() !== '' && location.pathname.toLowerCase() === menu.url.trim().toLowerCase());
-              const isSelected = isDynSelected ? true : (isUrlMatched ? true : (isPan ? isPanCardRoute : (isOffline ? isOfflineWorkRoute : (isTools ? isToolsRoute : (isQuick ? isQuickLinksRoute : (isCrm ? isCrmRoute : (isDash ? !isStandaloneRoute : activeMenuId === menuId)))))));
+              const isSelected = isDynSelected ? true : (isUrlMatched ? true : (isPan ? isPanCardRoute : (isOffline ? isOfflineWorkRoute : (isTools ? isToolsRoute : (isQuick ? isQuickLinksRoute : (isCrm ? isCrmRoute : (isSupportTicket ? isSupportTicketRoute : (isDash ? !isStandaloneRoute : activeMenuId === menuId))))))));
 
               return (
                 <div
@@ -922,6 +950,8 @@ const Dashboard = () => {
                       navigate('/tools');
                     } else if (isCrm || menu.url === '/crm') {
                       navigate('/crm');
+                    } else if (isSupportTicket || menu.url === '/support-ticket' || menu.url === '/raise-support-ticket') {
+                      navigate('/support-ticket');
                     } else if (matchedDyn) {
                       navigate(matchedDyn.route);
                     } else if (isPan) {
@@ -1183,6 +1213,8 @@ const Dashboard = () => {
                 userPermissions={userPermissions}
               />
             )
+          ) : isSupportTicketRoute ? (
+            <SupportTicketView userPermissions={userPermissions} />
           ) : isDynLinkMenuRoute ? (() => {
             const isStatusApiPortal = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api' ||
               activeDynLinkMenu.key.toLowerCase() === 'statusapi' ||
@@ -1192,7 +1224,7 @@ const Dashboard = () => {
               return <AccessRestrictedNotice title={activeDynLinkMenu.label || 'Dynamic Portal'} onBack={() => navigate('/dashboard')} />;
             }
             if (isStatusApiPortal) {
-              return <StatusApiView theme={theme} />;
+              return <StatusApiView theme={theme} onBack={() => navigate('/pancard')} />;
             }
             const currentDynItem = (sidebarMenuData || []).find(m => {
               if (m.url && activeDynLinkMenu.route && m.url.toLowerCase().trim() === activeDynLinkMenu.route.toLowerCase().trim()) return true;

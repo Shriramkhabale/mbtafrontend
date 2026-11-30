@@ -436,19 +436,18 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
             </div>
 
             <div className="pancard-form-grid">
-              <TextField label="FLAT / DOOR / BUILDING" name="flatNo" value={data.flatNo || data.flatDoorBuilding} onChange={onChange} required uppercase />
-              <TextField label="ROAD / STREET / BLOCK / SECTOR" name="roadStreet" value={data.roadStreet || data.roadStreetBlock} onChange={onChange} required uppercase />
-              <TextField label="POST OFFICE" name="postOffice" value={data.postOffice} onChange={onChange} required uppercase />
-              <TextField label="AREA / LOCALITY / TOWN / CITY" name="areaTaluka" value={data.areaTaluka || data.areaLocality} onChange={onChange} required uppercase />
+              <TextField label="FLAT / DOOR / BUILDING" name="officeFlatNo" value={data.officeFlatNo !== undefined ? data.officeFlatNo : (data.flatNo || data.flatDoorBuilding || '')} onChange={onChange} uppercase />
+              <TextField label="ROAD / STREET / BLOCK / SECTOR" name="officeRoadStreet" value={data.officeRoadStreet !== undefined ? data.officeRoadStreet : (data.roadStreet || data.roadStreetBlock || '')} onChange={onChange} uppercase />
+              <TextField label="POST OFFICE" name="officePostOffice" value={data.officePostOffice !== undefined ? data.officePostOffice : (data.postOffice || '')} onChange={onChange} uppercase />
+              <TextField label="AREA / LOCALITY / TOWN / CITY" name="officeAreaTaluka" value={data.officeAreaTaluka !== undefined ? data.officeAreaTaluka : (data.areaTaluka || data.areaLocality || '')} onChange={onChange} uppercase />
               <SelectField
                 label="STATE / UNION TERRITORY"
-                name="state"
-                value={data.state ? data.state.toUpperCase() : ''}
+                name="officeState"
+                value={(data.officeState !== undefined ? data.officeState : (data.state || '')).toUpperCase()}
                 onChange={(e) => {
                   onChange(e);
-                  onChange({ target: { name: 'district', value: '' } });
+                  onChange({ target: { name: 'officeDistrict', value: '' } });
                 }}
-                required
               >
                 <option value="">PLEASE SELECT</option>
                 {ALL_INDIAN_STATES.map(st => (
@@ -458,24 +457,23 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
 
               <SelectField
                 label="DISTRICT"
-                name="district"
-                value={data.district ? data.district.toUpperCase() : ''}
+                name="officeDistrict"
+                value={(data.officeDistrict !== undefined ? data.officeDistrict : (data.district || '')).toUpperCase()}
                 onChange={onChange}
-                required
               >
                 <option value="">SELECT DISTRICT</option>
                 {(() => {
-                  const stUpper = (data.state || '').toUpperCase().trim();
+                  const stUpper = ((data.officeState !== undefined ? data.officeState : data.state) || '').toUpperCase().trim();
                   const stateDistList = INDIAN_STATES_DISTRICTS[stUpper] || ALL_INDIAN_DISTRICTS;
-                  const currentDist = (data.district || '').toUpperCase().trim();
+                  const currentDist = ((data.officeDistrict !== undefined ? data.officeDistrict : data.district) || '').toUpperCase().trim();
                   const distOptions = [...new Set([...stateDistList, currentDist])].filter(Boolean);
                   return distOptions.map(dist => (
                     <option key={dist} value={dist}>{dist}</option>
                   ));
                 })()}
               </SelectField>
-              <TextField label="COUNTRY / REGION" name="country" value={data.country || 'INDIA'} onChange={onChange} required uppercase />
-              <TextField label="PIN / ZIP CODE" name="pincode" value={data.pincode} onChange={onChange} required />
+              <TextField label="COUNTRY / REGION" name="officeCountry" value={data.officeCountry !== undefined ? data.officeCountry : (data.country || 'INDIA')} onChange={onChange} uppercase />
+              <TextField label="PIN / ZIP CODE" name="officePincode" value={data.officePincode !== undefined ? data.officePincode : (data.pincode || '')} onChange={onChange} />
             </div>
           </div>
 

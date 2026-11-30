@@ -9,6 +9,9 @@ import PanCorrectionForm from './PanCorrectionForm';
 import StampSignatureMerger from './StampSignatureMerger';
 import FindPanByAadhaarForm from './FindPanByAadhaarForm';
 import EPanCorrectionPanForm from './EPanCorrectionPanForm';
+import PhotoPdfReducer from './PhotoPdfReducer';
+import StatusApiView, { STATUS_API_SERVICES, renderServiceIcon } from '../statusapi/StatusApiView';
+import PanApplicationReceiptModal from './PanApplicationReceiptModal';
 import { Form49ADirectEditModal } from './Form49ADirectEditModal'; // eslint-disable-line no-unused-vars
 import { ALL_INDIAN_STATES, INDIAN_STATES_DISTRICTS, ALL_INDIAN_DISTRICTS, PROOF_OF_IDENTITY_OPTIONS, PROOF_OF_ADDRESS_OPTIONS, PROOF_OF_DOB_OPTIONS } from '../../utils/indiaData';
 import { AO_CODES_LIST, getAoCodesForDistrict } from '../../utils/aoCodeData';
@@ -504,6 +507,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const effectivePermissions = propUserPermissions || getStoredUserPermissions();
   const canAccessPanTab = (tabId) => {
     if (!tabId || tabId === 'services_landing') return true;
+    if (tabId === 'photo_pdf_reducer') return true;
+    if (tabId === 'status_api' || tabId === 'statusapi') {
+      return hasUserAccess(effectivePermissions, 'dyn.statusApi') || hasUserAccess(effectivePermissions, 'status_api');
+    }
     const permKey = getPanTabPermissionKey(tabId);
     return hasUserAccess(effectivePermissions, permKey);
   };
@@ -542,13 +549,17 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [historyList, setHistoryList] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyViewMode, setHistoryViewMode] = useState('user'); // 'all' (Admin View) or 'user' (My Applications)
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('In Process');
   const [searchQuery, setSearchQuery] = useState('');
+  const [historyFromDate, setHistoryFromDate] = useState('');
+  const [historyToDate, setHistoryToDate] = useState('');
+  const [selectedStatusApiService, setSelectedStatusApiService] = useState(null);
+  const [servicesSearchQuery, setServicesSearchQuery] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState(10);
   const [selectedAppForModal, setSelectedAppForModal] = useState(null);
   const [selectedAppForStatusUpdate, setSelectedAppForStatusUpdate] = useState(null);
-  const [statusUpdateVal, setStatusUpdateVal] = useState('Submitted');
+  const [statusUpdateVal, setStatusUpdateVal] = useState('In Process');
   const [adminRemarksInput, setAdminRemarksInput] = useState('');
   const [receiptInputUrl, setReceiptInputUrl] = useState('');
   const [nsdlReceiptInput, setNsdlReceiptInput] = useState('');
@@ -557,6 +568,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [documentToAdd, setDocumentToAdd] = useState('');
   const [documentName, setDocumentName] = useState('');
   const [isAddingDocument, setIsAddingDocument] = useState(false);
+  const [receiptModalApp, setReceiptModalApp] = useState(null);
+  const [isFreshSubmissionReceipt, setIsFreshSubmissionReceipt] = useState(false);
   const [selectedAppForEdit, setSelectedAppForEdit] = useState(null); // eslint-disable-line no-unused-vars
 
   const switchTab = (tabName) => {
@@ -571,7 +584,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const handleBackStep = () => {
     if (EPAN_SERVICE_TABS.includes(activeTab)) {
       switchTab('services_landing');
-    } else if (activeTab === 'manual_new_pan' || (activeTab !== 'services_landing' && activeTab !== 'new_app_landing' && activeTab !== 'epan_correction' && activeTab !== 'history')) {
+    } else if (activeTab === 'manual_new_pan' || activeTab === 'photo_pdf_reducer' || activeTab === 'status_api' || (activeTab !== 'services_landing' && activeTab !== 'new_app_landing' && activeTab !== 'epan_correction' && activeTab !== 'history')) {
       switchTab('services_landing');
     } else if (activeTab === 'new_app_landing' || activeTab === 'epan_correction' || activeTab === 'history') {
       switchTab('services_landing');
@@ -583,7 +596,12 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   // Sync tab state when URL changes
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const tabFromUrl = params.get('tab') || 'services_landing';
+    let tabFromUrl = params.get('tab');
+    if (!tabFromUrl && location.pathname === '/photo-pdf-reducer') {
+      tabFromUrl = 'photo_pdf_reducer';
+    }
+    if (!tabFromUrl) tabFromUrl = 'services_landing';
+
     if (tabFromUrl !== 'services_landing' && !canAccessPanTab(tabFromUrl)) {
       showCustomToast('Access Restricted', 'You do not have permission to access this PAN service.', 'warning');
       setActiveTab('services_landing');
@@ -591,7 +609,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
     } else if (tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl);
     }
-  }, [location.search, effectivePermissions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.search, location.pathname, effectivePermissions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Form State initial defaults
   const INITIAL_FORM_DATA = {
@@ -707,7 +725,17 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       })
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
-          setTabs(data);
+          const sanitized = data.map(tab => ({
+            ...tab,
+            fields: (tab.fields || []).map(f => {
+              if (f.name && (f.name.startsWith('comm') || f.name.startsWith('office'))) {
+                const cleanLabel = f.label ? f.label.replace(/\s*\(FORM 94\)/gi, '').trim() : f.label;
+                return { ...f, label: cleanLabel, formType: 'Both' };
+              }
+              return f;
+            })
+          }));
+          setTabs(sanitized);
         } else {
           setTabs(getFallbackTabs());
         }
@@ -815,20 +843,20 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
   const handleRetailerDeleteApplication = async (app) => {
     const status = (app.status || '').toLowerCase();
-    if (status === 'approved' || status === 'completed') {
+    if (['approved', 'completed', 'success'].includes(status)) {
       return Swal.fire({
         icon: 'error',
         title: 'Action Restricted',
-        text: 'This PAN application has already been approved by Admin and cannot be deleted.'
+        text: 'This PAN application has already been completed successfully and cannot be deleted.'
       });
     }
 
     const confirmRes = await Swal.fire({
       title: 'Delete Application?',
-      text: `Are you sure you want to delete application ${app.ackNumber}? Fee ₹${app.feeAmount || 107} will be refunded to your wallet.`,
+      text: `Are you sure you want to delete application ${app.ackNumber}?`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Yes, Delete & Refund Fee',
+      confirmButtonText: 'Yes, Delete',
       cancelButtonText: 'Cancel',
       confirmButtonColor: '#ef4444',
       cancelButtonColor: '#64748b'
@@ -862,7 +890,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   };
 
   useEffect(() => {
-    if (activeTab === 'history') {
+    if (activeTab === 'history' || activeTab === 'services_landing') {
       fetchHistory();
     }
   }, [activeTab, currentUser]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -870,13 +898,31 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const searchedList = historyList.filter(app => {
     const q = (searchQuery || '').toLowerCase().trim();
     const displayName = getApplicantDisplayFullName(app).toLowerCase();
-    return !q ||
+    const matchesQ = !q ||
       (app.ackNumber && app.ackNumber.toLowerCase().includes(q)) ||
+      (app.tid && String(app.tid).toLowerCase().includes(q)) ||
+      (app.nsdlAckNo && String(app.nsdlAckNo).toLowerCase().includes(q)) ||
+      (app.nsdlReceiptNumber && String(app.nsdlReceiptNumber).toLowerCase().includes(q)) ||
       (app.applicantName && app.applicantName.toLowerCase().includes(q)) ||
       displayName.includes(q) ||
       (app.mobileNumber && app.mobileNumber.toLowerCase().includes(q)) ||
       (app.userId && app.userId.toLowerCase().includes(q)) ||
       (app.aadhaarNumber && app.aadhaarNumber.toLowerCase().includes(q));
+    if (!matchesQ) return false;
+
+    if (historyFromDate) {
+      const start = new Date(historyFromDate);
+      start.setHours(0, 0, 0, 0);
+      const appDate = new Date(app.createdAt || app.submittedDate || 0);
+      if (appDate < start) return false;
+    }
+    if (historyToDate) {
+      const end = new Date(historyToDate);
+      end.setHours(23, 59, 59, 999);
+      const appDate = new Date(app.createdAt || app.submittedDate || 0);
+      if (appDate > end) return false;
+    }
+    return true;
   });
 
   const sortedList = [...searchedList].sort((a, b) => {
@@ -888,7 +934,28 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   });
 
   const filteredList = sortedList.filter(app => {
-    return statusFilter === 'ALL' || (app.status || 'Submitted').toLowerCase() === statusFilter.toLowerCase();
+    if (statusFilter === 'ALL') return true;
+    const s = (app.status || 'Submitted').toLowerCase();
+    const filter = statusFilter.toLowerCase();
+    if (filter === 'in process') {
+      return s === 'in process' || s === 'in progress' || s === 'submitted';
+    }
+    if (filter === 'success') {
+      return s === 'success' || s === 'approved' || s === 'completed';
+    }
+    if (filter === 'pending') {
+      return s === 'pending' || s === 'submitted';
+    }
+    if (filter === 'hold') {
+      return s === 'hold';
+    }
+    if (filter === 'annexure') {
+      return s === 'annexure';
+    }
+    if (filter === 'dispatch') {
+      return s === 'dispatch';
+    }
+    return s === filter;
   });
 
   const totalPages = Math.ceil(filteredList.length / historyPageSize) || 1;
@@ -896,13 +963,30 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const startIndex = (currentPage - 1) * historyPageSize;
   const paginatedList = filteredList.slice(startIndex, startIndex + historyPageSize);
 
+  const matchesServiceQuery = (title) => {
+    if (!servicesSearchQuery || !servicesSearchQuery.trim()) return true;
+    return title.toLowerCase().includes(servicesSearchQuery.toLowerCase().trim());
+  };
+
   const getStatusBadgeStyle = (st = 'Submitted') => {
     const s = st.toLowerCase();
-    if (s === 'approved' || s === 'completed') {
+    if (s === 'approved' || s === 'completed' || s === 'success') {
       return { background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0' };
     }
-    if (s === 'in progress') {
+    if (s === 'in progress' || s === 'in process') {
+      return { background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe' };
+    }
+    if (s === 'pending' || s === 'submitted') {
       return { background: '#fffbe6', color: '#d97706', border: '1px solid #fde68a' };
+    }
+    if (s === 'hold') {
+      return { background: '#ecfeff', color: '#0891b2', border: '1px solid #a5f3fc' };
+    }
+    if (s === 'annexure') {
+      return { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
+    }
+    if (s === 'dispatch') {
+      return { background: '#f5f3ff', color: '#7c3aed', border: '1px solid #ddd6fe' };
     }
     if (s === 'rejected') {
       return { background: '#fef2f2', color: '#dc2626', border: '1px solid #fca5a5' };
@@ -954,29 +1038,122 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const handleManualChange = (e) => {
     const { name, value } = e.target;
 
-    // When district changes, update district and clear auto-selected AO codes (No auto-selection)
+    // When district changes in Individual category, update district, aoCity, matching AO Code, and auto-populate commDistrict
     if (name === 'district') {
+      const cityToUse = (value && value !== 'SELECT' && value !== 'PLEASE SELECT') ? value : '';
+      const availableAo = cityToUse ? getAoCodesForDistrict(cityToUse) : [];
+      const firstAo = availableAo && availableAo.length > 0 ? availableAo[0] : null;
+
+      setManualData(prev => {
+        const shouldSyncDistrict = !prev.commDistrict_customized || prev.commDistrict === prev.district || prev.commDistrict === 'SELECT' || !prev.commDistrict;
+        return {
+          ...prev,
+          district: value,
+          commDistrict: shouldSyncDistrict ? value : prev.commDistrict,
+          aoCity: firstAo ? firstAo.city : (cityToUse || prev.aoCity),
+          aoAreaCode: firstAo ? firstAo.areaCode : '',
+          aoType: firstAo ? firstAo.aoType : '',
+          aoRangeCode: firstAo ? firstAo.rangeCode : '',
+          aoNo: firstAo ? firstAo.aoNo : ''
+        };
+      });
+      return;
+    }
+
+    // When state changes in Individual category, update state, reset district, and auto-populate commState
+    if (name === 'state') {
+      setManualData(prev => {
+        const shouldSyncState = !prev.commState_customized || prev.commState === prev.state || prev.commState === 'PLEASE SELECT' || !prev.commState;
+        const shouldSyncDistrict = !prev.commDistrict_customized || prev.commDistrict === prev.district || prev.commDistrict === 'SELECT' || !prev.commDistrict;
+        return {
+          ...prev,
+          state: value,
+          district: 'SELECT',
+          commState: shouldSyncState ? value : prev.commState,
+          commDistrict: shouldSyncDistrict ? 'SELECT' : prev.commDistrict
+        };
+      });
+      return;
+    }
+
+    // When communication address text fields change, auto-populate corresponding Office Address fields
+    if (['flatNo', 'premises', 'roadStreet', 'areaTaluka', 'pincode'].includes(name)) {
+      const officeMap = {
+        flatNo: 'commFlatNo',
+        premises: 'commPremises',
+        roadStreet: 'commRoadStreet',
+        areaTaluka: 'commAreaTaluka',
+        pincode: 'commPincode'
+      };
+      const officeField = officeMap[name];
+      setManualData(prev => {
+        const isCustom = prev[`${officeField}_customized`];
+        const prevRes = prev[name] || '';
+        const prevOff = prev[officeField] || '';
+        const shouldSync = !isCustom || prevOff === prevRes || prevOff === '';
+        return {
+          ...prev,
+          [name]: value,
+          [officeField]: shouldSync ? value : prev[officeField]
+        };
+      });
+      return;
+    }
+
+    // When user directly edits Office Address text fields, mark office address as customized
+    if (['commFlatNo', 'commPremises', 'commRoadStreet', 'commAreaTaluka', 'commPincode'].includes(name)) {
       setManualData(prev => ({
         ...prev,
-        district: value,
-        aoCity: value !== 'SELECT' ? value : prev.aoCity,
-        aoAreaCode: '',
-        aoType: '',
-        aoRangeCode: '',
-        aoNo: ''
+        [name]: value,
+        [`${name}_customized`]: true
       }));
       return;
     }
 
-    // When aoCity changes, update aoCity and clear auto-selected AO codes (No auto-selection)
+    // When commDistrict changes in Firm Category, update commDistrict, district, aoCity, auto-fill matching AO Code, and mark office as customized
+    if (name === 'commDistrict') {
+      const cityToUse = (value && value !== 'SELECT' && value !== 'PLEASE SELECT') ? value : '';
+      const availableAo = cityToUse ? getAoCodesForDistrict(cityToUse) : [];
+      const firstAo = availableAo && availableAo.length > 0 ? availableAo[0] : null;
+
+      setManualData(prev => ({
+        ...prev,
+        commDistrict: value,
+        commDistrict_customized: true,
+        district: (prev.category !== 'INDIVIDUAL' && value !== 'SELECT') ? value : prev.district,
+        aoCity: (prev.category !== 'INDIVIDUAL' && firstAo) ? firstAo.city : (cityToUse || prev.aoCity),
+        aoAreaCode: (prev.category !== 'INDIVIDUAL' && firstAo) ? firstAo.areaCode : prev.aoAreaCode,
+        aoType: (prev.category !== 'INDIVIDUAL' && firstAo) ? firstAo.aoType : prev.aoType,
+        aoRangeCode: (prev.category !== 'INDIVIDUAL' && firstAo) ? firstAo.rangeCode : prev.aoRangeCode,
+        aoNo: (prev.category !== 'INDIVIDUAL' && firstAo) ? firstAo.aoNo : prev.aoNo
+      }));
+      return;
+    }
+
+    // When commState changes in Firm Category, reset commDistrict to SELECT and mark office as customized
+    if (name === 'commState') {
+      setManualData(prev => ({
+        ...prev,
+        commState: value,
+        commDistrict: 'SELECT',
+        commState_customized: true
+      }));
+      return;
+    }
+
+    // When aoCity changes, update aoCity and auto-select matching AO code
     if (name === 'aoCity') {
+      const cityToUse = (value && value !== 'SELECT CITY') ? value : '';
+      const availableAo = cityToUse ? getAoCodesForDistrict(cityToUse) : [];
+      const firstAo = availableAo && availableAo.length > 0 ? availableAo[0] : null;
+
       setManualData(prev => ({
         ...prev,
         aoCity: value,
-        aoAreaCode: '',
-        aoType: '',
-        aoRangeCode: '',
-        aoNo: ''
+        aoAreaCode: firstAo ? firstAo.areaCode : '',
+        aoType: firstAo ? firstAo.aoType : '',
+        aoRangeCode: firstAo ? firstAo.rangeCode : '',
+        aoNo: firstAo ? firstAo.aoNo : ''
       }));
       return;
     }
@@ -1086,6 +1263,32 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         const isFem = prev.gender === 'FEMALE' || ['SMT', 'KUMARI'].includes(prev.title);
         extra.verifierCapacity = nowIndiv ? (isFem ? 'HERSELF' : 'HIMSELF') : 'DIRECTOR';
       }
+      // Auto-populate Office Address from Communication Address if office address has not been customized
+      const commToOffice = {
+        flatNo: 'officeFlatNo',
+        roadStreet: 'officeRoadStreet',
+        postOffice: 'officePostOffice',
+        areaTaluka: 'officeAreaTaluka',
+        state: 'officeState',
+        district: 'officeDistrict',
+        country: 'officeCountry',
+        pincode: 'officePincode'
+      };
+
+      if (commToOffice[name]) {
+        const offField = commToOffice[name];
+        const isCustom = prev[`${offField}_customized`];
+        const prevRes = prev[name] || '';
+        const prevOff = prev[offField] || '';
+        if (!isCustom || prevOff === prevRes || prevOff === '') {
+          extra[offField] = value;
+        }
+      }
+
+      if (name.startsWith('office')) {
+        extra[`${name}_customized`] = true;
+      }
+
       return { ...prev, [name]: value, ...extra };
     });
   };
@@ -1160,9 +1363,6 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       ? ([correctionData.firstName, correctionData.middleName, correctionData.lastName].filter(Boolean).join(' ') || correctionData.nameAsPerAadhaar || 'Individual Applicant')
       : (correctionData.entityName || correctionData.lastName || 'Non-Individual Entity');
 
-    // Pre-open window synchronously to avoid browser pop-up blocker
-    const pdfWin = window.open('about:blank', '_blank');
-
     setIsSubmitting(true);
     try {
       const response = await fetch(`${API_URL}/api/pancard/submit`, {
@@ -1189,18 +1389,26 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       setIsSubmitting(false);
 
       if (!result.success) {
-        if (pdfWin) pdfWin.close();
         throw new Error(result.message || 'Submission failed.');
       }
 
-      await generatePanCrPdf(correctionData, 'pancr-pdf-container', pdfWin);
       setCorrectionData(INITIAL_CORRECTION_DATA);
-      setHistoryViewMode('user');
-      switchTab('history');
       fetchHistory('user');
-      Toast.fire({ icon: 'success', title: 'PAN Correction Application Submitted Successfully!' });
+      window.scrollTo(0, 0);
+      document.querySelector('.pancard-inline-container')?.scrollTo({ top: 0, behavior: 'instant' });
+      setIsFreshSubmissionReceipt(true);
+      setReceiptModalApp(result.application || {
+        ackNumber: result.ackNumber || 'Generated',
+        applicantName: appDisplayName,
+        applicationType: 'E-PAN Correction',
+        mobileNumber: correctionData.mobileNumber,
+        email: correctionData.email,
+        dob: correctionData.dob,
+        fatherName: correctionData.fatherLastName ? `${correctionData.fatherFirstName || ''} ${correctionData.fatherLastName}`.trim() : '',
+        createdAt: new Date().toISOString(),
+        details: { ...correctionData }
+      });
     } catch (error) {
-      if (pdfWin) pdfWin.close();
       setIsSubmitting(false);
       Toast.fire({ icon: 'error', title: error.message || 'Error submitting correction application.' });
     }
@@ -1224,7 +1432,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   };
 
   const handleGetAoCode = () => {
-    const cityToUse = manualData.aoCity && manualData.aoCity !== 'SELECT CITY' ? manualData.aoCity : (manualData.district !== 'SELECT' ? manualData.district : '');
+    const cityToUse = manualData.aoCity && manualData.aoCity !== 'SELECT CITY' ? manualData.aoCity : (manualData.district !== 'SELECT' ? manualData.district : (manualData.commDistrict !== 'SELECT' ? manualData.commDistrict : ''));
     if (!cityToUse) {
       Toast.fire({ icon: 'warning', title: 'Please select a State / District or City for AO Code lookup' });
       return;
@@ -1352,6 +1560,13 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       { name: 'state', label: 'STATE', type: 'select', formType: 'Form 93', required: true },
       { name: 'district', label: 'TOWN/DISTRICT', type: 'select', formType: 'Form 93', required: true },
       { name: 'pincode', label: 'PINCODE', type: 'text', formType: 'Form 93', required: true },
+      { name: 'commFlatNo', label: 'OFFICE FLAT/DOOR/BLOCK NO', type: 'text', formType: 'Both', required: false },
+      { name: 'commPremises', label: 'OFFICE PREMISES/BUILDING/VILLAGE', type: 'text', formType: 'Both', required: false },
+      { name: 'commRoadStreet', label: 'OFFICE ROAD/STREET/POST OFFICE', type: 'text', formType: 'Both', required: false },
+      { name: 'commAreaTaluka', label: 'OFFICE AREA/TALUKA/SUB DIVISION', type: 'text', formType: 'Both', required: false },
+      { name: 'commState', label: 'OFFICE STATE', type: 'select', formType: 'Both', required: false },
+      { name: 'commDistrict', label: 'OFFICE TOWN/DISTRICT', type: 'select', formType: 'Both', required: false },
+      { name: 'commPincode', label: 'OFFICE PINCODE', type: 'text', formType: 'Both', required: false },
       { name: 'proofOfIdentity', label: 'PROOF OF IDENTITY', type: 'select', formType: 'Form 93', required: true },
       { name: 'proofOfAddress', label: 'PROOF OF ADDRESS', type: 'select', formType: 'Form 93', required: true },
       { name: 'photoUrl', label: 'Upload Applicant Photo', type: 'file', formType: 'Form 93', required: false },
@@ -1368,15 +1583,17 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       if (f.formType === 'Form 94') return true;
       if (f.formType === 'Form 93' || f.formType === 'Both') return false;
       const name = f.name || '';
-      return name.startsWith('comm') || name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
+      return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
     };
 
     return fieldsList.filter(f => {
       if (!f || f.hidden === true || !isFieldVisible(f.name)) return false;
+      const fType = f.formType || '';
+      if (fType === 'Both' || f.name === 'category' || f.name === 'mobileNumber' || f.name === 'email' || f.name.startsWith('comm')) return true;
       if (isIndividual) {
         return !isF94(f);
       } else {
-        return isF94(f) || f.name === 'category' || f.name === 'mobileNumber' || f.name === 'email';
+        return isF94(f);
       }
     });
   };
@@ -1589,12 +1806,12 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
               background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(234, 88, 12, 0.06) 100%)',
               border: '1.5px solid rgba(239, 68, 68, 0.35)',
               borderRadius: '14px',
-              padding: '18px 20px',
+              padding: '16px 20px',
               marginTop: '14px',
               marginBottom: '8px',
               boxShadow: '0 8px 25px rgba(239, 68, 68, 0.1)'
             }}>
-              <div style={{ color: '#f87171', fontWeight: '800', fontSize: '14px', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(239, 68, 68, 0.2)', paddingBottom: '8px' }}>
+              <div style={{ color: '#f87171', fontWeight: '800', fontSize: '14px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(239, 68, 68, 0.2)', paddingBottom: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span>👶</span> <span>UNDERAGE MINOR APPLICANT DETAILS (Age &lt; 18 Years)</span>
                 </div>
@@ -1603,56 +1820,31 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 </span>
               </div>
 
-              <p style={{ color: '#cbd5e1', fontSize: '12px', marginTop: 0, marginBottom: '14px', lineHeight: '1.4' }}>
-                As per Income Tax Department & NSDL rules, since the applicant is under 18 years old, Representative Assessee (Parent / Guardian) details and Guardian Photo are required for Form 49A (PART E).
-              </p>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr 1fr 1fr', gap: '12px', marginBottom: '14px' }}>
-                <div>
-                  <label className="form-label-pro">RA TITLE <span className="req-star">*</span></label>
-                  <select name="raTitle" value={manualData.raTitle || 'SHRI'} onChange={handleManualChange} className="form-select-pro">
-                    <option value="SHRI">SHRI</option>
-                    <option value="SMT">SMT</option>
-                    <option value="KUMARI">KUMARI</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="form-label-pro">GUARDIAN FIRST NAME <span className="req-star">*</span></label>
-                  <input type="text" name="raFirstName" value={manualData.raFirstName || ''} onChange={handleManualChange} placeholder="GUARDIAN FIRST NAME" className="form-input-pro uppercase-text" required={isMinor} />
-                </div>
-                <div>
-                  <label className="form-label-pro">GUARDIAN MIDDLE NAME</label>
-                  <input type="text" name="raMiddleName" value={manualData.raMiddleName || ''} onChange={handleManualChange} placeholder="MIDDLE NAME" className="form-input-pro uppercase-text" />
-                </div>
-                <div>
-                  <label className="form-label-pro">GUARDIAN LAST NAME <span className="req-star">*</span></label>
-                  <input type="text" name="raLastName" value={manualData.raLastName || ''} onChange={handleManualChange} placeholder="LAST NAME / SURNAME" className="form-input-pro uppercase-text" required={isMinor} />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                <div>
-                  <label className="form-label-pro">GUARDIAN AADHAAR NUMBER <span className="req-star">*</span></label>
-                  <input type="text" name="raAadhaarNumber" value={manualData.raAadhaarNumber || ''} onChange={handleManualChange} placeholder="12-DIGIT AADHAAR NUMBER" maxLength={12} className="form-input-pro" required={isMinor} />
-                </div>
-                <div>
-                  <label className="form-label-pro">GUARDIAN PAN NUMBER (IF ANY)</label>
-                  <input type="text" name="raPanNumber" value={manualData.raPanNumber || ''} onChange={handleManualChange} placeholder="10-CHARACTER PAN (OPTIONAL)" maxLength={10} className="form-input-pro uppercase-text" />
-                </div>
-              </div>
-
-              <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '12px', padding: '14px' }}>
-                <label className="form-label-pro" style={{ color: '#fb923c', fontWeight: '800', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-                  <span>📷</span> <span>UPLOAD GUARDIAN PHOTO (Parent / Representative Assessee Photo) <span className="req-star">*</span></span>
-                </label>
+              <div style={{ background: 'rgba(15, 23, 42, 0.5)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '12px', padding: '14px' }}>
                 <DropzoneBox
-                  label="Upload Parent / Guardian Photo (Minor Application)"
-                  fieldName="raPhotoUrl"
+                  label={
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ color: '#38bdf8', fontWeight: '800' }}>Parent / Guardian Aadhaar</span>
+                      <span style={{
+                        background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                        color: '#fff',
+                        fontSize: '10px',
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        fontWeight: '800',
+                        letterSpacing: '0.4px',
+                        boxShadow: '0 2px 4px rgba(2, 132, 199, 0.25)'
+                      }}>
+                        PARENT / GUARDIAN AADHAAR
+                      </span>
+                    </span>
+                  }
+                  fieldName="proofOfOtherUrl"
                   isRequired={isMinor}
-                  currentValue={manualData.raPhotoUrl || manualData.proofOfOtherUrl}
-                  onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, raPhotoUrl: dataUrl, proofOfOtherUrl: dataUrl }))}
-                  accept="image/*"
-                  hint="Drag & drop Parent / Guardian passport photo here (JPG, PNG)."
+                  currentValue={manualData.proofOfOtherUrl || manualData.raPhotoUrl}
+                  onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, proofOfOtherUrl: dataUrl, raPhotoUrl: dataUrl }))}
+                  accept="image/*,application/pdf"
+                  hint="Drag & drop Parent / Guardian Aadhaar card / document here (JPG, PNG, PDF)"
                   icon="👨‍👦"
                 />
               </div>
@@ -1807,7 +1999,19 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       if (field.type === 'select') {
         let optionsList = field.options || [];
         if (fieldName === 'commState' || fieldName === 'raState') optionsList = ['PLEASE SELECT', ...ALL_INDIAN_STATES];
-        if (fieldName === 'commDistrict' || fieldName === 'raDistrict') optionsList = ['SELECT', ...ALL_INDIAN_DISTRICTS];
+        if (fieldName === 'commDistrict') {
+          const activeCommState = (manualData.commState && manualData.commState !== 'PLEASE SELECT') ? manualData.commState : manualData.state;
+          const stateDistricts = (activeCommState && INDIAN_STATES_DISTRICTS[activeCommState])
+            ? INDIAN_STATES_DISTRICTS[activeCommState]
+            : ALL_INDIAN_DISTRICTS;
+          optionsList = ['SELECT', ...stateDistricts];
+        }
+        if (fieldName === 'raDistrict') {
+          const stateDistricts = (manualData.raState && INDIAN_STATES_DISTRICTS[manualData.raState])
+            ? INDIAN_STATES_DISTRICTS[manualData.raState]
+            : [];
+          optionsList = ['SELECT', ...stateDistricts];
+        }
 
         return (
           <div key={fieldName} style={{ gridColumn: gridSpan, marginBottom: '8px' }}>
@@ -2178,6 +2382,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         Toast.fire({ icon: 'error', title: 'Please upload Applicant Signature' });
         return;
       }
+      if (isMinor && !manualData.proofOfOtherUrl && !manualData.raPhotoUrl) {
+        Toast.fire({ icon: 'error', title: 'Please upload Parent / Guardian Aadhaar Document' });
+        return;
+      }
     } else {
       // Non-Individual Entity Validations (FIRM, TRUST, COMPANY, BOI, AOP, etc.)
       const entityTitleName = manualData.entityName || manualData.lastName;
@@ -2211,7 +2419,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
 
     // MANDATORY CITY SELECTION CHECK
-    const isDistrictPicked = manualData.district && manualData.district !== 'SELECT' && manualData.district !== 'PLEASE SELECT';
+    const isDistrictPicked = (manualData.district && manualData.district !== 'SELECT' && manualData.district !== 'PLEASE SELECT') ||
+      (manualData.commDistrict && manualData.commDistrict !== 'SELECT' && manualData.commDistrict !== 'PLEASE SELECT');
     const isAoCityPicked = manualData.aoCity && manualData.aoCity !== 'SELECT CITY';
 
     if (!isDistrictPicked && !isAoCityPicked) {
@@ -2233,9 +2442,6 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
     const applicantDisplayName = manualData.category === 'INDIVIDUAL'
       ? `${manualData.title !== 'SELECT' ? manualData.title : ''} ${manualData.firstName} ${manualData.lastName}`.trim() || manualData.lastName
       : (manualData.entityName || manualData.lastName);
-
-    // Pre-open window synchronously for Form 93 PDF to prevent pop-up blocker
-    const pdfWin = window.open('about:blank', '_blank');
 
     setIsSubmitting(true);
     try {
@@ -2272,22 +2478,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       setIsSubmitting(false);
 
       if (data.success) {
-        // Automatically convert application into official Form 93 document layout, download PDF & open in new tab
-        await generateForm49APdf(manualData, 'form93-pdf-container', pdfWin);
-
         setManualData({
           ...INITIAL_MANUAL_DATA,
           verifierDate: new Date().toISOString().split('T')[0]
         });
-        setHistoryViewMode('user');
-        switchTab('history');
         fetchHistory('user');
+        window.scrollTo(0, 0);
+        document.querySelector('.pancard-inline-container')?.scrollTo({ top: 0, behavior: 'instant' });
+        setIsFreshSubmissionReceipt(true);
+        setReceiptModalApp(data.application || {
+          ackNumber: data.ackNumber || data.application?.ackNumber || 'Generated',
+          applicantName: applicantDisplayName,
+          applicationType: 'Manual New PAN',
+          mobileNumber: manualData.mobileNumber,
+          email: manualData.email,
+          fatherName: manualData.category === 'INDIVIDUAL' ? `${manualData.fatherFirstName} ${manualData.fatherLastName}`.trim() : (manualData.verifierName || 'Representative Assessee'),
+          dob: manualData.category === 'INDIVIDUAL' ? manualData.dob : (manualData.dateOfIncorporation || manualData.dob),
+          createdAt: new Date().toISOString(),
+          details: { ...manualData }
+        });
       } else {
-        if (pdfWin) pdfWin.close();
         Toast.fire({ icon: 'error', title: data.message || 'Submission failed.' });
       }
     } catch (err) {
-      if (pdfWin) pdfWin.close();
       setIsSubmitting(false);
       console.error('Submit error:', err);
       Toast.fire({ icon: 'error', title: 'Error submitting application.' });
@@ -2307,56 +2520,185 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
   return (
     <div className={`pancard-inline-container theme-${currentTheme}`}>
-      <div className={`pancard-card theme-${currentTheme}`}>
+      <div className={`pancard-card theme-${currentTheme}`} style={activeTab === 'history' || activeTab === 'services_landing' ? { paddingTop: '16px' } : {}}>
 
         {/* Header Bar */}
-        {(activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction') && (
-        <div
-          className="pancard-header"
-          style={EPAN_SERVICE_TABS.includes(activeTab) || activeTab === 'history' ? { borderBottom: 'none', paddingBottom: '0', marginBottom: '12px', justifyContent: 'flex-end' } : {}}
-        >
-          <div className="pancard-header-left">
-            {(activeTab !== 'services_landing' && activeTab !== 'new_app_landing' && !EPAN_SERVICE_TABS.includes(activeTab) && activeTab !== 'history') && (
-              <div className="pancard-brand-row">
-                <div className="pancard-title-badge">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="5" width="20" height="14" rx="3" />
-                    <line x1="2" y1="10" x2="22" y2="10" />
-                    <line x1="6" y1="15" x2="10" y2="15" />
+        {(activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'photo_pdf_reducer' && activeTab !== 'status_api' && activeTab !== 'history') && (
+          <div
+            className="pancard-header"
+            style={
+              activeTab === 'services_landing'
+                ? { paddingBottom: '10px', marginBottom: '12px' }
+                : EPAN_SERVICE_TABS.includes(activeTab) || activeTab === 'history'
+                  ? { borderBottom: 'none', paddingBottom: '0', marginBottom: '12px', justifyContent: 'flex-end' }
+                  : {}
+            }
+          >
+            <div className="pancard-header-left">
+              {activeTab === 'services_landing' ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                    color: '#fff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '18px',
+                    boxShadow: '0 3px 10px rgba(234, 88, 12, 0.25)'
+                  }}>
+                    📇
+                  </div>
+                  <div>
+                    <h2 style={{
+                      margin: 0,
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      color: isLightTheme ? '#0f172a' : '#f8fafc',
+                      letterSpacing: '-0.3px',
+                      textTransform: 'uppercase'
+                    }}>
+                      PAN CARD SERVICES
+                    </h2>
+                    <div style={{ height: '3px', width: '60px', background: 'linear-gradient(90deg, #ea580c, transparent)', marginTop: '2px', borderRadius: '2px' }} />
+                  </div>
+                </div>
+              ) : (activeTab !== 'new_app_landing' && !EPAN_SERVICE_TABS.includes(activeTab) && activeTab !== 'history') ? (
+                <div className="pancard-brand-row">
+                  <div className="pancard-title-badge">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="5" width="20" height="14" rx="3" />
+                      <line x1="2" y1="10" x2="22" y2="10" />
+                      <line x1="6" y1="15" x2="10" y2="15" />
+                    </svg>
+                  </div>
+                  <div className="pancard-title-wrap">
+                    <div className="pancard-title-with-tag">
+                      <h3 className="pancard-title">PAN Card Services</h3>
+                    </div>
+                    <div className="pancard-subtitle">
+                      Instant E-PAN Application, Form 49A Physical, Correction & Biometric e-KYC
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <div className="pancard-header-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              {activeTab === 'services_landing' && (
+                <div style={{ position: 'relative', width: '230px' }}>
+                  <span style={{
+                    position: 'absolute',
+                    left: '12px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: isLightTheme ? '#94a3b8' : '#64748b',
+                    fontSize: '13px',
+                    pointerEvents: 'none'
+                  }}>
+                    🔍
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Search PAN Services..."
+                    value={servicesSearchQuery}
+                    onChange={e => setServicesSearchQuery(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '7px 28px 7px 32px',
+                      borderRadius: '24px',
+                      border: isLightTheme ? '1.5px solid #fdba74' : '1.5px solid #334155',
+                      outline: 'none',
+                      fontSize: '12.5px',
+                      background: isLightTheme ? '#ffffff' : '#1e293b',
+                      color: isLightTheme ? '#1e293b' : '#f8fafc',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.02)',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                  {servicesSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setServicesSearchQuery('')}
+                      style={{
+                        position: 'absolute',
+                        right: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        color: '#94a3b8',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        padding: 0
+                      }}
+                      title="Clear search"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              )}
+              {activeTab === 'services_landing' && canAccessPanTab('history') && (
+                <button
+                  type="button"
+                  className="pancard-history-header-btn"
+                  onClick={() => switchTab('history')}
+                  title="Application History"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '7px 16px',
+                    borderRadius: '24px',
+                    border: '1.5px solid #ea580c',
+                    background: isLightTheme ? '#ffffff' : '#1e293b',
+                    color: '#ea580c',
+                    fontSize: '13px',
+                    fontWeight: '800',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 6px rgba(234, 88, 12, 0.1)',
+                    whiteSpace: 'nowrap'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#ea580c';
+                    e.currentTarget.style.color = '#ffffff';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = isLightTheme ? '#ffffff' : '#1e293b';
+                    e.currentTarget.style.color = '#ea580c';
+                  }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                    <path d="M3 3v5h5" />
+                    <polyline points="12 7 12 12 15 15" />
                   </svg>
-                </div>
-                <div className="pancard-title-wrap">
-                  <div className="pancard-title-with-tag">
-                    <h3 className="pancard-title">PAN Card Services</h3>
-                  </div>
-                  <div className="pancard-subtitle">
-                    Instant E-PAN Application, Form 49A Physical, Correction & Biometric e-KYC
-                  </div>
-                </div>
-              </div>
-            )}
+                  <span>Application History</span>
+                </button>
+              )}
+              {onClose && (
+                <button
+                  type="button"
+                  className="pancard-back-btn"
+                  onClick={handleBackStep}
+                  title="Back to Dashboard"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                  </svg>
+                  <span>Back to Dashboard</span>
+                </button>
+              )}
+            </div>
           </div>
-          <div className="pancard-header-right">
-            {onClose && (
-              <button
-                type="button"
-                className="pancard-back-btn"
-                onClick={handleBackStep}
-                title="Back to Dashboard"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="19" y1="12" x2="5" y2="12"></line>
-                  <polyline points="12 19 5 12 12 5"></polyline>
-                </svg>
-                <span>Back to Dashboard</span>
-              </button>
-            )}
-          </div>
-        </div>
         )}
 
         {/* Dynamic Sub-Tabs Bar (Clean Official Navigation) */}
-        {(activeTab !== 'services_landing' && activeTab !== 'new_app_landing' && activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'history') && (
+        {(activeTab !== 'services_landing' && activeTab !== 'photo_pdf_reducer' && activeTab !== 'status_api' && activeTab !== 'new_app_landing' && activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'history') && (
           <div className="pancard-tabs-bar">
             {EPAN_SERVICE_TABS.includes(activeTab) ? (
               <>
@@ -2370,7 +2712,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>Find My PAN</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_kyc') && (
+                {canAccessPanTab('epan_kyc') && matchesServiceQuery('E-Pan Kyc') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_kyc' ? 'active' : ''}`}
@@ -2380,7 +2722,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>E-Pan Kyc</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_correction_otp') && (
+                {canAccessPanTab('epan_correction_otp') && matchesServiceQuery('E-Pan Correction') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_correction_otp' ? 'active' : ''}`}
@@ -2390,7 +2732,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>E-Pan Correction</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_sign_photo') && (
+                {canAccessPanTab('epan_sign_photo') && matchesServiceQuery('EPan (Sign&Photo)') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_sign_photo' ? 'active' : ''}`}
@@ -2400,7 +2742,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>EPan (Sign&Photo)</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_correction_sign_photo') && (
+                {canAccessPanTab('epan_correction_sign_photo') && matchesServiceQuery('E Pan Correction photo with sign') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_correction_sign_photo' ? 'active' : ''}`}
@@ -2486,64 +2828,245 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
             </div>
           </div>
         ) : activeTab === 'services_landing' ? (
-          /* OVERVIEW CARDS LANDING PAGE (MATCHING PHOTO 2) */
+          /* OVERVIEW CARDS LANDING PAGE (MATCHING PHOTO 1 DESIGN) */
           <div className="pan-landing-main-view">
-            <div className="pan-landing-overview-grid">
-              {canAccessPanTab('manual_new_pan') && (
-                <div
-                  className="pan-overview-card"
-                  onClick={() => switchTab('manual_new_pan')}
-                >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-card-banner.jpg"
-                      alt="New PAN Application"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7" />
-                        <path d="M14 2v6h6" />
-                        <line x1="8" y1="13" x2="14" y2="13" />
-                        <line x1="8" y1="17" x2="11" y2="17" />
-                        <circle cx="18" cy="18" r="4" stroke="#ea580c" strokeWidth="2" />
-                        <line x1="18" y1="16" x2="18" y2="20" stroke="#ea580c" strokeWidth="2" />
-                        <line x1="16" y1="18" x2="20" y2="18" stroke="#ea580c" strokeWidth="2" />
+            
+            {/* 4 Summary Status KPI Cards (Matching Image 1) */}
+            {(() => {
+              const totalCnt = historyList.length;
+              const successCnt = historyList.filter(a => ['approved', 'completed', 'success', 'dispatch'].includes((a.status || '').toLowerCase())).length;
+              const rejectedCnt = historyList.filter(a => ['rejected', 'correction'].includes((a.status || '').toLowerCase())).length;
+              const pendingCnt = Math.max(0, totalCnt - successCnt - rejectedCnt);
+
+              return (
+                <div className="pan-kpi-cards-grid">
+                  {/* Total Applications */}
+                  <div
+                    onClick={() => { setStatusFilter('ALL'); switchTab('history'); }}
+                    style={{
+                      padding: '7px 14px',
+                      background: isLightTheme ? '#f0f7ff' : '#0f172a',
+                      border: isLightTheme ? '1.5px solid #bfdbfe' : '1.5px solid rgba(56, 189, 248, 0.3)',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      cursor: 'pointer',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.02)',
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                    title="Click to view all applications"
+                  >
+                    <div style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      background: isLightTheme ? '#e0f2fe' : 'rgba(2, 132, 199, 0.2)',
+                      color: '#0284c7',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '16px',
+                      flexShrink: 0
+                    }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                        <polyline points="2 17 12 22 22 17" />
+                        <polyline points="2 12 12 17 22 12" />
                       </svg>
                     </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="New PAN Application">New PAN Application</h4>
-                      <span className="pan-card-accent-line" />
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#475569' : '#94a3b8' }}>Total Applications</div>
+                      <div style={{ fontSize: '18px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: 1.1, marginTop: '1px' }}>
+                        {loadingHistory ? '—' : totalCnt}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Success */}
+                  <div
+                    onClick={() => { setStatusFilter('Success'); switchTab('history'); }}
+                    style={{
+                      padding: '7px 14px',
+                      background: isLightTheme ? '#f0fdf4' : '#0f172a',
+                      border: isLightTheme ? '1.5px solid #bbf7d0' : '1.5px solid rgba(74, 222, 128, 0.3)',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      cursor: 'pointer',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.02)',
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                    title="Click to view success applications"
+                  >
+                    <div style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      background: '#16a34a',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '14px',
+                      fontWeight: 'bold',
+                      flexShrink: 0,
+                      boxShadow: '0 2px 6px rgba(22, 163, 74, 0.25)'
+                    }}>
+                      ✓
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#166534' : '#86efac' }}>Success</div>
+                      <div style={{ fontSize: '18px', fontWeight: '800', color: isLightTheme ? '#15803d' : '#4ade80', lineHeight: 1.1, marginTop: '1px' }}>
+                        {loadingHistory ? '0' : successCnt}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pending */}
+                  <div
+                    onClick={() => { setStatusFilter('Pending'); switchTab('history'); }}
+                    style={{
+                      padding: '7px 14px',
+                      background: isLightTheme ? '#fffbe6' : '#0f172a',
+                      border: isLightTheme ? '1.5px solid #fde68a' : '1.5px solid rgba(251, 191, 36, 0.3)',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      cursor: 'pointer',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.02)',
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                    title="Click to view pending applications"
+                  >
+                    <div style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      background: '#d97706',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '14px',
+                      flexShrink: 0,
+                      boxShadow: '0 2px 6px rgba(217, 119, 6, 0.25)'
+                    }}>
+                      🕒
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#92400e' : '#fde68a' }}>Pending</div>
+                      <div style={{ fontSize: '18px', fontWeight: '800', color: isLightTheme ? '#b45309' : '#fbbf24', lineHeight: 1.1, marginTop: '1px' }}>
+                        {loadingHistory ? '0' : pendingCnt}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Rejected */}
+                  <div
+                    onClick={() => { setStatusFilter('Rejected'); switchTab('history'); }}
+                    style={{
+                      padding: '7px 14px',
+                      background: isLightTheme ? '#fef2f2' : '#0f172a',
+                      border: isLightTheme ? '1.5px solid #fecaca' : '1.5px solid rgba(248, 113, 113, 0.3)',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      cursor: 'pointer',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.02)',
+                      transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                    }}
+                    title="Click to view rejected applications"
+                  >
+                    <div style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      background: '#dc2626',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '14px',
+                      fontWeight: 'bold',
+                      flexShrink: 0,
+                      boxShadow: '0 2px 6px rgba(220, 38, 38, 0.25)'
+                    }}>
+                      ✕
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#991b1b' : '#fca5a5' }}>Rejected</div>
+                      <div style={{ fontSize: '18px', fontWeight: '800', color: isLightTheme ? '#b91c1c' : '#f87171', lineHeight: 1.1, marginTop: '1px' }}>
+                        {loadingHistory ? '0' : rejectedCnt}
+                      </div>
                     </div>
                   </div>
                 </div>
+              );
+            })()}
+
+            {/* Service Cards Grid (Compact Size) */}
+            <div className="pan-landing-overview-grid">
+              {canAccessPanTab('manual_new_pan') && matchesServiceQuery('New PAN Application') && (
+                <div
+                  className="pan-overview-card"
+                  onClick={() => switchTab('manual_new_pan')}
+                  title="New PAN Application"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
+                >
+                  <img
+                    src="/pan-manual-new-banner.jpg"
+                    alt="New PAN Application"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
+                </div>
               )}
 
-              {canAccessPanTab('epan_correction') && (
+              {canAccessPanTab('epan_correction') && matchesServiceQuery('PAN Correction') && (
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_correction')}
+                  title="PAN Correction"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
                 >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-correction-banner.jpg"
-                      alt="PAN Correction"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                      </svg>
-                    </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="PAN Correction">PAN Correction</h4>
-                      <span className="pan-card-accent-line" />
-                    </div>
-                  </div>
+                  <img
+                    src="/pan-manual-correction-banner.jpg"
+                    alt="PAN Correction"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
                 </div>
               )}
 
@@ -2552,27 +3075,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_kyc')}
+                  title="E-Pan Kyc"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
                 >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-paperless-kyc.jpg"
-                      alt="E-Pan Kyc"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
-                        <line x1="12" y1="18" x2="12.01" y2="18" />
-                        <path d="M9 7h6M9 11h6" />
-                      </svg>
-                    </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="E-Pan Kyc">E-Pan Kyc</h4>
-                      <span className="pan-card-accent-line" />
-                    </div>
-                  </div>
+                  <img
+                    src="/pan-paperless-kyc-banner.jpg"
+                    alt="E-Pan Kyc"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
                 </div>
               )}
 
@@ -2581,25 +3106,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_correction_otp')}
+                  title="E-Pan Correction"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
                 >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-paperless-otp.jpg"
-                      alt="E-Pan Correction"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                      </svg>
-                    </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="E-Pan Correction">E-Pan Correction</h4>
-                      <span className="pan-card-accent-line" />
-                    </div>
-                  </div>
+                  <img
+                    src="/pan-paperless-corr-banner.jpg"
+                    alt="E-Pan Correction"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
                 </div>
               )}
 
@@ -2608,26 +3137,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_sign_photo')}
+                  title="EPan (Sign&Photo)"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
                 >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-paperless-photo.jpg"
-                      alt="EPan (Sign&Photo)"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                        <circle cx="12" cy="13" r="4" />
-                      </svg>
-                    </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="EPan (Sign&Photo)">EPan (Sign&Photo)</h4>
-                      <span className="pan-card-accent-line" />
-                    </div>
-                  </div>
+                  <img
+                    src="/pan-paperless-photo-banner.jpg"
+                    alt="EPan (Sign&Photo)"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
                 </div>
               )}
 
@@ -2636,59 +3168,350 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_correction_sign_photo')}
+                  title="E Pan Correction photo with sign"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
                 >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-paperless-corr-sign.jpg"
-                      alt="E Pan Correction with Signature"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 20h9" />
-                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                      </svg>
-                    </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="E Pan Correction photo with sign">E Pan Correction photo with sign</h4>
-                      <span className="pan-card-accent-line" />
-                    </div>
-                  </div>
+                  <img
+                    src="/pan-paperless-corr-sign-banner.jpg"
+                    alt="E Pan Correction photo with sign"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
                 </div>
               )}
 
-              {/* Application History */}
-              {canAccessPanTab('history') && (
+              {/* Find My PAN */}
+              {canAccessPanTab('find_pan_aadhaar') && matchesServiceQuery('Find My PAN') && (
                 <div
                   className="pan-overview-card"
-                  onClick={() => switchTab('history')}
+                  onClick={() => switchTab('find_pan_aadhaar')}
+                  title="Find My PAN"
+                  style={{
+                    padding: 0,
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#ffffff',
+                    height: '100%',
+                    minHeight: '142px'
+                  }}
                 >
-                  <div className="pan-card-image-wrap">
-                    <img
-                      src="/pan-history-banner.jpg"
-                      alt="Application History"
-                      className="pan-card-top-img"
-                    />
-                  </div>
-                  <div className="pan-card-bottom-bar">
-                    <div className="pan-card-icon-badge">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                        <path d="M3 3v5h5" />
-                        <polyline points="12 7 12 12 15 15" />
-                      </svg>
-                    </div>
-                    <div className="pan-card-text-col">
-                      <h4 className="pan-card-title-text" title="Application History">Application History</h4>
-                      <span className="pan-card-accent-line" />
-                    </div>
-                  </div>
+                  <img
+                    src="/pan-find-pan-banner.jpg"
+                    alt="Find My PAN"
+                    className="pan-card-top-img"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'fill',
+                      display: 'block'
+                    }}
+                  />
                 </div>
               )}
+
+
+              {/* Status API Individual Service Cards (Extracted to main dashboard) */}
+              {canAccessPanTab('status_api') && STATUS_API_SERVICES.map(service => {
+                if (!matchesServiceQuery(service.label) && !matchesServiceQuery(service.badge) && !matchesServiceQuery('Status API')) {
+                  return null;
+                }
+                const serviceBanners = {
+                  advance_pan_verification: '/pan-advance-verification-banner.jpg',
+                  pan_link_status: '/pan-link-status-banner.jpg',
+                  indiapost: '/pan-indiapost-banner.jpg',
+                  aadhar_card_details_by_otp_api: '/pan-aadhaar-otp-banner.jpg',
+                  offline_aadhar_kyc: '/pan-offline-aadhaar-kyc-banner.jpg',
+                  pro_pan_verification: '/pan-pro-verification-banner.jpg'
+                };
+                if (serviceBanners[service.id]) {
+                  return (
+                    <div
+                      key={service.id}
+                      className="pan-overview-card"
+                      onClick={() => {
+                        setSelectedStatusApiService(service.id);
+                        switchTab('status_api');
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      title={service.label}
+                      style={{
+                        padding: 0,
+                        overflow: 'hidden',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: '#ffffff',
+                        height: '100%',
+                        minHeight: '142px'
+                      }}
+                    >
+                      <img
+                        src={serviceBanners[service.id]}
+                        alt={service.label}
+                        className="pan-card-top-img"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'fill',
+                          display: 'block'
+                        }}
+                      />
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    key={service.id}
+                    className={`status-service-card status-card--${service.theme || 'orange'}`}
+                    onClick={() => {
+                      setSelectedStatusApiService(service.id);
+                      switchTab('status_api');
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    style={{ height: '142px', minHeight: '142px', maxHeight: '142px' }}
+                    title={service.label}
+                  >
+                    <div className="status-card-top-beam" />
+                    <div className="status-card-header">
+                      <div className={`status-card-icon-wrap status-icon--${service.theme || 'orange'}`}>
+                        {renderServiceIcon(service.iconType)}
+                      </div>
+                      <span className={`status-card-badge status-badge--${service.theme || 'orange'}`}>
+                        <span className="status-badge-dot" />
+                        {service.badge}
+                      </span>
+                    </div>
+                    <div className="status-card-body">
+                      <h3 className="status-card-title">{service.label}</h3>
+                      <p className="status-card-desc">{service.description}</p>
+                      {service.features && (
+                        <div className="status-card-features">
+                          {service.features.map((feat, idx) => (
+                            <span key={idx} className="status-feature-tag">
+                              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                              <span>{feat}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="status-card-footer">
+                      <div className="status-card-endpoint-pill">
+                        <span className="status-endpoint-indicator" />
+                        <span>Direct API</span>
+                      </div>
+                      <span className="status-card-action">
+                        <span>Open Service</span>
+                        <svg className="status-card-action-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="5" y1="12" x2="19" y2="12" />
+                          <polyline points="12 5 19 12 12 19" />
+                        </svg>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
+
+            {/* Quick PAN Resizer Action Cards Row (Exact Match to Reference UI) */}
+            {canAccessPanTab('photo_pdf_reducer') && (
+              !servicesSearchQuery ||
+              matchesServiceQuery('Photo & Signature') ||
+              matchesServiceQuery('PDF Resize') ||
+              matchesServiceQuery('Photo Reducer') ||
+              matchesServiceQuery('PDF Reducer')
+            ) && (
+              <div className="pan-quick-resizer-row">
+                {/* 1. Photo & Signature Resize (PAN Card Size) */}
+                {(!servicesSearchQuery || matchesServiceQuery('Photo') || matchesServiceQuery('Signature') || matchesServiceQuery('Resize') || matchesServiceQuery('Reducer')) && (
+                  <div
+                    className="pan-resizer-action-card"
+                    onClick={() => switchTab('photo_pdf_reducer')}
+                    role="button"
+                    tabIndex={0}
+                    title="Photo & Signature Resize (PAN Card Size)"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        switchTab('photo_pdf_reducer');
+                      }
+                    }}
+                  >
+                    <div className="pan-resizer-flow-preview">
+                      {/* Photo with Orange Crop Corners */}
+                      <div className="pan-crop-corner-wrap">
+                        <div className="pan-hd-photo-box">
+                          <img
+                            src="/pan-resizer-avatar.png"
+                            alt="Applicant"
+                            className="pan-hd-photo-img"
+                          />
+                        </div>
+                        <span className="corner-bl" />
+                        <span className="corner-br" />
+                      </div>
+
+                      {/* Crisp Orange Vector Arrow */}
+                      <svg className="pan-hd-flow-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <line x1="4" y1="12" x2="18" y2="12" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" />
+                        <polyline points="13 7 18 12 13 17" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+
+                      {/* Signature Box with Orange Crop Corners */}
+                      <div className="pan-crop-corner-wrap">
+                        <div className="pan-hd-sign-box">
+                          <svg width="48" height="24" viewBox="0 0 88 36" fill="none">
+                            <text
+                              x="44"
+                              y="25"
+                              fontFamily="'Brush Script MT', 'Dancing Script', 'Segoe Script', cursive"
+                              fontSize="24"
+                              fontWeight="600"
+                              fill="#0f172a"
+                              fontStyle="italic"
+                              textAnchor="middle"
+                            >
+                              Signature
+                            </text>
+                          </svg>
+                        </div>
+                        <span className="corner-bl" />
+                        <span className="corner-br" />
+                      </div>
+                    </div>
+
+                    <div className="pan-resizer-icon-box">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                        <path d="M18 22V8a2 2 0 0 0-2-2H2" />
+                      </svg>
+                    </div>
+
+                    <div className="pan-resizer-text-col">
+                      <span className="pan-resizer-main-title">Photo & Signature</span>
+                      <span className="pan-resizer-sub-title">Resize (PAN Card Size)</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* 2. PDF Resize (PAN Card Standard Size) */}
+                {(!servicesSearchQuery || matchesServiceQuery('PDF') || matchesServiceQuery('Resize') || matchesServiceQuery('Reducer')) && (
+                  <div
+                    className="pan-resizer-action-card"
+                    onClick={() => switchTab('photo_pdf_reducer')}
+                    role="button"
+                    tabIndex={0}
+                    title="PDF Resize (PAN Card Standard Size)"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        switchTab('photo_pdf_reducer');
+                      }
+                    }}
+                  >
+                    <div className="pan-resizer-flow-preview">
+                      {/* 3D Red Vector PDF File Icon */}
+                      <div className="pan-hd-pdf-box" title="PDF Document">
+                        <svg width="30" height="36" viewBox="0 0 34 40" fill="none">
+                          <defs>
+                            <linearGradient id="pdfBgGrad" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0%" stopColor="#ef4444" />
+                              <stop offset="100%" stopColor="#b91c1c" />
+                            </linearGradient>
+                            <linearGradient id="pdfFoldGrad" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0%" stopColor="#fca5a5" />
+                              <stop offset="100%" stopColor="#ef4444" />
+                            </linearGradient>
+                          </defs>
+                          <path d="M4 2 C4 0.9 4.9 0 6 0 H22 L34 12 V38 C34 39.1 33.1 40 32 40 H6 C4.9 40 4 39.1 4 38 Z" fill="url(#pdfBgGrad)" />
+                          <path d="M22 0 V9 C22 10.7 23.3 12 25 12 H34 Z" fill="url(#pdfFoldGrad)" />
+                          <text x="18" y="28" fill="#ffffff" fontSize="11.5" fontWeight="900" fontFamily="Arial, Helvetica, sans-serif" letterSpacing="0.6" textAnchor="middle">PDF</text>
+                        </svg>
+                      </div>
+
+                      {/* Crisp Orange Vector Arrow */}
+                      <svg className="pan-hd-flow-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <line x1="4" y1="12" x2="18" y2="12" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" />
+                        <polyline points="13 7 18 12 13 17" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+
+                      {/* Vector ID Card Box with Orange Crop Corners */}
+                      <div className="pan-crop-corner-wrap">
+                        <div className="pan-hd-idcard-box" title="PAN Card Standard Size">
+                          <div className="pan-hd-idcard-inner">
+                            <div className="pan-hd-idcard-header" />
+                            <div className="pan-hd-idcard-body">
+                              <div className="pan-hd-idcard-avatar">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="#0284c7">
+                                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                                </svg>
+                              </div>
+                              <div className="pan-hd-idcard-lines">
+                                <span style={{ width: '100%' }} />
+                                <span style={{ width: '65%' }} />
+                                <span style={{ width: '80%' }} />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <span className="corner-bl" />
+                        <span className="corner-br" />
+                      </div>
+                    </div>
+
+                    <div className="pan-resizer-icon-box">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                    </div>
+
+                    <div className="pan-resizer-text-col">
+                      <span className="pan-resizer-main-title">PDF Resize</span>
+                      <span className="pan-resizer-sub-title">(PAN Card Standard Size)</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+        ) : activeTab === 'status_api' ? (
+          <StatusApiView
+            theme={currentTheme}
+            initialServiceId={selectedStatusApiService}
+            initialView={selectedStatusApiService ? 'form' : null}
+            onBack={() => {
+              setSelectedStatusApiService(null);
+              switchTab('services_landing');
+            }}
+          />
+        ) : activeTab === 'photo_pdf_reducer' ? (
+          <PhotoPdfReducer
+            theme={currentTheme}
+            onBack={() => switchTab('services_landing')}
+          />
         ) : activeTab === 'new_app_landing' ? (
           /* NEW APPLICATION LANDING PAGE (MODERN PORTAL DESIGN) */
           <div className="pan-landing-wrapper">
@@ -2872,20 +3695,20 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
           </div>
         ) : activeTab === 'history' ? (
-          <div className="pancard-history-section" style={{ padding: '4px' }}>
+          <div className="pancard-history-section" style={{ padding: '0 2px' }}>
             {/* Header & Controls Bar */}
-            <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '16px', padding: '16px 20px', marginBottom: '20px', boxShadow: isLightTheme ? '0 4px 15px rgba(234, 88, 12, 0.06)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '14px' }}>
+            <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '12px', padding: '10px 14px', marginBottom: '10px', boxShadow: isLightTheme ? '0 3px 12px rgba(234, 88, 12, 0.05)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
                 <div>
-                  <h4 style={{ margin: 0, color: isLightTheme ? '#ea580c' : '#fb923c', fontSize: '18px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h4 style={{ margin: 0, color: isLightTheme ? '#ea580c' : '#fb923c', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span>📑</span> <span>Submitted PAN Application Requests</span>
                   </h4>
-                  <p style={{ margin: '4px 0 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '12px' }}>
+                  <p style={{ margin: '2px 0 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '11px' }}>
                     View all submitted Form 49A applications, inspect full form data, download PDFs, and update processing status.
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
                     onClick={() => fetchHistory()}
@@ -2893,138 +3716,255 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.15)',
                       color: isLightTheme ? '#ea580c' : '#fb923c',
                       border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
-                      padding: '7px 14px',
-                      borderRadius: '10px',
-                      fontSize: '12px',
+                      padding: '5px 12px',
+                      borderRadius: '8px',
+                      fontSize: '11.5px',
                       fontWeight: '700',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '6px',
+                      gap: '5px',
                       boxShadow: isLightTheme ? '0 2px 6px rgba(234, 88, 12, 0.08)' : '0 2px 6px rgba(0, 0, 0, 0.2)'
                     }}
                   >
                     <span>🔄</span> <span>Refresh</span>
                   </button>
+
+                  {onClose && (
+                    <button
+                      type="button"
+                      className="pancard-back-btn"
+                      onClick={handleBackStep}
+                      title="Back to Dashboard"
+                      style={{
+                        padding: '5px 12px',
+                        fontSize: '11.5px',
+                        borderRadius: '8px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontWeight: '700',
+                        lineHeight: 1.2
+                      }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                      </svg>
+                      <span>Back to Dashboard</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
               {/* Summary Statistics Cards Bar (Accurate matching counts per retailer / search query) */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '8px' }}>
                 {/* Total Applications Sent */}
-                <div style={{ background: isLightTheme ? '#f8fafc' : '#1e293b', border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: isLightTheme ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.15)', color: isLightTheme ? '#0284c7' : '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold' }}>
+                <div style={{ background: isLightTheme ? '#f8fafc' : '#1e293b', border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: isLightTheme ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.15)', color: isLightTheme ? '#0284c7' : '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
                     🪪
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: isLightTheme ? '#64748b' : '#94a3b8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>TOTAL SENT TO ADMIN</div>
-                    <div style={{ fontSize: '19px', color: isLightTheme ? '#0f172a' : '#f8fafc', fontWeight: '800' }}>{searchedList.length}</div>
+                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#64748b' : '#94a3b8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>TOTAL SENT TO ADMIN</div>
+                    <div style={{ fontSize: '16px', color: isLightTheme ? '#0f172a' : '#f8fafc', fontWeight: '800', lineHeight: 1.2 }}>{searchedList.length}</div>
                   </div>
                 </div>
 
                 {/* Approved Applications */}
-                <div style={{ background: isLightTheme ? '#f0fdf4' : 'rgba(16, 185, 129, 0.1)', border: isLightTheme ? '1px solid #bbf7d0' : '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold' }}>
+                <div style={{ background: isLightTheme ? '#f0fdf4' : 'rgba(16, 185, 129, 0.1)', border: isLightTheme ? '1px solid #bbf7d0' : '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
                     ✅
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: isLightTheme ? '#15803d' : '#4ade80', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>APPROVED APPLICATIONS</div>
-                    <div style={{ fontSize: '19px', color: isLightTheme ? '#166534' : '#4ade80', fontWeight: '800' }}>
-                      {searchedList.filter(a => (a.status || '').toLowerCase() === 'approved').length}
+                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#15803d' : '#4ade80', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>APPROVED APPLICATIONS</div>
+                    <div style={{ fontSize: '16px', color: isLightTheme ? '#166534' : '#4ade80', fontWeight: '800', lineHeight: 1.2 }}>
+                      {searchedList.filter(a => ['approved', 'success'].includes((a.status || '').toLowerCase())).length}
                     </div>
                   </div>
                 </div>
 
                 {/* Completed Applications */}
-                <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(14, 165, 233, 0.1)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(14, 165, 233, 0.3)', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(14, 165, 233, 0.15)', color: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold' }}>
+                <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(14, 165, 233, 0.1)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(14, 165, 233, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(14, 165, 233, 0.15)', color: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
                     🎯
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: isLightTheme ? '#0369a1' : '#38bdf8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>COMPLETED APPLICATIONS</div>
-                    <div style={{ fontSize: '19px', color: isLightTheme ? '#075985' : '#38bdf8', fontWeight: '800' }}>
-                      {searchedList.filter(a => (a.status || '').toLowerCase() === 'completed').length}
+                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#0369a1' : '#38bdf8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>COMPLETED APPLICATIONS</div>
+                    <div style={{ fontSize: '16px', color: isLightTheme ? '#075985' : '#38bdf8', fontWeight: '800', lineHeight: 1.2 }}>
+                      {searchedList.filter(a => ['completed', 'dispatch'].includes((a.status || '').toLowerCase())).length}
                     </div>
                   </div>
                 </div>
 
                 {/* In Progress / Pending */}
-                <div style={{ background: isLightTheme ? '#fffbe6' : 'rgba(245, 158, 11, 0.1)', border: isLightTheme ? '1px solid #fde68a' : '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold' }}>
+                <div style={{ background: isLightTheme ? '#fffbe6' : 'rgba(245, 158, 11, 0.1)', border: isLightTheme ? '1px solid #fde68a' : '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
                     ⌛
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: isLightTheme ? '#b45309' : '#fbbf24', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>PENDING / IN PROGRESS</div>
-                    <div style={{ fontSize: '19px', color: isLightTheme ? '#92400e' : '#fbbf24', fontWeight: '800' }}>
-                      {searchedList.filter(a => (a.status || '').toLowerCase() === 'submitted' || (a.status || '').toLowerCase() === 'in progress').length}
+                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b45309' : '#fbbf24', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>PENDING / IN PROGRESS</div>
+                    <div style={{ fontSize: '16px', color: isLightTheme ? '#92400e' : '#fbbf24', fontWeight: '800', lineHeight: 1.2 }}>
+                      {searchedList.filter(a => ['submitted', 'in progress', 'pending', 'in process', 'hold', 'annexure'].includes((a.status || 'submitted').toLowerCase())).length}
                     </div>
                   </div>
                 </div>
 
                 {/* Rejected / Correction */}
-                <div style={{ background: isLightTheme ? '#fef2f2' : 'rgba(239, 68, 68, 0.1)', border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '12px', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold' }}>
+                <div style={{ background: isLightTheme ? '#fef2f2' : 'rgba(239, 68, 68, 0.1)', border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
                     ❌
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: isLightTheme ? '#b91c1c' : '#f87171', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>REJECTED / CORRECTION</div>
-                    <div style={{ fontSize: '19px', color: isLightTheme ? '#991b1b' : '#f87171', fontWeight: '800' }}>
-                      {searchedList.filter(a => (a.status || '').toLowerCase() === 'rejected').length}
+                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b91c1c' : '#f87171', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>REJECTED / CORRECTION</div>
+                    <div style={{ fontSize: '16px', color: isLightTheme ? '#991b1b' : '#f87171', fontWeight: '800', lineHeight: 1.2 }}>
+                      {searchedList.filter(a => ['rejected', 'correction'].includes((a.status || '').toLowerCase())).length}
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* Filters Bar */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 200px 170px', gap: '12px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   placeholder="🔍 Search by Ack No, Applicant Name, Mobile or User ID..."
                   value={searchQuery}
                   onChange={e => { setSearchQuery(e.target.value); setHistoryPage(1); }}
                   style={{
+                    flex: '1 1 220px',
+                    minWidth: '180px',
+                    height: '32px',
+                    boxSizing: 'border-box',
                     background: isLightTheme ? '#ffffff' : '#1e293b',
                     border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                    borderRadius: '10px',
-                    padding: '9px 14px',
+                    borderRadius: '8px',
+                    padding: '0 10px',
                     color: isLightTheme ? '#1e293b' : '#f8fafc',
-                    fontSize: '13px',
+                    fontSize: '12px',
                     outline: 'none'
                   }}
                 />
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: isLightTheme ? '#ffffff' : '#1e293b',
+                  border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                  borderRadius: '8px',
+                  padding: '0 8px',
+                  height: '32px',
+                  boxSizing: 'border-box'
+                }}>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>From:</span>
+                  <input
+                    type="date"
+                    value={historyFromDate}
+                    onChange={e => { setHistoryFromDate(e.target.value); setHistoryPage(1); }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: isLightTheme ? '#1e293b' : '#f8fafc',
+                      fontSize: '11.5px',
+                      fontWeight: '600',
+                      outline: 'none',
+                      fontFamily: 'inherit'
+                    }}
+                  />
+                </div>
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: isLightTheme ? '#ffffff' : '#1e293b',
+                  border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                  borderRadius: '8px',
+                  padding: '0 8px',
+                  height: '32px',
+                  boxSizing: 'border-box'
+                }}>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>To:</span>
+                  <input
+                    type="date"
+                    value={historyToDate}
+                    onChange={e => { setHistoryToDate(e.target.value); setHistoryPage(1); }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: isLightTheme ? '#1e293b' : '#f8fafc',
+                      fontSize: '11.5px',
+                      fontWeight: '600',
+                      outline: 'none',
+                      fontFamily: 'inherit'
+                    }}
+                  />
+                </div>
+
+                {(historyFromDate || historyToDate) && (
+                  <button
+                    type="button"
+                    onClick={() => { setHistoryFromDate(''); setHistoryToDate(''); setHistoryPage(1); }}
+                    title="Clear Date Filter"
+                    style={{
+                      background: isLightTheme ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)',
+                      border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.4)',
+                      borderRadius: '8px',
+                      padding: '0 8px',
+                      height: '32px',
+                      color: isLightTheme ? '#b91c1c' : '#fca5a5',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    ✕ Clear
+                  </button>
+                )}
 
                 <select
                   value={statusFilter}
                   onChange={e => { setStatusFilter(e.target.value); setHistoryPage(1); }}
                   style={{
+                    width: '160px',
+                    height: '32px',
+                    boxSizing: 'border-box',
                     background: isLightTheme ? '#ffffff' : '#1e293b',
                     border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                    borderRadius: '10px',
-                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    padding: '0 8px',
                     color: isLightTheme ? '#1e293b' : '#f8fafc',
-                    fontSize: '13px',
+                    fontSize: '12px',
                     outline: 'none',
                     fontWeight: '600'
                   }}
                 >
+                  <option value="In Process" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>In Process</option>
                   <option value="ALL" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>All Statuses</option>
-                  <option value="Submitted" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Submitted</option>
-                  <option value="In Progress" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>In Progress</option>
-                  <option value="Approved" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Approved</option>
-                  <option value="Completed" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Completed</option>
-                  <option value="Rejected" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Rejected</option>
+                  <option value="Success" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Success</option>
+                  <option value="Pending" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Pending</option>
+                  <option value="Hold" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Hold</option>
+                  <option value="Annexure" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Annexure</option>
+                  <option value="Dispatch" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Dispatch</option>
                 </select>
 
                 <select
                   value={historyPageSize}
                   onChange={e => { setHistoryPageSize(Number(e.target.value)); setHistoryPage(1); }}
                   style={{
+                    width: '130px',
+                    height: '32px',
+                    boxSizing: 'border-box',
                     background: isLightTheme ? '#ffffff' : '#1e293b',
                     border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                    borderRadius: '10px',
-                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    padding: '0 8px',
                     color: isLightTheme ? '#1e293b' : '#f8fafc',
-                    fontSize: '13px',
+                    fontSize: '12px',
                     outline: 'none',
                     fontWeight: '600'
                   }}
@@ -3057,9 +3997,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <thead>
                       <tr style={{ background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', borderBottom: isLightTheme ? '2px solid #fed7aa' : '2px solid #334155' }}>
                         <th style={{ padding: '9px 6px', borderRadius: '8px 0 0 8px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>ACK NO</th>
-                        <th style={{ padding: '9px 4px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>CATEGORY</th>
+                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>TID</th>
+                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>NSDL ACK NO</th>
                         <th style={{ padding: '9px 5px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>TYPE</th>
                         <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>APPLICANT NAME</th>
+                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>DOB</th>
                         <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>MOBILE / EMAIL</th>
                         <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>SUBMITTED DATE</th>
                         <th style={{ padding: '9px 4px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>STATUS</th>
@@ -3070,18 +4012,14 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <tbody>
                       {paginatedList.map((app) => {
                         const statusStyle = getStatusBadgeStyle(app.status || 'Submitted');
-                        const hasReceipt = Boolean(app.receiptUrl || app.nsdlReceiptNumber || (app.status || '').toLowerCase() === 'approved');
 
                         return (
                           <tr
                             key={app._id}
-                            onClick={() => setSelectedAppForModal(app)}
-                            title="Click to view full applicant details"
                             style={{
                               background: isLightTheme ? '#ffffff' : '#1e293b',
                               border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155',
-                              boxShadow: isLightTheme ? '0 1px 6px rgba(234, 88, 12, 0.04)' : '0 1px 6px rgba(0, 0, 0, 0.3)',
-                              cursor: 'pointer'
+                              boxShadow: isLightTheme ? '0 1px 6px rgba(234, 88, 12, 0.04)' : '0 1px 6px rgba(0, 0, 0, 0.3)'
                             }}
                           >
                             {/* ACK NO */}
@@ -3100,21 +4038,87 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                               </span>
                             </td>
 
-                            {/* CATEGORY */}
-                            <td style={{ padding: '8px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                              <span style={{
-                                background: isLightTheme ? '#f8fafc' : '#0f172a',
-                                color: isLightTheme ? '#475569' : '#cbd5e1',
-                                border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155',
-                                padding: '2px 5px',
-                                borderRadius: '5px',
-                                fontSize: '9.5px',
-                                fontWeight: '800',
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.3px'
-                              }}>
-                                {app.category || app.details?.category || 'INDIVIDUAL'}
-                              </span>
+                            {/* TID */}
+                            <td className="col-tid" style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                              {app.tid ? (
+                                <span style={{
+                                  background: isLightTheme ? '#f0fdf4' : 'rgba(34, 197, 94, 0.15)',
+                                  color: isLightTheme ? '#15803d' : '#4ade80',
+                                  border: isLightTheme ? '1px solid #86efac' : '1px solid rgba(74, 222, 128, 0.35)',
+                                  padding: '2px 6px',
+                                  borderRadius: '5px',
+                                  fontSize: '11px',
+                                  fontWeight: '800',
+                                  fontFamily: 'monospace'
+                                }} title={`Transaction ID: ${app.tid}`}>
+                                  {app.tid}
+                                </span>
+                              ) : (
+                                <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '12px', fontWeight: '600' }}>—</span>
+                              )}
+                            </td>
+
+                            {/* NSDL ACK NO */}
+                            <td className="col-nsdl-ack" style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                              {(app.nsdlAckNo || app.nsdlReceiptNumber) ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const ackVal = String(app.nsdlAckNo || app.nsdlReceiptNumber).trim();
+                                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                                      navigator.clipboard.writeText(ackVal).then(() => {
+                                        Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
+                                      }).catch(() => {
+                                        const el = document.createElement('textarea');
+                                        el.value = ackVal;
+                                        document.body.appendChild(el);
+                                        el.select();
+                                        document.execCommand('copy');
+                                        document.body.removeChild(el);
+                                        Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
+                                      });
+                                    } else {
+                                      const el = document.createElement('textarea');
+                                      el.value = ackVal;
+                                      document.body.appendChild(el);
+                                      el.select();
+                                      document.execCommand('copy');
+                                      document.body.removeChild(el);
+                                      Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
+                                    }
+                                  }}
+                                  title="Click to copy NSDL Ack No"
+                                  style={{
+                                    background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.15)',
+                                    color: isLightTheme ? '#1d4ed8' : '#60a5fa',
+                                    border: isLightTheme ? '1px solid #93c5fd' : '1px solid rgba(96, 165, 250, 0.35)',
+                                    padding: '2px 7px',
+                                    borderRadius: '5px',
+                                    fontSize: '11px',
+                                    fontWeight: '800',
+                                    fontFamily: 'monospace',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    transition: 'all 0.15s ease'
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.currentTarget.style.transform = 'scale(1.03)';
+                                    e.currentTarget.style.boxShadow = '0 2px 5px rgba(29, 78, 216, 0.2)';
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.transform = 'scale(1)';
+                                    e.currentTarget.style.boxShadow = 'none';
+                                  }}
+                                >
+                                  <span>{app.nsdlAckNo || app.nsdlReceiptNumber}</span>
+                                  <span style={{ fontSize: '10px', opacity: 0.8 }}>📋</span>
+                                </button>
+                              ) : (
+                                <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '12px', fontWeight: '600' }}>—</span>
+                              )}
                             </td>
 
                             {/* TYPE */}
@@ -3125,6 +4129,20 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                             {/* APPLICANT NAME */}
                             <td style={{ padding: '8px 6px', fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc' }}>
                               {getApplicantDisplayFullName(app)}
+                            </td>
+
+                            {/* DOB */}
+                            <td style={{ padding: '8px 6px', fontSize: '11px', color: isLightTheme ? '#334155' : '#cbd5e1', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {(() => {
+                                const rawDob = app.dob || app.details?.dob || app.details?.dateOfBirth || app.details?.dateofbirth;
+                                if (!rawDob) return '—';
+                                const s = String(rawDob).trim();
+                                if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                                  const [y, m, d] = s.split('-');
+                                  return `${d}/${m}/${y}`;
+                                }
+                                return s;
+                              })()}
                             </td>
 
                             {/* MOBILE / EMAIL */}
@@ -3163,21 +4181,14 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
                             {/* NSDL RECEIPT */}
                             <td style={{ padding: '8px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                              {hasReceipt ? (
+                              {app.receiptUrl ? (
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    if (app.receiptUrl) {
-                                      downloadReceiptToPc(app.receiptUrl, app.ackNumber || app.nsdlReceiptNumber || 'PAN');
-                                    } else {
-                                      Toast.fire({
-                                        icon: 'info',
-                                        title: `NSDL Receipt No: ${app.nsdlReceiptNumber || app.ackNumber}`
-                                      });
-                                    }
+                                    downloadReceiptToPc(app.receiptUrl, app.nsdlAckNo || app.ackNumber || 'PAN_Receipt');
                                   }}
-                                  title={app.receiptUrl ? "Click to view / download approved NSDL receipt" : `NSDL Receipt: ${app.nsdlReceiptNumber || app.ackNumber}`}
+                                  title="Click to view / download approved NSDL receipt"
                                   style={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
@@ -3190,15 +4201,15 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                     fontSize: '10px',
                                     fontWeight: '800',
                                     fontFamily: 'monospace',
-                                    cursor: app.receiptUrl ? 'pointer' : 'default',
+                                    cursor: 'pointer',
                                     textDecoration: 'none',
                                     boxShadow: isLightTheme ? '0 1px 3px rgba(2, 132, 199, 0.08)' : '0 1px 3px rgba(0, 0, 0, 0.2)',
                                     transition: 'all 0.15s ease'
                                   }}
                                 >
                                   <span style={{ fontSize: '10.5px' }}>🗎</span>
-                                  <span style={{ textDecoration: app.receiptUrl ? 'underline' : 'none' }}>
-                                    {app.nsdlReceiptNumber || app.ackNumber}
+                                  <span style={{ textDecoration: 'underline' }}>
+                                    Receipt PDF
                                   </span>
                                 </button>
                               ) : (
@@ -3209,33 +4220,6 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                             {/* ADMIN ACTIONS */}
                             <td style={{ padding: '8px 6px', textAlign: 'center', borderRadius: '0 8px 8px 0', whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'inline-flex', gap: '4px', justifyContent: 'center', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                                {/* View Full Form Details */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedAppForModal(app);
-                                  }}
-                                  style={{
-                                    background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.2)',
-                                    color: isLightTheme ? '#0284c7' : '#38bdf8',
-                                    border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.4)',
-                                    padding: '4px 7px',
-                                    borderRadius: '6px',
-                                    fontSize: '10.5px',
-                                    fontWeight: '700',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap'
-                                  }}
-                                  title="View complete submitted form details"
-                                >
-                                  <span>👁️</span> <span>Details</span>
-                                </button>
-
                                 {/* Add Documents */}
                                 <button
                                   type="button"
@@ -3265,17 +4249,23 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                   <span>📁</span> <span>Docs</span>
                                 </button>
 
-                                {/* Download Pre-Filled PDF */}
+                                {/* View Pre-Filled PDF */}
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    const pdfWin = window.open('about:blank', '_blank');
+                                    if (pdfWin) {
+                                      try {
+                                        pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF is prepared for viewing.</p></div></body></html>');
+                                      } catch (err) { }
+                                    }
                                     const appData = app.details || app;
                                     const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (appData.panNumber && !appData.aadhaarNumber);
                                     if (isCorr) {
-                                      generatePanCrPdf(appData);
+                                      generatePanCrPdf(appData, 'pancr-pdf-container', pdfWin);
                                     } else {
-                                      generateForm49APdf(appData);
+                                      generateForm49APdf(appData, 'form93-pdf-container', pdfWin);
                                     }
                                   }}
                                   style={{
@@ -3293,14 +4283,44 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                     transition: 'all 0.15s ease',
                                     whiteSpace: 'nowrap'
                                   }}
-                                  title="Download pre-filled official PDF"
+                                  title="View pre-filled official PDF in new tab"
                                 >
-                                  <span>📥</span> <span>PDF</span>
+                                  <span>📄</span> <span>PDF</span>
                                 </button>
 
-                                {/* Delete Submission (Locked if Approved or Completed) */}
-                                {((app.status || '').toLowerCase() === 'approved' || (app.status || '').toLowerCase() === 'completed') ? (
-                                  <span
+                                {/* Official Customer Acknowledgement Receipt */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setIsFreshSubmissionReceipt(false);
+                                    setReceiptModalApp(app);
+                                  }}
+                                  style={{
+                                    background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.2)',
+                                    color: isLightTheme ? '#2563eb' : '#60a5fa',
+                                    border: isLightTheme ? '1px solid #bfdbfe' : '1px solid rgba(96, 165, 250, 0.4)',
+                                    padding: '4px 7px',
+                                    borderRadius: '6px',
+                                    fontSize: '10.5px',
+                                    fontWeight: '700',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    transition: 'all 0.15s ease',
+                                    whiteSpace: 'nowrap'
+                                  }}
+                                  title="View / Print Customer Acknowledgement Receipt"
+                                >
+                                  <span>🧾</span> <span>Receipt</span>
+                                </button>
+
+                                {/* Delete Submission (Disabled if Completed / Approved / Success) */}
+                                {['completed', 'approved', 'success'].includes((app.status || '').toLowerCase()) ? (
+                                  <button
+                                    type="button"
+                                    disabled
                                     style={{
                                       background: isLightTheme ? '#f1f5f9' : '#0f172a',
                                       color: isLightTheme ? '#94a3b8' : '#64748b',
@@ -3310,15 +4330,16 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                       fontSize: '10.5px',
                                       fontWeight: '700',
                                       cursor: 'not-allowed',
+                                      opacity: 0.5,
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       gap: '3px',
                                       whiteSpace: 'nowrap'
                                     }}
-                                    title="Approved by Admin — Cannot be deleted"
+                                    title="Work Completed Successfully — Cannot be deleted"
                                   >
-                                    <span>🔒</span>
-                                  </span>
+                                    <span>🗑️</span>
+                                  </button>
                                 ) : (
                                   <button
                                     type="button"
@@ -3341,7 +4362,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                       transition: 'all 0.15s ease',
                                       whiteSpace: 'nowrap'
                                     }}
-                                    title="Delete application and get instant wallet refund"
+                                    title="Delete application"
                                   >
                                     <span>🗑️</span>
                                   </button>
@@ -3594,6 +4615,32 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                         }}>
                           ACK: {selectedAppForModal.ackNumber || 'N/A'}
                         </span>
+                        {selectedAppForModal.tid && (
+                          <span style={{
+                            fontSize: '12px',
+                            background: isLightTheme ? '#f0fdf4' : 'rgba(34, 197, 94, 0.25)',
+                            border: isLightTheme ? '1px solid #86efac' : '1px solid rgba(74, 222, 128, 0.4)',
+                            color: isLightTheme ? '#15803d' : '#86efac',
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            fontWeight: '700'
+                          }}>
+                            TID: {selectedAppForModal.tid}
+                          </span>
+                        )}
+                        {(selectedAppForModal.nsdlAckNo || selectedAppForModal.nsdlReceiptNumber) && (
+                          <span style={{
+                            fontSize: '12px',
+                            background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.25)',
+                            border: isLightTheme ? '1px solid #93c5fd' : '1px solid rgba(96, 165, 250, 0.4)',
+                            color: isLightTheme ? '#1d4ed8' : '#93c5fd',
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            fontWeight: '700'
+                          }}>
+                            NSDL ACK: {selectedAppForModal.nsdlAckNo || selectedAppForModal.nsdlReceiptNumber}
+                          </span>
+                        )}
                       </h4>
                       <div style={{ fontSize: '11.5px', color: isLightTheme ? '#64748b' : '#94a3b8', marginTop: '2px' }}>
                         Submitted by User: <strong style={{ color: isLightTheme ? '#1e293b' : '#e2e8f0' }}>{selectedAppForModal.userId || selectedAppForModal.userMobile || 'Retailer'}</strong>
@@ -3950,6 +4997,17 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     >
                       <span>📋</span> <span>Copy All Details</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsFreshSubmissionReceipt(false);
+                        setReceiptModalApp(selectedAppForModal);
+                      }}
+                      style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      title="Generate and print customer application receipt"
+                    >
+                      <span>🧾</span> <span>Print Receipt</span>
+                    </button>
                     {selectedAppForModal.receiptUrl && (
                       <button
                         type="button"
@@ -3965,10 +5023,17 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       return (
                         <button
                           type="button"
-                          onClick={() => isCorr ? generatePanCrPdf(appData) : generateForm49APdf(appData)}
+                          onClick={() => {
+                            const pdfWin = window.open('about:blank', '_blank');
+                            if (isCorr) {
+                              generatePanCrPdf(appData, 'pancr-pdf-container', pdfWin);
+                            } else {
+                              generateForm49APdf(appData, 'form93-pdf-container', pdfWin);
+                            }
+                          }}
                           style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
                         >
-                          📄 {isCorr ? 'Download PAN CR PDF' : 'Download Form 49A PDF'}
+                          📄 {isCorr ? 'View PAN CR PDF' : 'View Form 49A PDF'}
                         </button>
                       );
                     })()}
@@ -4073,10 +5138,12 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                         fontWeight: '700'
                       }}
                     >
-                      <option value="Submitted">Submitted</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Approved">Approved</option>
-                      <option value="Completed">Completed</option>
+                      <option value="In Process">In Process</option>
+                      <option value="Success">Success</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Hold">Hold</option>
+                      <option value="Annexure">Annexure</option>
+                      <option value="Dispatch">Dispatch</option>
                       <option value="Rejected">Rejected</option>
                     </select>
                   </div>
@@ -4317,7 +5384,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </tr>
                     </thead>
                     <tbody>
-                      {getAoCodesForDistrict(manualData.aoCity !== 'SELECT CITY' ? manualData.aoCity : manualData.district).map((ao, idx) => {
+                      {getAoCodesForDistrict(manualData.aoCity !== 'SELECT CITY' ? manualData.aoCity : (manualData.district !== 'SELECT' ? manualData.district : manualData.commDistrict)).map((ao, idx) => {
                         const isSelected = (manualData.aoAreaCode === ao.areaCode && manualData.aoType === ao.aoType && manualData.aoRangeCode === ao.rangeCode && manualData.aoNo === ao.aoNo);
                         return (
                           <tr key={ao.id || idx} className={isSelected ? 'ao-row-selected' : ''}>
@@ -4415,26 +5482,6 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                   )}
                 </div>
 
-                {/* 3rd Uploaded Photo Field (Representative Assessee / Parent / Guardian Photo for Underage Minor) */}
-                {(isMinor || manualData.raPhotoUrl || manualData.proofOfOtherUrl) && (
-                  <div style={{ background: 'rgba(2, 132, 199, 0.08)', border: '1.5px dashed rgba(2, 132, 199, 0.4)', borderRadius: '12px', padding: '16px', marginBottom: '20px' }}>
-                    <div style={{ color: '#38bdf8', fontWeight: '800', fontSize: '13.5px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span>👶</span> <span>3rd Uploaded Photo: Representative Assessee (Parent / Guardian Photo) for Underage Applicant</span>
-                      {isMinor && <span style={{ background: '#ef4444', color: '#fff', fontSize: '10px', padding: '2px 8px', borderRadius: '4px', fontWeight: '800' }}>REQUIRED (UNDERAGE &lt; 18)</span>}
-                    </div>
-                    <DropzoneBox
-                      label="Upload 3rd Photo (Representative Assessee / Parent / Guardian Photo)"
-                      fieldName="raPhotoUrl"
-                      isRequired={isMinor}
-                      currentValue={manualData.raPhotoUrl || manualData.proofOfOtherUrl}
-                      onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, raPhotoUrl: dataUrl, proofOfOtherUrl: dataUrl }))}
-                      accept="image/*"
-                      hint="Drag & drop Parent / Guardian photo (3rd photo). Displayed in PART E of downloaded Form 49A PDF."
-                      icon="👨‍👦"
-                    />
-                  </div>
-                )}
-
                 {/* Proof Document Uploads (Identity, Address, Birth & Other Proof) */}
                 <h4 style={{ margin: '20px 0 16px 0', fontSize: '15px', color: '#0284c7', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px', borderTop: '1px dashed #cbd5e1', paddingTop: '16px' }}>
                   <span>📁</span> <span>Document Proof Uploads (Identity, Address, Birth & Other Proof)</span>
@@ -4471,14 +5518,30 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     icon="🎂"
                   />
                   <DropzoneBox
-                    label="Upload Other Proof / Supporting Document"
+                    label={isMinor ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>Parent / Guardian Aadhaar</span>
+                        <span style={{
+                          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                          color: '#fff',
+                          fontSize: '10px',
+                          padding: '2px 8px',
+                          borderRadius: '6px',
+                          fontWeight: '800',
+                          letterSpacing: '0.4px',
+                          boxShadow: '0 2px 4px rgba(2, 132, 199, 0.25)'
+                        }}>
+                          PARENT / GUARDIAN AADHAAR
+                        </span>
+                      </span>
+                    ) : "Upload Other Proof / Supporting Document"}
                     fieldName="proofOfOtherUrl"
-                    isRequired={false}
-                    currentValue={manualData.proofOfOtherUrl}
-                    onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, proofOfOtherUrl: dataUrl }))}
+                    isRequired={isMinor}
+                    currentValue={manualData.proofOfOtherUrl || manualData.raPhotoUrl}
+                    onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, proofOfOtherUrl: dataUrl, raPhotoUrl: dataUrl }))}
                     accept="image/*,application/pdf"
-                    hint="Drag & drop Any Other Supporting Proof document here (JPG, PNG, PDF)"
-                    icon="📄"
+                    hint={isMinor ? "Drag & drop Parent / Guardian Aadhaar card / document here (JPG, PNG, PDF)" : "Drag & drop Any Other Supporting Proof document here (JPG, PNG, PDF)"}
+                    icon={isMinor ? "👨‍👦" : "📄"}
                   />
                 </div>
               </div>
@@ -4804,6 +5867,16 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 generateForm49APdf(appData);
               }
             }}
+          />
+        )}
+
+        {/* Customer Acknowledgement Receipt Modal (Exact PAN RECIPT (2).docx layout) */}
+        {receiptModalApp && (
+          <PanApplicationReceiptModal
+            app={receiptModalApp}
+            onClose={() => setReceiptModalApp(null)}
+            currentUser={currentUser}
+            isFreshSubmission={isFreshSubmissionReceipt}
           />
         )}
 
