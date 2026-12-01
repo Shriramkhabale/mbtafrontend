@@ -806,7 +806,10 @@ const Dashboard = () => {
             >
               <div style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: '800' }}>
-                  <span>🎧</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                  </svg>
                   <span>Help &amp; Support Center</span>
                 </div>
                 <button
@@ -820,12 +823,88 @@ const Dashboard = () => {
 
               <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '7px', background: '#fffaf5' }}>
                 {[
-                  { icon: '🏢', title: 'Office (Head Office)', sub: 'Mon – Sat : 10:00 AM – 6:30 PM', right: '080 6940 9878', pill: true, href: 'tel:08069409878' },
-                  { icon: '👥', title: 'Sales Team', sub: 'New Registration, Plans & Partnership', right: '7777 8855 26', href: 'tel:7777885526' },
-                  { icon: '🎧', title: 'Support', sub: 'Technical Help, Service & Operation', right: '7777 9929 81', href: 'tel:7777992981' },
-                  { icon: '🏛️', title: 'Account', sub: 'Wallet, Payment & Settlement', right: '7777 9929 58', href: 'tel:7777992958' },
-                  { icon: '⚠️', title: 'Complaint & Feedback', sub: 'Service Issue, Delay & Suggestions', right: '9988 2212 45', href: 'tel:9988221245' },
-                  { icon: '✉️', title: 'Email Support', sub: 'Write to Our Support Team', right: 'care@mbmitra.com', isEmail: true, href: 'mailto:care@mbmitra.com' }
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="4" y="2" width="16" height="20" rx="2" />
+                        <path d="M9 22v-4h6v4" />
+                        <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
+                      </svg>
+                    ),
+                    title: 'Office (Head Office)',
+                    sub: 'Mon – Sat : 10:00 AM – 6:30 PM',
+                    right: '080 6940 9878',
+                    pill: true,
+                    href: 'tel:08069409878'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                      </svg>
+                    ),
+                    title: 'Sales Team',
+                    sub: 'New Registration, Plans & Partnership',
+                    right: '7777 8855 26',
+                    href: 'tel:7777885526'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                      </svg>
+                    ),
+                    title: 'Support',
+                    sub: 'Technical Help, Service & Operation',
+                    right: '7777 9929 81',
+                    href: 'tel:7777992981'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="3" y1="22" x2="21" y2="22" />
+                        <line x1="6" y1="18" x2="6" y2="11" />
+                        <line x1="10" y1="18" x2="10" y2="11" />
+                        <line x1="14" y1="18" x2="14" y2="11" />
+                        <line x1="18" y1="18" x2="18" y2="11" />
+                        <polygon points="12 2 20 7 4 7" />
+                      </svg>
+                    ),
+                    title: 'Account',
+                    sub: 'Wallet, Payment & Settlement',
+                    right: '7777 9929 58',
+                    href: 'tel:7777992958'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                      </svg>
+                    ),
+                    title: 'Complaint & Feedback',
+                    sub: 'Service Issue, Delay & Suggestions',
+                    right: '9988 2212 45',
+                    href: 'tel:9988221245'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <path d="M22 6l-10 7L2 6" />
+                      </svg>
+                    ),
+                    title: 'Email Support',
+                    sub: 'Write to Our Support Team',
+                    right: 'care@mbmitra.com',
+                    isEmail: true,
+                    href: 'mailto:care@mbmitra.com'
+                  }
                 ].map((row, idx) => (
                   <a
                     key={idx}
@@ -841,23 +920,38 @@ const Dashboard = () => {
                       border: '1px solid #ffedd5',
                       textDecoration: 'none',
                       color: '#0f172a',
+                      textAlign: 'left',
                       boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
-                      <span style={{ fontSize: '18px', flexShrink: 0 }}>{row.icon}</span>
-                      <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, textAlign: 'left' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{row.icon}</span>
+                      <div style={{ minWidth: 0, textAlign: 'left' }}>
                         <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', lineHeight: 1.2 }}>{row.title}</div>
                         <div style={{ fontSize: '10.5px', color: '#64748b', lineHeight: 1.2 }}>{row.sub}</div>
                       </div>
                     </div>
                     {row.pill ? (
-                      <span style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' }}>
-                        {row.right}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="#ea580c">
+                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                        </svg>
+                        <span style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' }}>
+                          {row.right}
+                        </span>
                       </span>
                     ) : (
-                      <span style={{ fontSize: row.isEmail ? '11.5px' : '12.5px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <span style={{ color: '#ea580c' }}>{row.isEmail ? '✉️' : '📞'}</span>
+                      <span style={{ fontSize: row.isEmail ? '11.5px' : '12.5px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                        {row.isEmail ? (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="4" width="20" height="16" rx="2" />
+                            <path d="M22 6l-10 7L2 6" />
+                          </svg>
+                        ) : (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="#ea580c">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                          </svg>
+                        )}
                         <span>{row.right}</span>
                       </span>
                     )}
