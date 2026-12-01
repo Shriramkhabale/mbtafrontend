@@ -8478,7 +8478,7 @@ const AdminPanel = () => {
                                             const formBytes = isCorr
                                               ? await generatePanCrPdf(normalized, 'pancr-pdf-container', 'RETURN_BYTES')
                                               : await generateForm49APdf(normalized, 'form93-pdf-container', 'RETURN_BYTES');
-                                            if (formBytes) {
+                                            if (formBytes && (formBytes instanceof ArrayBuffer || formBytes instanceof Uint8Array)) {
                                               const fDoc = await PDFDocument.load(formBytes);
                                               const fPages = await mergedPdf.copyPages(fDoc, fDoc.getPageIndices());
                                               fPages.forEach(p => mergedPdf.addPage(p));
