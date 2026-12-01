@@ -439,7 +439,7 @@ const StatusApiView = ({
       <header className="status-api__header">
         <div>
           <span className="status-api__eyebrow">PROVIDER TOOLS</span>
-          <h2>Status API</h2>
+          <h2>{STATUS_API_SERVICES.find(s => s.id === serviceId)?.label || 'Status API'}</h2>
           <p>Run an approved provider service and inspect its response.</p>
         </div>
         <div className="status-api__security">
