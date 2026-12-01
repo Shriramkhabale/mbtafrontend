@@ -3436,11 +3436,10 @@
 
 /* Quick PAN Resizer Action Cards Row (Exact Match to Reference UI) */
 .pan-quick-resizer-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 12px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -3448,14 +3447,14 @@
 .pan-resizer-action-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 6px 16px 6px 12px;
-  height: 60px;
-  min-height: 60px;
-  max-height: 62px;
-  flex: 0 1 390px;
-  max-width: 440px;
-  min-width: 340px;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 18px;
+  height: 66px;
+  min-height: 66px;
+  max-height: 68px;
+  width: 100%;
+  min-width: 0;
   background: #ffffff;
   border: 1.5px solid #fed7aa;
   border-radius: 14px;
@@ -3694,8 +3693,7 @@
 }
 
 @media (max-width: 768px) {
-  .pan-resizer-action-card {
-    flex: 1 1 100%;
-    max-width: 100%;
+  .pan-quick-resizer-row {
+    grid-template-columns: 1fr;
   }
 }
