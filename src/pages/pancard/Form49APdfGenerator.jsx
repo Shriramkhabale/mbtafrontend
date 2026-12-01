@@ -906,6 +906,7 @@ export const generateForm93Pdf = async (
     }
 
     const pdfBytes = await pdfDoc.save();
+    if (existingWin === 'RETURN_BYTES') return pdfBytes;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     const safeName = (lName || fName || data.applicantName || 'Application')
@@ -3158,6 +3159,7 @@ export const generateForm94Pdf = async (rawData = {}, existingWin = null) => {
     }
 
     const pdfBytes = await pdfDoc.save();
+    if (existingWin === 'RETURN_BYTES') return pdfBytes;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     const safeName = (data.entityName || data.applicantName || data.lastName || 'Application')

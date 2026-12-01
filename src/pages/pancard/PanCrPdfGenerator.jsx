@@ -252,6 +252,7 @@ const _unused_generateForm49APdfHtml = async (data = {}, elementId = 'pancr-pdf-
     }
 
     const fileName = `PAN_CR_01_${(data.lastName || data.nameAsPerAadhaar || 'Application').replace(/\s+/g, '_')}.pdf`;
+    if (existingWin === 'RETURN_BYTES') return pdf.output('arraybuffer');
     const pdfBlob = pdf.output('blob');
     const blobUrl = URL.createObjectURL(pdfBlob);
 

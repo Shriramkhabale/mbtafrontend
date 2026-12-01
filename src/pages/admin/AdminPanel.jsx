@@ -8416,11 +8416,6 @@ const AdminPanel = () => {
                                         onClick={async (e) => {
                                           e.stopPropagation();
                                           const pdfWin = window.open('about:blank', '_blank');
-                                          if (pdfWin) {
-                                            try {
-                                              pdfWin.document.write('<!DOCTYPE html><html><head><title>Generating Approval PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📄</div><h3 style="margin:0 0 8px 0;font-weight:700;">Merging NSDL Receipt & PAN PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait...</p></div></body></html>');
-                                            } catch (err) {}
-                                          }
                                           try {
                                             const d = app.details || {};
                                             const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
@@ -8479,21 +8474,14 @@ const AdminPanel = () => {
                                               page.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
                                             }
 
-                                            // 2. Second: PAN Submission PDF (from Actions -> PDF template)
-                                            await new Promise(r => setTimeout(r, 250));
-                                            const el = document.getElementById(isCorr ? 'pancr-pdf-container' : 'form93-pdf-container');
-                                            if (el) {
-                                              const html2canvasMod = await import('html2canvas');
-                                              const html2canvas = html2canvasMod.default || html2canvasMod;
-                                              const canvas = await html2canvas(el, { scale: 2, useCORS: true, logging: false });
-                                              const imgData = canvas.toDataURL('image/png');
-                                              const pngBytes = await fetch(imgData).then(r => r.arrayBuffer());
-                                              const formImg = await mergedPdf.embedPng(pngBytes);
-                                              const page = mergedPdf.addPage([595.28, 841.89]);
-                                              const scale = Math.min(595.28 / formImg.width, 841.89 / formImg.height);
-                                              const w = formImg.width * scale;
-                                              const h = formImg.height * scale;
-                                              page.drawImage(formImg, { x: (595.28 - w) / 2, y: 841.89 - h, width: w, height: h });
+                                            // 2. Second: PAN Submission PDF (from Actions -> PDF generator)
+                                            const formBytes = isCorr
+                                              ? await generatePanCrPdf(normalized, 'pancr-pdf-container', 'RETURN_BYTES')
+                                              : await generateForm49APdf(normalized, 'form93-pdf-container', 'RETURN_BYTES');
+                                            if (formBytes) {
+                                              const fDoc = await PDFDocument.load(formBytes);
+                                              const fPages = await mergedPdf.copyPages(fDoc, fDoc.getPageIndices());
+                                              fPages.forEach(p => mergedPdf.addPage(p));
                                             }
 
                                             const mergedBytes = await mergedPdf.save();
