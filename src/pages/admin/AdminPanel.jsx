@@ -8459,16 +8459,19 @@ const AdminPanel = () => {
                                             const mergedPdf = await PDFDocument.create();
 
                                             // 1. First: NSDL Receipt
-                                            const receiptRes = await fetch(app.receiptUrl);
+                                            const fullReceiptUrl = app.receiptUrl.startsWith('http') || app.receiptUrl.startsWith('data:') ? app.receiptUrl : `${API_URL}${app.receiptUrl.startsWith('/') ? '' : '/'}${app.receiptUrl}`;
+                                            const receiptRes = await fetch(fullReceiptUrl);
+                                            if (!receiptRes.ok) throw new Error(`Failed to load NSDL Receipt (${receiptRes.status})`);
                                             const receiptBuf = await receiptRes.arrayBuffer();
-                                            const isPdfReceipt = app.receiptUrl.startsWith('data:application/pdf') || app.receiptUrl.toLowerCase().includes('.pdf');
-                                            if (isPdfReceipt) {
+                                            const bytes = new Uint8Array(receiptBuf);
+                                            const isPdfMagic = bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+                                            const isPngMagic = bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
+                                            if (isPdfMagic) {
                                               const rDoc = await PDFDocument.load(receiptBuf);
                                               const rPages = await mergedPdf.copyPages(rDoc, rDoc.getPageIndices());
                                               rPages.forEach(p => mergedPdf.addPage(p));
                                             } else {
-                                              const isPng = app.receiptUrl.startsWith('data:image/png') || app.receiptUrl.toLowerCase().includes('.png');
-                                              const img = isPng ? await mergedPdf.embedPng(receiptBuf) : await mergedPdf.embedJpg(receiptBuf);
+                                              const img = isPngMagic ? await mergedPdf.embedPng(receiptBuf) : await mergedPdf.embedJpg(receiptBuf);
                                               const page = mergedPdf.addPage([595.28, 841.89]);
                                               const scale = Math.min(555 / img.width, 800 / img.height, 1);
                                               const w = img.width * scale;
