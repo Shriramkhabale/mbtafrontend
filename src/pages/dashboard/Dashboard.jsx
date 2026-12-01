@@ -178,6 +178,7 @@ const Dashboard = () => {
   const [activeBannerId, setActiveBannerId] = useState(null);
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showHelpSupportPopup, setShowHelpSupportPopup] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [walletTab, setWalletTab] = useState('directPayment');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -728,7 +729,7 @@ const Dashboard = () => {
 
           <button
             type="button"
-            onClick={() => navigate('/support-ticket')}
+            onClick={() => setShowHelpSupportPopup(prev => !prev)}
             title="Help & Support"
             style={{
               display: 'inline-flex',
@@ -786,6 +787,189 @@ const Dashboard = () => {
             <span>{localStorage.getItem('currentUser') || 'My Profile'}</span>
             <span className="dropdown-caret">▼</span>
           </button>
+
+          {showHelpSupportPopup && (
+            <div
+              style={{
+                position: 'fixed',
+                top: '68px',
+                right: '24px',
+                width: '390px',
+                maxWidth: 'calc(100vw - 24px)',
+                background: '#ffffff',
+                borderRadius: '16px',
+                boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)',
+                border: '1.5px solid #fed7aa',
+                overflow: 'hidden',
+                zIndex: 9999
+              }}
+            >
+              <div style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: '800' }}>
+                  <span>🎧</span>
+                  <span>Help &amp; Support Center</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHelpSupportPopup(false)}
+                  style={{ background: 'transparent', border: 'none', color: '#ffffff', fontSize: '18px', cursor: 'pointer', lineHeight: 1, padding: '2px 6px' }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '7px', background: '#fffaf5' }}>
+                {[
+                  { icon: '🏢', title: 'Office (Head Office)', sub: 'Mon – Sat : 10:00 AM – 6:30 PM', right: '080 6940 9878', pill: true, href: 'tel:08069409878' },
+                  { icon: '👥', title: 'Sales Team', sub: 'New Registration, Plans & Partnership', right: '7777 8855 26', href: 'tel:7777885526' },
+                  { icon: '🎧', title: 'Support', sub: 'Technical Help, Service & Operation', right: '7777 9929 81', href: 'tel:7777992981' },
+                  { icon: '🏛️', title: 'Account', sub: 'Wallet, Payment & Settlement', right: '7777 9929 58', href: 'tel:7777992958' },
+                  { icon: '⚠️', title: 'Complaint & Feedback', sub: 'Service Issue, Delay & Suggestions', right: '9988 2212 45', href: 'tel:9988221245' },
+                  { icon: '✉️', title: 'Email Support', sub: 'Write to Our Support Team', right: 'care@mbmitra.com', isEmail: true, href: 'mailto:care@mbmitra.com' }
+                ].map((row, idx) => (
+                  <a
+                    key={idx}
+                    href={row.href}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      background: '#ffffff',
+                      borderRadius: '10px',
+                      border: '1px solid #ffedd5',
+                      textDecoration: 'none',
+                      color: '#0f172a',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                      <span style={{ fontSize: '18px', flexShrink: 0 }}>{row.icon}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', lineHeight: 1.2 }}>{row.title}</div>
+                        <div style={{ fontSize: '10.5px', color: '#64748b', lineHeight: 1.2 }}>{row.sub}</div>
+                      </div>
+                    </div>
+                    {row.pill ? (
+                      <span style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' }}>
+                        {row.right}
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: row.isEmail ? '11.5px' : '12.5px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ color: '#ea580c' }}>{row.isEmail ? '✉️' : '📞'}</span>
+                        <span>{row.right}</span>
+                      </span>
+                    )}
+                  </a>
+                ))}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '2px' }}>
+                  <a
+                    href="https://wa.me/917777885526"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
+                      color: '#ffffff',
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <span style={{ fontSize: '18px' }}>💬</span>
+                    <div>
+                      <div style={{ fontSize: '10.5px', fontWeight: '700', opacity: 0.95 }}>WhatsApp Support</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: '900' }}>7777 8855 26</div>
+                    </div>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => { setShowHelpSupportPopup(false); navigate('/support-ticket'); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #f97316 0%, #dc2626 100%)',
+                      color: '#ffffff',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ fontSize: '18px' }}>🎫</span>
+                    <div>
+                      <div style={{ fontSize: '12.5px', fontWeight: '900' }}>Raise Ticket</div>
+                      <div style={{ fontSize: '10px', opacity: 0.95 }}>Create a Complaint / Request</div>
+                    </div>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setShowHelpSupportPopup(false); navigate('/support-ticket'); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ fontSize: '20px' }}>💬</span>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: '800' }}>Live Chat</div>
+                      <div style={{ fontSize: '10.5px', opacity: 0.9 }}>Chat with Support Team (Live Agent)</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ background: '#22c55e', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>● Online</span>
+                    <span>›</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setShowHelpSupportPopup(false); navigate('/support-ticket'); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid #ddd6fe',
+                    background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+                    color: '#0f172a',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ fontSize: '20px' }}>🤖</span>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: '800' }}>Ask MB Mitra (Chatbot)</div>
+                      <div style={{ fontSize: '10.5px', color: '#475569' }}>Get instant help, service info &amp; guides</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ background: '#7c3aed', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>AI</span>
+                    <span>›</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          )}
 
           {showProfileMenu && (
             <div className="profile-dropdown-card">
