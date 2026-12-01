@@ -2884,6 +2884,8 @@ export const generatePanCrPdf = async (data = {}, elementIdOrWin = 'pancr-pdf-co
   let targetWin = null;
   if (elementIdOrWin && typeof elementIdOrWin === 'object' && ('location' in elementIdOrWin || 'document' in elementIdOrWin)) {
     targetWin = elementIdOrWin;
+  } else if (existingWin === 'RETURN_BYTES') {
+    targetWin = 'RETURN_BYTES';
   } else if (existingWin && typeof existingWin === 'object' && ('location' in existingWin || 'document' in existingWin)) {
     targetWin = existingWin;
   }
