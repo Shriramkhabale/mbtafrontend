@@ -8323,11 +8323,9 @@ const AdminPanel = () => {
                               return (
                                 <tr
                                   key={app._id}
-                                  onClick={() => setSelectedPanAppForModal(app)}
-                                  style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.15s ease' }}
+                                  style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s ease' }}
                                   onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
                                   onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                  title="Click row to view full application details"
                                 >
                                   <td style={{ padding: '10px 12px', fontWeight: 700, fontFamily: 'monospace', color: '#0f172a', whiteSpace: 'nowrap' }}>
                                     {app.ackNumber}
@@ -8343,9 +8341,24 @@ const AdminPanel = () => {
                                   </td>
                                   <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                                     {(app.nsdlAckNo || app.nsdlReceiptNumber) ? (
-                                      <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', padding: '2px 7px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 800, fontFamily: 'monospace' }} title={`NSDL Ack Number: ${app.nsdlAckNo || app.nsdlReceiptNumber}`}>
-                                        {app.nsdlAckNo || app.nsdlReceiptNumber}
-                                      </span>
+                                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                        <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', padding: '2px 7px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 800, fontFamily: 'monospace' }} title={`NSDL Ack Number: ${app.nsdlAckNo || app.nsdlReceiptNumber}`}>
+                                          {app.nsdlAckNo || app.nsdlReceiptNumber}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            const val = app.nsdlAckNo || app.nsdlReceiptNumber;
+                                            navigator.clipboard?.writeText(val);
+                                            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'NSDL Ack No copied!', showConfirmButton: false, timer: 1500 });
+                                          }}
+                                          style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: '4px', padding: '2px 5px', fontSize: '11px', cursor: 'pointer', lineHeight: 1 }}
+                                          title="Copy NSDL Ack No"
+                                        >
+                                          📋
+                                        </button>
+                                      </div>
                                     ) : (
                                       <span style={{ color: '#94a3b8', fontSize: '12px' }}>—</span>
                                     )}
