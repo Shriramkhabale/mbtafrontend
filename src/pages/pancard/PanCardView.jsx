@@ -2685,8 +2685,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                   className="pancard-back-btn"
                   onClick={handleBackStep}
                   title="Back to Dashboard"
+                  style={{ padding: '5px 11px', fontSize: '11.5px', gap: '5px' }}
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                     <line x1="19" y1="12" x2="5" y2="12"></line>
                     <polyline points="12 19 5 12 12 5"></polyline>
                   </svg>
@@ -2698,7 +2699,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         )}
 
         {/* Dynamic Sub-Tabs Bar (Clean Official Navigation) */}
-        {(activeTab !== 'services_landing' && activeTab !== 'photo_pdf_reducer' && activeTab !== 'status_api' && activeTab !== 'new_app_landing' && activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'history') && (
+        {(activeTab !== 'services_landing' && activeTab !== 'photo_pdf_reducer' && activeTab !== 'status_api' && activeTab !== 'new_app_landing' && activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'history' && !EPAN_SERVICE_TABS.includes(activeTab)) && (
           <div className="pancard-tabs-bar">
             {EPAN_SERVICE_TABS.includes(activeTab) ? (
               <>
