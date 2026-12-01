@@ -5018,6 +5018,7 @@ const AdminPanel = () => {
     { id: 'quickLinkServiceLogs', label: 'Quick Links Service Logs', icon: '📜', adminOnly: true },
     { id: 'panSubmissions', label: 'Retailer PAN Submissions', icon: '📇' },
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
+    { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
     { id: 'offlineSubmissions', label: 'Retailer Offline Submissions', icon: '📁' },
     { id: 'offlineServiceLogs', label: 'Offline Work Service Logs', icon: '📜', adminOnly: true },
@@ -5081,6 +5082,7 @@ const AdminPanel = () => {
   const panSubmenuItems = [
     { id: 'panSubmissions', label: 'Retailer PAN Submissions', icon: '📇' },
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
+    { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
   ].filter(item => (userRole === 'admin' || !item.adminOnly) && (userRole === 'admin' || hasStaffModuleAccess(item.id)));
 
@@ -7708,6 +7710,69 @@ const AdminPanel = () => {
 
           {/* Separate Service Logs Tabs */}
           {activeTab === 'panServiceLogs' && <ServiceLogsPanel service="pan" />}
+
+          {activeTab === 'statusApiHistory' && (
+            <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span>⚡</span> <span>Status API History</span>
+                  </h2>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+                    All Status API verification and tracking requests.
+                  </p>
+                </div>
+              </div>
+              {(() => {
+                let items = [];
+                try {
+                  const raw = localStorage.getItem('mbmitra_status_api_history');
+                  items = raw ? JSON.parse(raw) : [];
+                } catch {
+                  items = [];
+                }
+                if (!items.length) {
+                  return (
+                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
+                      No Status API history found yet.
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left', background: '#f8fafc' }}>
+                          <th style={{ padding: '10px 12px' }}>Date & Time</th>
+                          <th style={{ padding: '10px 12px' }}>Service Name</th>
+                          <th style={{ padding: '10px 12px' }}>Parameters</th>
+                          <th style={{ padding: '10px 12px' }}>Status</th>
+                          <th style={{ padding: '10px 12px' }}>Message</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((item, idx) => (
+                          <tr key={item.id || idx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                            <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                              {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: '700' }}>{item.serviceLabel || item.serviceId}</td>
+                            <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: '11.5px' }}>{item.paramsSummary || '—'}</td>
+                            <td style={{ padding: '10px 12px' }}>
+                              <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', background: item.status === 'Success' ? '#dcfce7' : '#fee2e2', color: item.status === 'Success' ? '#15803d' : '#b91c1c' }}>
+                                {item.status || '—'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px' }}>{item.message || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
           {activeTab === 'offlineServiceLogs' && <ServiceLogsPanel service="offline" />}
           {activeTab === 'quickLinkServiceLogs' && <ServiceLogsPanel service="quickLinks" />}
 
