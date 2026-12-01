@@ -518,7 +518,7 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                         </td>
 
                         <td style={{ padding: '10px 12px', fontSize: '11.5px', color: '#64748b' }}>
-                          <div>{new Date(app.createdAt).toLocaleDateString()}</div>
+                          <div>{new Date(app.createdAt).toLocaleDateString('en-GB').replace(/\//g, '-')}</div>
                           <div style={{ fontWeight: 700, color: '#059669', fontSize: '12px' }}>
                             ₹{app.feeAmount || 0}
                           </div>
