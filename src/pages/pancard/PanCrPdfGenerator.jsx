@@ -2371,6 +2371,7 @@ export const generatePanCrIndividualPdf = async (rawData = {}, existingWin = nul
     }
 
     const pdfBytes = await pdfDoc.save();
+    if (existingWin === 'RETURN_BYTES') return pdfBytes;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     const safeName = (
@@ -2405,7 +2406,7 @@ export const generatePanCrIndividualPdf = async (rawData = {}, existingWin = nul
     return true;
   } catch (err) {
     console.error('Error generating Individual PAN CR PDF:', err);
-    if (existingWin && !existingWin.closed) existingWin.close();
+    if (existingWin && typeof existingWin === 'object' && !existingWin.closed) existingWin.close();
     return false;
   }
 };
@@ -2832,6 +2833,7 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
     }
 
     const pdfBytes = await pdfDoc.save();
+    if (existingWin === 'RETURN_BYTES') return pdfBytes;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     const safeName = (data.entityName || data.applicantName || data.lastName || 'Non_Individual_PAN_CR')
@@ -2865,7 +2867,7 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
     return true;
   } catch (err) {
     console.error('Error generating Non-Individual PAN CR PDF:', err);
-    if (existingWin && !existingWin.closed) existingWin.close();
+    if (existingWin && typeof existingWin === 'object' && !existingWin.closed) existingWin.close();
     return false;
   }
 };
