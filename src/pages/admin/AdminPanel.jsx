@@ -8324,7 +8324,7 @@ const AdminPanel = () => {
                                     <div style={{ fontSize: '11px', color: '#64748b' }}>✉️ {app.email}</div>
                                   </td>
                                   <td style={{ padding: '10px 12px', color: '#64748b', fontSize: '11.5px' }}>
-                                    {new Date(app.createdAt).toLocaleString()}
+                                    {new Date(app.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
                                   </td>
                                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                                     <span style={{ padding: '3px 9px', background: stBg, color: stFg, borderRadius: '10px', fontSize: '11px', fontWeight: 800 }}>
