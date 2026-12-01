@@ -586,6 +586,23 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       showCustomToast('Access Restricted', 'You do not have permission to access this PAN service. Contact administrator.', 'warning');
       return;
     }
+    const freeTabs = ['services_landing', 'history', 'photo_pdf_reducer', 'new_app_landing'];
+    if (!freeTabs.includes(tabName)) {
+      const matchedTab = (tabName === 'epan_correction' || tabName === 'manual_pan_correction')
+        ? tabs.find(t => t.id === 'manual_pan_correction' || t.id === 'epan_correction')
+        : tabs.find(t => t.id === tabName);
+      const requiredFee = Number(matchedTab?.fee ?? (tabName === 'status_api' ? 0 : 107));
+      const currentBal = Number(walletBalance || 0);
+      if (requiredFee > 0 && (currentBal <= 0 || currentBal < requiredFee)) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Insufficient Wallet Balance',
+          text: `This service requires ₹${requiredFee}, but your wallet balance is ₹${currentBal.toFixed(2)}. Please add funds to continue.`,
+          confirmButtonColor: '#ea580c'
+        });
+        return;
+      }
+    }
     setActiveTab(tabName);
     navigate(`/pancard?tab=${tabName}`);
   };
