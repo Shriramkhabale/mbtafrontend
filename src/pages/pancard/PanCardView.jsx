@@ -4078,7 +4078,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
               </div>
 
               {/* Summary Statistics Cards Bar (Accurate matching counts per retailer / search query) */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '8px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px', marginBottom: '8px' }}>
                 {/* Total Applications Sent */}
                 <div style={{ background: isLightTheme ? '#f8fafc' : '#1e293b', border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
                   <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: isLightTheme ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.15)', color: isLightTheme ? '#0284c7' : '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
@@ -4138,6 +4138,19 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b91c1c' : '#f87171', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>REJECTED / CORRECTION</div>
                     <div style={{ fontSize: '16px', color: isLightTheme ? '#991b1b' : '#f87171', fontWeight: '800', lineHeight: 1.2 }}>
                       {searchedList.filter(a => ['rejected', 'correction'].includes((a.status || '').toLowerCase())).length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dispatch */}
+                <div style={{ background: isLightTheme ? '#f5f3ff' : 'rgba(139, 92, 246, 0.1)', border: isLightTheme ? '1px solid #ddd6fe' : '1px solid rgba(139, 92, 246, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                    🚚
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#6d28d9' : '#a78bfa', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>DISPATCH</div>
+                    <div style={{ fontSize: '16px', color: isLightTheme ? '#5b21b6' : '#a78bfa', fontWeight: '800', lineHeight: 1.2 }}>
+                      {searchedList.filter(a => ['dispatch', 'dispatched'].includes((a.status || '').toLowerCase())).length}
                     </div>
                   </div>
                 </div>
