@@ -547,6 +547,15 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [loadingTabs, setLoadingTabs] = useState(true); // eslint-disable-line no-unused-vars
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [historyList, setHistoryList] = useState([]);
+  const [historySubTab, setHistorySubTab] = useState('pancard');
+  const [statusApiHistoryList, setStatusApiHistoryList] = useState(() => {
+    try {
+      const raw = localStorage.getItem('mbmitra_status_api_history');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyViewMode, setHistoryViewMode] = useState('user'); // 'all' (Admin View) or 'user' (My Applications)
   const [statusFilter, setStatusFilter] = useState('In Process');
@@ -4016,6 +4025,123 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
           </div>
         ) : activeTab === 'history' ? (
           <div className="pancard-history-section" style={{ padding: '0 2px' }}>
+            {/* History Type Switcher: PAN Card History vs Status API History */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setHistorySubTab('pancard')}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  border: historySubTab === 'pancard' ? '1.5px solid #ea580c' : (isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155'),
+                  background: historySubTab === 'pancard' ? 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)' : (isLightTheme ? '#ffffff' : '#0f172a'),
+                  color: historySubTab === 'pancard' ? '#ffffff' : (isLightTheme ? '#334155' : '#cbd5e1'),
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <span>🪪</span> <span>PAN Card History</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHistorySubTab('status_api');
+                  try {
+                    const raw = localStorage.getItem('mbmitra_status_api_history');
+                    setStatusApiHistoryList(raw ? JSON.parse(raw) : []);
+                  } catch {
+                    setStatusApiHistoryList([]);
+                  }
+                }}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  border: historySubTab === 'status_api' ? '1.5px solid #ea580c' : (isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155'),
+                  background: historySubTab === 'status_api' ? 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)' : (isLightTheme ? '#ffffff' : '#0f172a'),
+                  color: historySubTab === 'status_api' ? '#ffffff' : (isLightTheme ? '#334155' : '#cbd5e1'),
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <span>⚡</span> <span>Status API History</span>
+              </button>
+            </div>
+
+            {historySubTab === 'status_api' ? (
+              <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '12px', padding: '12px 14px', boxShadow: isLightTheme ? '0 3px 12px rgba(234, 88, 12, 0.05)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: isLightTheme ? '#ea580c' : '#fb923c', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>⚡</span> <span>Status API History</span>
+                    </h4>
+                    <p style={{ margin: '2px 0 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '11px' }}>
+                      View all Status API verification and tracking requests.
+                    </p>
+                  </div>
+                  {onClose && (
+                    <button
+                      type="button"
+                      className="pancard-back-btn"
+                      onClick={handleBackStep}
+                      title="Back to Dashboard"
+                      style={{ padding: '5px 12px', fontSize: '11.5px', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '700', lineHeight: 1.2 }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                      </svg>
+                      <span>Back to Dashboard</span>
+                    </button>
+                  )}
+                </div>
+
+                {statusApiHistoryList.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '32px 16px', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '13px', fontWeight: '600' }}>
+                    No Status API history found yet.
+                  </div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: isLightTheme ? '1px solid #e2e8f0' : '1px solid #334155', color: isLightTheme ? '#475569' : '#94a3b8', textAlign: 'left' }}>
+                          <th style={{ padding: '8px 10px' }}>Date & Time</th>
+                          <th style={{ padding: '8px 10px' }}>Service Name</th>
+                          <th style={{ padding: '8px 10px' }}>Parameters</th>
+                          <th style={{ padding: '8px 10px' }}>Status</th>
+                          <th style={{ padding: '8px 10px' }}>Message</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {statusApiHistoryList.map((item, idx) => (
+                          <tr key={item.id || idx} style={{ borderBottom: isLightTheme ? '1px solid #f1f5f9' : '1px solid #1e293b', color: isLightTheme ? '#1e293b' : '#e2e8f0' }}>
+                            <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                              {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
+                            </td>
+                            <td style={{ padding: '8px 10px', fontWeight: '700' }}>{item.serviceLabel || item.serviceId}</td>
+                            <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: '11px' }}>{item.paramsSummary || '—'}</td>
+                            <td style={{ padding: '8px 10px' }}>
+                              <span style={{ padding: '2px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', background: item.status === 'Success' ? '#dcfce7' : '#fee2e2', color: item.status === 'Success' ? '#15803d' : '#b91c1c' }}>
+                                {item.status || '—'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '8px 10px' }}>{item.message || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ) : (
+            <>
             {/* Header & Controls Bar */}
             <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '12px', padding: '10px 14px', marginBottom: '10px', boxShadow: isLightTheme ? '0 3px 12px rgba(234, 88, 12, 0.05)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
@@ -5601,6 +5727,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
                 </div>
               </div>
+            )}
+            </>
             )}
           </div>
         ) : activeTab === 'epan_correction' ? (
