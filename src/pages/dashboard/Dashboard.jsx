@@ -725,18 +725,57 @@ const Dashboard = () => {
           </div>
 
           <NotificationBell dark={theme === 'dark'} />
+
+          <button
+            type="button"
+            onClick={() => navigate('/support-ticket')}
+            title="Help & Support"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: '1.5px solid #fed7aa',
+              background: '#ffffff',
+              color: '#0f172a',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(0, 0, 0, 0.05)',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            <span style={{ color: '#ea580c', fontSize: '14px' }}>🎧</span>
+            <span>Help &amp; Support</span>
+            <span style={{ color: '#ea580c', fontSize: '10px' }}>▾</span>
+          </button>
+
           {hasUserAccess(userPermissions, 'walletModule') && hasUserAccess(userPermissions, 'wallet.balance') && (
-            <div
-              className="top-wallet-box"
-              onClick={() => { setWalletTab('directPayment'); navigate('/wallet'); }}
-              title="Click to view My Wallet & Load Wallet Requisition"
+            <button
+              type="button"
+              onClick={toggleShowBalance}
+              title={showBalance ? `Wallet Balance: ₹ ${parseFloat(walletBalance).toFixed(2)} (Click to hide)` : 'Click to show Wallet Balance'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minWidth: '34px',
+                height: '34px',
+                padding: showBalance ? '0 12px' : '0',
+                borderRadius: '999px',
+                border: 'none',
+                background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                color: '#ffffff',
+                fontSize: showBalance ? '12.5px' : '15px',
+                fontWeight: '800',
+                cursor: 'pointer',
+                boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)',
+                whiteSpace: 'nowrap'
+              }}
             >
-              <span className="wallet-icon">💼</span>
-              <span className="wallet-label-text">Wallet Balance:</span>
-              <span className="wallet-amount-text">
-                {showBalance ? `₹ ${parseFloat(walletBalance).toFixed(2)}` : '₹ •••••'}
-              </span>
-            </div>
+              {showBalance ? `₹ ${parseFloat(walletBalance).toFixed(2)}` : '₹'}
+            </button>
           )}
 
           <button
