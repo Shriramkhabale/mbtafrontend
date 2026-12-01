@@ -8415,7 +8415,46 @@ const AdminPanel = () => {
                                       <button
                                         onClick={async (e) => {
                                           e.stopPropagation();
+                                          const pdfWin = window.open('about:blank', '_blank');
+                                          if (pdfWin) {
+                                            try {
+                                              pdfWin.document.write('<!DOCTYPE html><html><head><title>Generating Approval PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📄</div><h3 style="margin:0 0 8px 0;font-weight:700;">Merging NSDL Receipt & PAN PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait...</p></div></body></html>');
+                                            } catch (err) {}
+                                          }
                                           try {
+                                            const d = app.details || {};
+                                            const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
+                                            const fName = (app.firstName !== undefined && app.firstName !== '') ? app.firstName : (d.firstName || nameParts[0] || '');
+                                            const rawLName = (app.lastName !== undefined && app.lastName !== '') ? app.lastName : (d.lastName || (nameParts.length > 1 ? nameParts[nameParts.length - 1] : '') || '');
+                                            const isIndiv = (app.applicantStatus || d.applicantStatus || 'INDIVIDUAL') === 'INDIVIDUAL';
+                                            const lName = isIndiv ? getCleanLastName(rawLName, fName, app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar) : rawLName;
+                                            const mName = (app.middleName !== undefined && app.middleName !== '') ? app.middleName : (d.middleName || (nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : '') || '');
+                                            const genderVal = (app.gender || d.gender || 'MALE').toUpperCase();
+                                            const isMinor = Boolean(app.isMinor || d.isMinor);
+                                            const vCap = isIndiv ? getIndividualCapacity({ ...d, ...app, gender: genderVal }, isMinor) : (app.verifierCapacity || d.verifierCapacity || 'DIRECTOR');
+                                            const normalized = {
+                                              ...d, ...app, firstName: fName, lastName: lName, middleName: mName,
+                                              nameAsPerAadhaar: app.nameAsPerAadhaar || d.nameAsPerAadhaar || app.applicantName || `${fName} ${lName}`.trim(),
+                                              title: app.title || d.title || (genderVal === 'FEMALE' ? 'SMT' : 'SHRI'),
+                                              otherName: app.otherName || d.otherName || 'NO', gender: genderVal, dob: app.dob || d.dob || '',
+                                              mobileNumber: app.mobileNumber || d.mobileNumber || '', email: app.email || d.email || '',
+                                              fatherFirstName: app.fatherFirstName || d.fatherFirstName || '', fatherMiddleName: app.fatherMiddleName || d.fatherMiddleName || '', fatherLastName: app.fatherLastName || d.fatherLastName || '',
+                                              motherFirstName: app.motherFirstName || d.motherFirstName || '', motherMiddleName: app.motherMiddleName || d.motherMiddleName || '', motherLastName: app.motherLastName || d.motherLastName || '',
+                                              isSingleParent: app.isSingleParent || app.isSingleMother || d.isSingleParent || d.isSingleMother || 'NO',
+                                              isSingleMother: app.isSingleMother || app.isSingleParent || d.isSingleMother || d.isSingleParent || 'NO',
+                                              cardParentName: app.cardParentName || d.cardParentName || 'FATHER', parentNameToPrint: app.cardParentName || d.cardParentName || 'FATHER',
+                                              aoAreaCode: app.aoAreaCode || d.aoAreaCode || 'PNE', aoType: app.aoType || d.aoType || 'C', aoRangeCode: app.aoRangeCode || d.aoRangeCode || '94', aoNo: app.aoNo || d.aoNo || '1',
+                                              flatNo: app.flatNo || d.flatNo || '', premises: app.premises || d.premises || '', roadStreet: app.roadStreet || d.roadStreet || '', areaTaluka: app.areaTaluka || d.areaTaluka || '',
+                                              district: app.district || d.district || '', state: app.state || d.state || 'MAHARASHTRA', pincode: app.pincode || d.pincode || '',
+                                              commAddress: app.commAddress || d.commAddress || 'RESIDENCE', communicationAddress: app.commAddress || d.commAddress || 'RESIDENCE',
+                                              applicantStatus: app.applicantStatus || d.applicantStatus || 'INDIVIDUAL', incomeSource: app.incomeSource || d.incomeSource || 'NO INCOME',
+                                              proofOfIdentity: app.proofOfIdentity || d.proofOfIdentity || 'AADHAAR CARD', proofOfAddress: app.proofOfAddress || d.proofOfAddress || 'AADHAAR CARD', proofOfDob: app.proofOfDob || d.proofOfDob || 'AADHAAR CARD',
+                                              verifierName: app.verifierName || d.verifierName || `${fName} ${lName}`.trim() || app.applicantName || '', verifierCapacity: vCap,
+                                              verifierPlace: app.verifierPlace || d.verifierPlace || app.district || d.district || '', verifierDate: app.verifierDate || d.verifierDate || new Date().toISOString().split('T')[0]
+                                            };
+                                            setPdfTargetData(normalized);
+                                            const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (normalized.panNumber && !normalized.aadhaarNumber);
+
                                             const { PDFDocument } = await import('pdf-lib');
                                             const mergedPdf = await PDFDocument.create();
 
@@ -8437,21 +8476,34 @@ const AdminPanel = () => {
                                               page.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
                                             }
 
-                                            // 2. Second: PAN Submission Form 49A PDF
-                                            const formRes = await apiFetch(`/api/pancard/application/${app._id}/pdf`);
-                                            if (formRes && formRes.ok) {
-                                              const formBuf = await formRes.arrayBuffer();
-                                              const fDoc = await PDFDocument.load(formBuf);
-                                              const fPages = await mergedPdf.copyPages(fDoc, fDoc.getPageIndices());
-                                              fPages.forEach(p => mergedPdf.addPage(p));
+                                            // 2. Second: PAN Submission PDF (from Actions -> PDF template)
+                                            await new Promise(r => setTimeout(r, 250));
+                                            const el = document.getElementById(isCorr ? 'pancr-pdf-container' : 'form93-pdf-container');
+                                            if (el) {
+                                              const html2canvasMod = await import('html2canvas');
+                                              const html2canvas = html2canvasMod.default || html2canvasMod;
+                                              const canvas = await html2canvas(el, { scale: 2, useCORS: true, logging: false });
+                                              const imgData = canvas.toDataURL('image/png');
+                                              const pngBytes = await fetch(imgData).then(r => r.arrayBuffer());
+                                              const formImg = await mergedPdf.embedPng(pngBytes);
+                                              const page = mergedPdf.addPage([595.28, 841.89]);
+                                              const scale = Math.min(595.28 / formImg.width, 841.89 / formImg.height);
+                                              const w = formImg.width * scale;
+                                              const h = formImg.height * scale;
+                                              page.drawImage(formImg, { x: (595.28 - w) / 2, y: 841.89 - h, width: w, height: h });
                                             }
 
                                             const mergedBytes = await mergedPdf.save();
                                             const blob = new Blob([mergedBytes], { type: 'application/pdf' });
                                             const url = URL.createObjectURL(blob);
-                                            window.open(url, '_blank');
+                                            if (pdfWin) {
+                                              pdfWin.location.href = url;
+                                            } else {
+                                              window.open(url, '_blank');
+                                            }
                                           } catch (err) {
                                             console.error('Approval PDF error:', err);
+                                            if (pdfWin) pdfWin.close();
                                             Swal.fire('Error', 'Could not generate combined Approval PDF.', 'error');
                                           }
                                         }}
