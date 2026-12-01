@@ -8304,6 +8304,7 @@ const AdminPanel = () => {
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Contact Info</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Date Submitted</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Status</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Approval PDF</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Actions</th>
                             </tr>
                           </thead>
@@ -8407,6 +8408,60 @@ const AdminPanel = () => {
                                       <div style={{ fontSize: '10.5px', color: '#64748b', fontStyle: 'italic', marginTop: '2px' }}>
                                         "{app.adminRemarks}"
                                       </div>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                    {app.receiptUrl ? (
+                                      <button
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          try {
+                                            const { PDFDocument } = await import('pdf-lib');
+                                            const mergedPdf = await PDFDocument.create();
+
+                                            // 1. First: NSDL Receipt
+                                            const receiptRes = await fetch(app.receiptUrl);
+                                            const receiptBuf = await receiptRes.arrayBuffer();
+                                            const isPdfReceipt = app.receiptUrl.startsWith('data:application/pdf') || app.receiptUrl.toLowerCase().includes('.pdf');
+                                            if (isPdfReceipt) {
+                                              const rDoc = await PDFDocument.load(receiptBuf);
+                                              const rPages = await mergedPdf.copyPages(rDoc, rDoc.getPageIndices());
+                                              rPages.forEach(p => mergedPdf.addPage(p));
+                                            } else {
+                                              const isPng = app.receiptUrl.startsWith('data:image/png') || app.receiptUrl.toLowerCase().includes('.png');
+                                              const img = isPng ? await mergedPdf.embedPng(receiptBuf) : await mergedPdf.embedJpg(receiptBuf);
+                                              const page = mergedPdf.addPage([595.28, 841.89]);
+                                              const scale = Math.min(555 / img.width, 800 / img.height, 1);
+                                              const w = img.width * scale;
+                                              const h = img.height * scale;
+                                              page.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
+                                            }
+
+                                            // 2. Second: PAN Submission Form 49A PDF
+                                            const formRes = await apiFetch(`/api/pancard/application/${app._id}/pdf`);
+                                            if (formRes && formRes.ok) {
+                                              const formBuf = await formRes.arrayBuffer();
+                                              const fDoc = await PDFDocument.load(formBuf);
+                                              const fPages = await mergedPdf.copyPages(fDoc, fDoc.getPageIndices());
+                                              fPages.forEach(p => mergedPdf.addPage(p));
+                                            }
+
+                                            const mergedBytes = await mergedPdf.save();
+                                            const blob = new Blob([mergedBytes], { type: 'application/pdf' });
+                                            const url = URL.createObjectURL(blob);
+                                            window.open(url, '_blank');
+                                          } catch (err) {
+                                            console.error('Approval PDF error:', err);
+                                            Swal.fire('Error', 'Could not generate combined Approval PDF.', 'error');
+                                          }
+                                        }}
+                                        style={{ padding: '5px 10px', background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                        title="View Combined Approval PDF (NSDL Receipt + PAN Form)"
+                                      >
+                                        <span>📄</span> <span>Approval PDF</span>
+                                      </button>
+                                    ) : (
+                                      <span style={{ color: '#94a3b8', fontSize: '11.5px' }}>—</span>
                                     )}
                                   </td>
                                   <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
