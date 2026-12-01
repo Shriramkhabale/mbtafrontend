@@ -8145,7 +8145,7 @@ const AdminPanel = () => {
                           <input
                             type="text"
                             className="ledger-filter-input"
-                            placeholder="Ack No, Name, Mobile, Aadhaar..."
+                            placeholder="Ack No, Name, Mobile, Aadhaar, Service Type..."
                             value={panSearchQuery}
                             onChange={(e) => { setPanSearchQuery(e.target.value); setPanPage(1); }}
                           />
@@ -8270,7 +8270,8 @@ const AdminPanel = () => {
                       getApplicantDisplayFullName(app).toLowerCase().includes(q) ||
                       (app.mobileNumber || '').toLowerCase().includes(q) ||
                       (app.email || '').toLowerCase().includes(q) ||
-                      (app.aadhaarNumber || '').toLowerCase().includes(q)
+                      (app.aadhaarNumber || '').toLowerCase().includes(q) ||
+                      (app.applicationType || '').toLowerCase().includes(q)
                     );
                   }
 
