@@ -2702,7 +2702,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
           <div className="pancard-tabs-bar">
             {EPAN_SERVICE_TABS.includes(activeTab) ? (
               <>
-                {canAccessPanTab('find_pan_aadhaar') && (
+                {activeTab === 'find_pan_aadhaar' && canAccessPanTab('find_pan_aadhaar') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'find_pan_aadhaar' ? 'active' : ''}`}
@@ -2712,7 +2712,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>Find My PAN</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_kyc') && matchesServiceQuery('E-Pan Kyc') && (
+                {activeTab === 'epan_kyc' && canAccessPanTab('epan_kyc') && matchesServiceQuery('E-Pan Kyc') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_kyc' ? 'active' : ''}`}
@@ -2722,7 +2722,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>E-Pan Kyc</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_correction_otp') && matchesServiceQuery('E-Pan Correction') && (
+                {activeTab === 'epan_correction_otp' && canAccessPanTab('epan_correction_otp') && matchesServiceQuery('E-Pan Correction') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_correction_otp' ? 'active' : ''}`}
@@ -2732,7 +2732,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>E-Pan Correction</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_sign_photo') && matchesServiceQuery('EPan (Sign&Photo)') && (
+                {activeTab === 'epan_sign_photo' && canAccessPanTab('epan_sign_photo') && matchesServiceQuery('EPan (Sign&Photo)') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_sign_photo' ? 'active' : ''}`}
@@ -2742,7 +2742,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>EPan (Sign&Photo)</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_correction_sign_photo') && matchesServiceQuery('E Pan Correction photo with sign') && (
+                {activeTab === 'epan_correction_sign_photo' && canAccessPanTab('epan_correction_sign_photo') && matchesServiceQuery('E Pan Correction photo with sign') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_correction_sign_photo' ? 'active' : ''}`}
