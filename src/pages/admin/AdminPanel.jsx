@@ -8497,7 +8497,32 @@ const AdminPanel = () => {
                                               fPages.forEach(p => mergedPdf.addPage(p));
                                             }
 
-                                            const mergedBytes = await mergedPdf.save();
+                                            let mergedBytes = await mergedPdf.save({ useObjectStreams: true });
+                                            const MAX_APPROVAL_BYTES = 6.5 * 1024 * 1024;
+                                            if (mergedBytes.byteLength > MAX_APPROVAL_BYTES) {
+                                              const pdfjsLib = await import('pdfjs-dist/build/pdf');
+                                              if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+                                                pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+                                              }
+                                              const srcDoc = await pdfjsLib.getDocument({ data: mergedBytes }).promise;
+                                              for (const q of [0.75, 0.6, 0.45, 0.32]) {
+                                                const compDoc = await PDFDocument.create();
+                                                for (let pNum = 1; pNum <= srcDoc.numPages; pNum++) {
+                                                  const p = await srcDoc.getPage(pNum);
+                                                  const vp = p.getViewport({ scale: q > 0.5 ? 1.5 : 1.2 });
+                                                  const canvas = document.createElement('canvas');
+                                                  canvas.width = vp.width;
+                                                  canvas.height = vp.height;
+                                                  await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                                                  const jpgBuf = await fetch(canvas.toDataURL('image/jpeg', q)).then(r => r.arrayBuffer());
+                                                  const jpgImg = await compDoc.embedJpg(jpgBuf);
+                                                  const newPage = compDoc.addPage([vp.width, vp.height]);
+                                                  newPage.drawImage(jpgImg, { x: 0, y: 0, width: vp.width, height: vp.height });
+                                                }
+                                                mergedBytes = await compDoc.save({ useObjectStreams: true });
+                                                if (mergedBytes.byteLength <= MAX_APPROVAL_BYTES) break;
+                                              }
+                                            }
                                             const blob = new Blob([mergedBytes], { type: 'application/pdf' });
                                             const url = URL.createObjectURL(blob);
                                             if (pdfWin) {
