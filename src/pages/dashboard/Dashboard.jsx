@@ -1665,6 +1665,69 @@ const Dashboard = () => {
             )
           )}
 
+          {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
+            <div
+              style={{
+                marginTop: '14px',
+                background: '#ffffff',
+                border: '1.5px solid #fed7aa',
+                borderRadius: '14px',
+                padding: '10px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '10px',
+                boxShadow: '0 2px 10px rgba(234, 88, 12, 0.06)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '800', fontSize: '13.5px', color: '#ea580c', whiteSpace: 'nowrap' }}>
+                <span>👍</span>
+                <span>Why MB Mitra One?</span>
+              </div>
+
+              {[
+                { icon: '⚙️', line1: 'Single Platform', line2: 'Multi Services' },
+                { icon: '🛡️', line1: 'Fast & Secure', line2: 'Transactions' },
+                { icon: '🎧', line1: 'Real-time', line2: 'Support' },
+                { icon: '🪙', line1: 'Higher', line2: 'Commission' },
+                { icon: '📈', line1: 'Retailer', line2: 'Growth Tools' }
+              ].map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '7px', paddingLeft: '10px', borderLeft: '1px solid #e2e8f0' }}>
+                  <span style={{ fontSize: '18px' }}>{item.icon}</span>
+                  <div style={{ lineHeight: 1.15 }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#0f172a' }}>{item.line1}</div>
+                    <div style={{ fontSize: '11px', fontWeight: '600', color: '#334155' }}>{item.line2}</div>
+                  </div>
+                </div>
+              ))}
+
+              <a
+                href="https://wa.me/917777885526"
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                  color: '#ffffff',
+                  textDecoration: 'none',
+                  fontSize: '12px',
+                  fontWeight: '800',
+                  boxShadow: '0 3px 10px rgba(234, 88, 12, 0.28)',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <span>💬</span>
+                <span>Join Our WhatsApp Community</span>
+                <span>›</span>
+              </a>
+            </div>
+          )}
+
         </div>
       </div>
 
