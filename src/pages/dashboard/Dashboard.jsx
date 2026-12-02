@@ -179,6 +179,8 @@ const Dashboard = () => {
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showHelpSupportPopup, setShowHelpSupportPopup] = useState(false);
+  const [showWalletPopover, setShowWalletPopover] = useState(false);
+  const [walletRefreshing, setWalletRefreshing] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [walletTab, setWalletTab] = useState('directPayment');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -753,30 +755,74 @@ const Dashboard = () => {
           </button>
 
           {hasUserAccess(userPermissions, 'walletModule') && hasUserAccess(userPermissions, 'wallet.balance') && (
-            <button
-              type="button"
-              onClick={toggleShowBalance}
-              title={showBalance ? `Wallet Balance: ₹ ${parseFloat(walletBalance).toFixed(2)} (Click to hide)` : 'Click to show Wallet Balance'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: '34px',
-                height: '34px',
-                padding: showBalance ? '0 12px' : '0',
-                borderRadius: '999px',
-                border: 'none',
-                background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-                color: '#ffffff',
-                fontSize: showBalance ? '12.5px' : '15px',
-                fontWeight: '800',
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)',
-                whiteSpace: 'nowrap'
+            <div
+              style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}
+              tabIndex={-1}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setShowWalletPopover(false);
+                }
               }}
             >
-              {showBalance ? `₹ ${parseFloat(walletBalance).toFixed(2)}` : '₹'}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (showWalletPopover) {
+                    setShowWalletPopover(false);
+                  } else {
+                    setWalletRefreshing(true);
+                    setShowWalletPopover(true);
+                    setTimeout(() => setWalletRefreshing(false), 350);
+                  }
+                }}
+                title="Click to view Available Credit"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '34px',
+                  height: '34px',
+                  padding: '0',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                  color: '#ffffff',
+                  fontSize: '15px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)'
+                }}
+              >
+                {walletRefreshing ? '↻' : '₹'}
+              </button>
+              {showWalletPopover && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '44px',
+                    right: '0',
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '10px',
+                    padding: '10px 14px',
+                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    whiteSpace: 'nowrap',
+                    zIndex: 9999,
+                    fontSize: '13px'
+                  }}
+                >
+                  <span style={{ fontSize: '15px', color: '#475569' }}>💼</span>
+                  <span style={{ color: '#475569', fontWeight: '600' }}>Available Credit</span>
+                  <span style={{ color: '#475569', fontWeight: '700' }}>:</span>
+                  <span style={{ color: '#16a34a', fontWeight: '800' }}>
+                    {walletRefreshing ? 'Refreshing...' : `INR ${parseFloat(walletBalance || 0).toFixed(2)}`}
+                  </span>
+                </div>
+              )}
+            </div>
           )}
 
           <button
