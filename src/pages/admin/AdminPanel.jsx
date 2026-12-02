@@ -8299,6 +8299,7 @@ const AdminPanel = () => {
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>NSDL Ack No</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>User ID</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Service Type</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Category</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Applicant Name</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>DOB</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Contact Info</th>
@@ -8383,6 +8384,9 @@ const AdminPanel = () => {
                                   </td>
                                   <td style={{ padding: '10px 12px', color: '#475569', fontWeight: 600 }}>
                                     {app.applicationType}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', color: '#334155', fontWeight: 700, fontSize: '11.5px', whiteSpace: 'nowrap' }}>
+                                    {app.category || app.applicantStatus || app.details?.category || app.details?.applicantStatus || 'INDIVIDUAL'}
                                   </td>
                                   <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1e293b' }}>
                                     {getApplicantDisplayFullName(app)}
