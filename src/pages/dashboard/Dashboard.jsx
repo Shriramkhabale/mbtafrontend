@@ -801,25 +801,57 @@ const Dashboard = () => {
                     position: 'absolute',
                     top: '44px',
                     right: '0',
+                    width: '270px',
                     background: '#ffffff',
                     border: '1px solid #e2e8f0',
                     borderRadius: '10px',
-                    padding: '10px 14px',
-                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.16)',
+                    padding: '10px 12px',
+                    boxShadow: '0 12px 30px rgba(15, 23, 42, 0.18)',
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    whiteSpace: 'nowrap',
+                    flexDirection: 'column',
+                    gap: '6px',
                     zIndex: 9999,
-                    fontSize: '13px'
+                    fontSize: '12.5px'
                   }}
                 >
-                  <span style={{ fontSize: '15px', color: '#475569' }}>💼</span>
-                  <span style={{ color: '#475569', fontWeight: '600' }}>Available Credit</span>
-                  <span style={{ color: '#475569', fontWeight: '700' }}>:</span>
-                  <span style={{ color: '#16a34a', fontWeight: '800' }}>
-                    {walletRefreshing ? 'Refreshing...' : `INR ${parseFloat(walletBalance || 0).toFixed(2)}`}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
+                      <span>💼</span>
+                      <span>Available Credit</span>
+                    </span>
+                    <span style={{ color: '#16a34a', fontWeight: '800' }}>
+                      : {walletRefreshing ? 'Refreshing...' : `INR ${parseFloat(walletBalance || 0).toFixed(2)}`}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px', marginBottom: '4px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
+                      <span>🧾</span>
+                      <span>Out Standing</span>
+                    </span>
+                    <span style={{ color: '#dc2626', fontWeight: '800' }}>
+                      : INR 0.00
+                    </span>
+                  </div>
+                  <div style={{ background: '#fff5f5', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    {[
+                      { icon: '✈️', label: 'Flight (LCC)' },
+                      { icon: '🛫', label: 'Flight (FSC)' },
+                      { icon: '🏨', label: 'Hotel' },
+                      { icon: '🛡️', label: 'Insurance' },
+                      { icon: '🚌', label: 'Bus' },
+                      { icon: '🚆', label: 'Train' },
+                      { icon: '🛂', label: 'Visa' },
+                      { icon: '⊞', label: 'Others' }
+                    ].map((svc, idx) => (
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
+                          <span style={{ width: '16px', textAlign: 'center' }}>{svc.icon}</span>
+                          <span>{svc.label}</span>
+                        </span>
+                        <span style={{ color: '#16a34a', fontWeight: '700' }}>: Active</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
