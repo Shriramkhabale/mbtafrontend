@@ -1685,21 +1685,19 @@ const Dashboard = () => {
             flexShrink: 0
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '900', fontSize: '14px', color: '#ea580c', whiteSpace: 'nowrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', borderRadius: '8px', background: '#fff0e6' }}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="#ea580c">
-                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
-              </svg>
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '900', fontSize: '15px', color: '#dc2626', whiteSpace: 'nowrap' }}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="#ea580c">
+              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+            </svg>
             <span>Why MB Mitra One?</span>
           </div>
 
           {[
             {
               icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="9 12 11 14 15 10" />
                 </svg>
               ),
               line1: 'Single Platform',
@@ -1707,7 +1705,7 @@ const Dashboard = () => {
             },
             {
               icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   <polyline points="9 12 11 14 15 10" />
                 </svg>
@@ -1717,7 +1715,7 @@ const Dashboard = () => {
             },
             {
               icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
                   <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                 </svg>
@@ -1727,7 +1725,7 @@ const Dashboard = () => {
             },
             {
               icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
                   <ellipse cx="12" cy="6" rx="7" ry="3" />
                   <path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" />
                   <path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" />
@@ -1738,7 +1736,7 @@ const Dashboard = () => {
             },
             {
               icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
                   <polyline points="17 6 23 6 23 12" />
                 </svg>
@@ -1747,11 +1745,11 @@ const Dashboard = () => {
               line2: 'Growth Tools'
             }
           ].map((item, idx) => (
-            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '14px', borderLeft: '1.5px solid #e2e8f0' }}>
+            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '14px', borderLeft: '1.5px solid #cbd5e1', textAlign: 'left' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
-              <div style={{ lineHeight: 1.2 }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a' }}>{item.line1}</div>
-                <div style={{ fontSize: '11px', fontWeight: '700', color: '#334155' }}>{item.line2}</div>
+              <div style={{ lineHeight: 1.2, textAlign: 'left' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a' }}>{item.line1}</div>
+                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a' }}>{item.line2}</div>
               </div>
             </div>
           ))}
@@ -1763,8 +1761,8 @@ const Dashboard = () => {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '9px',
-              padding: '8px 16px',
+              gap: '10px',
+              padding: '7px 16px',
               borderRadius: '999px',
               background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
               color: '#ffffff',
@@ -1772,14 +1770,18 @@ const Dashboard = () => {
               fontSize: '12px',
               fontWeight: '800',
               boxShadow: '0 4px 12px rgba(234, 88, 12, 0.35)',
-              whiteSpace: 'nowrap'
+              whiteSpace: 'nowrap',
+              textAlign: 'left'
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
             </svg>
-            <span>Join Our WhatsApp Community</span>
-            <span style={{ fontSize: '14px', fontWeight: '900' }}>›</span>
+            <div style={{ lineHeight: 1.15 }}>
+              <div>Join Our</div>
+              <div>WhatsApp Community</div>
+            </div>
+            <span style={{ fontSize: '16px', fontWeight: '900' }}>›</span>
           </a>
         </div>
       )}
