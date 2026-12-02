@@ -1243,13 +1243,21 @@ const Dashboard = () => {
             />
           </svg>
 
-          <div className="sidebar-brand-section">
-            <div className="sidebar-logo-wrapper">
-              <div className="logo-glowing-ring"></div>
-              <img src={logoImg} alt="MB MITRA" className="sidebar-logo-img" onError={(e) => e.target.style.display = 'none'} />
-            </div>
-            <span className="sidebar-brand-title">MB MITRA</span>
-          </div>
+          {(() => {
+            let storedUser = {};
+            try { storedUser = JSON.parse(localStorage.getItem('user') || '{}'); } catch (e) {}
+            const retailerLogo = storedUser.shopLogo || storedUser.logo || storedUser.profileImage || storedUser.avatar || logoImg;
+            const retailerShopName = storedUser.shopName || storedUser.businessName || storedUser.agencyName || retailerName || 'MB MITRA';
+            return (
+              <div className="sidebar-brand-section">
+                <div className="sidebar-logo-wrapper">
+                  <div className="logo-glowing-ring"></div>
+                  <img src={retailerLogo} alt={retailerShopName} className="sidebar-logo-img" onError={(e) => { e.target.src = logoImg; }} />
+                </div>
+                <span className="sidebar-brand-title">{retailerShopName}</span>
+              </div>
+            );
+          })()}
 
           <div className="sidebar-divider-title">
             <span>— • SERVICES • —</span>
