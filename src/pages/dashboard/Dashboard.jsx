@@ -1671,7 +1671,7 @@ const Dashboard = () => {
       {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
         <div
           style={{
-            margin: '0 14px 8px',
+            margin: '0 14px 4px',
             background: 'linear-gradient(180deg, #ffffff 0%, #fffaf5 100%)',
             border: '1.5px solid #fed7aa',
             borderRadius: '16px',
