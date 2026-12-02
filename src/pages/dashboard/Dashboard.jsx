@@ -817,7 +817,7 @@ const Dashboard = () => {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
                       <span>💼</span>
-                      <span>Available Credit</span>
+                      <span>Wallet Balance</span>
                     </span>
                     <span style={{ color: '#16a34a', fontWeight: '800' }}>
                       : {walletRefreshing ? 'Refreshing...' : `INR ${parseFloat(walletBalance || 0).toFixed(2)}`}
