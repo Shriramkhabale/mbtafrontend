@@ -1685,8 +1685,8 @@ const Dashboard = () => {
             flexShrink: 0
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '900', fontSize: '15px', color: '#dc2626', whiteSpace: 'nowrap' }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="#ea580c">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px', fontWeight: '900', fontSize: '16px', color: '#dc2626', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="#ea580c">
               <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
             </svg>
             <span>Why MB Mitra One?</span>
@@ -1745,11 +1745,11 @@ const Dashboard = () => {
               line2: 'Growth Tools'
             }
           ].map((item, idx) => (
-            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '14px', borderLeft: '1.5px solid #cbd5e1', textAlign: 'left' }}>
+            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '9px', paddingLeft: '14px', borderLeft: '2px solid #cbd5e1', textAlign: 'left' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
               <div style={{ lineHeight: 1.2, textAlign: 'left' }}>
-                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a' }}>{item.line1}</div>
-                <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a' }}>{item.line2}</div>
+                <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.1px' }}>{item.line1}</div>
+                <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.1px' }}>{item.line2}</div>
               </div>
             </div>
           ))}
