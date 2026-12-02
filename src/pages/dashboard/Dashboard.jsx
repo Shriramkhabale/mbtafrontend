@@ -769,12 +769,10 @@ const Dashboard = () => {
                 onClick={() => {
                   if (showWalletPopover) {
                     setShowWalletPopover(false);
-                  } else if (!walletRefreshing) {
+                  } else {
                     setWalletRefreshing(true);
-                    setTimeout(() => {
-                      setWalletRefreshing(false);
-                      setShowWalletPopover(true);
-                    }, 1500);
+                    setShowWalletPopover(true);
+                    setTimeout(() => setWalletRefreshing(false), 1500);
                   }
                 }}
                 title="Click to view Available Credit"
@@ -795,7 +793,7 @@ const Dashboard = () => {
                   boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)'
                 }}
               >
-                {walletRefreshing ? '↻' : '₹'}
+                ₹
               </button>
               {showWalletPopover && (
                 <div
