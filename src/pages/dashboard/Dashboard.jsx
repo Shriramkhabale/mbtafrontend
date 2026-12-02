@@ -772,7 +772,7 @@ const Dashboard = () => {
                   } else {
                     setWalletRefreshing(true);
                     setShowWalletPopover(true);
-                    setTimeout(() => setWalletRefreshing(false), 1500);
+                    setTimeout(() => setWalletRefreshing(false), 350);
                   }
                 }}
                 title="Click to view Available Credit"
@@ -793,7 +793,7 @@ const Dashboard = () => {
                   boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)'
                 }}
               >
-                ₹
+                {walletRefreshing ? '↻' : '₹'}
               </button>
               {showWalletPopover && (
                 <div
@@ -822,35 +822,6 @@ const Dashboard = () => {
                     <span style={{ color: '#16a34a', fontWeight: '800' }}>
                       : {walletRefreshing ? 'Refreshing...' : `INR ${parseFloat(walletBalance || 0).toFixed(2)}`}
                     </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px', marginBottom: '4px' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
-                      <span>🧾</span>
-                      <span>Out Standing</span>
-                    </span>
-                    <span style={{ color: '#dc2626', fontWeight: '800' }}>
-                      : INR 0.00
-                    </span>
-                  </div>
-                  <div style={{ background: '#fff5f5', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    {[
-                      { icon: '✈️', label: 'Flight (LCC)' },
-                      { icon: '🛫', label: 'Flight (FSC)' },
-                      { icon: '🏨', label: 'Hotel' },
-                      { icon: '🛡️', label: 'Insurance' },
-                      { icon: '🚌', label: 'Bus' },
-                      { icon: '🚆', label: 'Train' },
-                      { icon: '🛂', label: 'Visa' },
-                      { icon: '⊞', label: 'Others' }
-                    ].map((svc, idx) => (
-                      <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
-                          <span style={{ width: '16px', textAlign: 'center' }}>{svc.icon}</span>
-                          <span>{svc.label}</span>
-                        </span>
-                        <span style={{ color: '#16a34a', fontWeight: '700' }}>: Active</span>
-                      </div>
-                    ))}
                   </div>
                 </div>
               )}
