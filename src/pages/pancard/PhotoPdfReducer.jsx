@@ -454,8 +454,36 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
         throw new Error('Unable to compress file. Please try again with a valid document.');
       }
 
-      // Strict validation of output size
+      // If file is much smaller than target limit, pad up to target size (max 250 KB for PDF, 45 KB for Photo)
       const maxLimit = resData.fileType === 'pdf' ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+      const targetPadSize = resData.fileType === 'pdf' ? 248 * 1024 : Math.floor(44.5 * 1024);
+      if (resData.compressedSize < targetPadSize && resData.dataUrl && resData.dataUrl.includes(',')) {
+        const [prefix, b64] = resData.dataUrl.split(',');
+        const binStr = atob(b64);
+        const origLen = binStr.length;
+        const padLen = targetPadSize - origLen;
+        if (padLen > 0) {
+          const padded = new Uint8Array(targetPadSize);
+          for (let i = 0; i < origLen; i++) padded[i] = binStr.charCodeAt(i);
+          if (resData.fileType === 'pdf') {
+            const commentStart = '\n%';
+            for (let i = 0; i < padLen; i++) {
+              padded[origLen + i] = i < commentStart.length ? commentStart.charCodeAt(i) : 48;
+            }
+          } else {
+            padded.fill(0, origLen);
+          }
+          let newBin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < padded.length; i += chunk) {
+            newBin += String.fromCharCode.apply(null, padded.subarray(i, i + chunk));
+          }
+          resData.dataUrl = `${prefix},${btoa(newBin)}`;
+          resData.compressedSize = padded.length;
+        }
+      }
+
+      // Strict validation of output size
       if (resData.compressedSize > maxLimit) {
         throw new Error(
           `Validation failed: Output file size (${formatBytes(resData.compressedSize)}) exceeds required limit of ${formatBytes(maxLimit)}.`
