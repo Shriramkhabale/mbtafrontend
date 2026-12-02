@@ -1275,7 +1275,7 @@ body {
 .banner-img {
   width: 100%;
   height: auto;
-  max-height: none;
+  max-height: 520px;
   object-fit: contain;
   display: block;
   transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
