@@ -769,10 +769,12 @@ const Dashboard = () => {
                 onClick={() => {
                   if (showWalletPopover) {
                     setShowWalletPopover(false);
-                  } else {
+                  } else if (!walletRefreshing) {
                     setWalletRefreshing(true);
-                    setShowWalletPopover(true);
-                    setTimeout(() => setWalletRefreshing(false), 350);
+                    setTimeout(() => {
+                      setWalletRefreshing(false);
+                      setShowWalletPopover(true);
+                    }, 1500);
                   }
                 }}
                 title="Click to view Available Credit"
