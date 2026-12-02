@@ -1671,16 +1671,16 @@ const Dashboard = () => {
       {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
         <div
           style={{
-            margin: '8px 14px 10px',
+            margin: '0 14px 8px',
             background: 'linear-gradient(180deg, #ffffff 0%, #fffaf5 100%)',
             border: '1.5px solid #fed7aa',
             borderRadius: '16px',
-            padding: '10px 18px',
+            padding: '14px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '10px',
+            gap: '12px',
             boxShadow: '0 4px 18px rgba(234, 88, 12, 0.1)',
             flexShrink: 0
           }}
