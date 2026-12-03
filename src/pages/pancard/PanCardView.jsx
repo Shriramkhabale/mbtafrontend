@@ -547,6 +547,15 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [loadingTabs, setLoadingTabs] = useState(true); // eslint-disable-line no-unused-vars
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [historyList, setHistoryList] = useState([]);
+  const [historySubTab, setHistorySubTab] = useState('pancard');
+  const [statusApiHistoryList, setStatusApiHistoryList] = useState(() => {
+    try {
+      const raw = localStorage.getItem('mbmitra_status_api_history');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyViewMode, setHistoryViewMode] = useState('user'); // 'all' (Admin View) or 'user' (My Applications)
   const [statusFilter, setStatusFilter] = useState('In Process');
@@ -576,6 +585,23 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
     if (tabName !== 'services_landing' && !canAccessPanTab(tabName)) {
       showCustomToast('Access Restricted', 'You do not have permission to access this PAN service. Contact administrator.', 'warning');
       return;
+    }
+    const freeTabs = ['services_landing', 'history', 'photo_pdf_reducer', 'new_app_landing'];
+    if (!freeTabs.includes(tabName)) {
+      const matchedTab = (tabName === 'epan_correction' || tabName === 'manual_pan_correction')
+        ? tabs.find(t => t.id === 'manual_pan_correction' || t.id === 'epan_correction')
+        : tabs.find(t => t.id === tabName);
+      const requiredFee = Number(matchedTab?.fee ?? (tabName === 'status_api' ? 0 : 107));
+      const currentBal = Number(walletBalance || 0);
+      if (requiredFee > 0 && (currentBal <= 0 || currentBal < requiredFee)) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Insufficient Wallet Balance',
+          text: `This service requires ₹${requiredFee}, but your wallet balance is ₹${currentBal.toFixed(2)}. Please add funds to continue.`,
+          confirmButtonColor: '#ea580c'
+        });
+        return;
+      }
     }
     setActiveTab(tabName);
     navigate(`/pancard?tab=${tabName}`);
@@ -2685,8 +2711,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                   className="pancard-back-btn"
                   onClick={handleBackStep}
                   title="Back to Dashboard"
+                  style={{ padding: '5px 11px', fontSize: '11.5px', gap: '5px' }}
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                     <line x1="19" y1="12" x2="5" y2="12"></line>
                     <polyline points="12 19 5 12 12 5"></polyline>
                   </svg>
@@ -2698,11 +2725,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         )}
 
         {/* Dynamic Sub-Tabs Bar (Clean Official Navigation) */}
-        {(activeTab !== 'services_landing' && activeTab !== 'photo_pdf_reducer' && activeTab !== 'status_api' && activeTab !== 'new_app_landing' && activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'history') && (
+        {(activeTab !== 'services_landing' && activeTab !== 'photo_pdf_reducer' && activeTab !== 'status_api' && activeTab !== 'new_app_landing' && activeTab !== 'manual_new_pan' && activeTab !== 'epan_correction' && activeTab !== 'manual_pan_correction' && activeTab !== 'history' && !EPAN_SERVICE_TABS.includes(activeTab)) && (
           <div className="pancard-tabs-bar">
             {EPAN_SERVICE_TABS.includes(activeTab) ? (
               <>
-                {canAccessPanTab('find_pan_aadhaar') && (
+                {activeTab === 'find_pan_aadhaar' && canAccessPanTab('find_pan_aadhaar') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'find_pan_aadhaar' ? 'active' : ''}`}
@@ -2712,7 +2739,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>Find My PAN</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_kyc') && matchesServiceQuery('E-Pan Kyc') && (
+                {activeTab === 'epan_kyc' && canAccessPanTab('epan_kyc') && matchesServiceQuery('E-Pan Kyc') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_kyc' ? 'active' : ''}`}
@@ -2722,7 +2749,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>E-Pan Kyc</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_correction_otp') && matchesServiceQuery('E-Pan Correction') && (
+                {activeTab === 'epan_correction_otp' && canAccessPanTab('epan_correction_otp') && matchesServiceQuery('E-Pan Correction') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_correction_otp' ? 'active' : ''}`}
@@ -2732,7 +2759,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>E-Pan Correction</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_sign_photo') && matchesServiceQuery('EPan (Sign&Photo)') && (
+                {activeTab === 'epan_sign_photo' && canAccessPanTab('epan_sign_photo') && matchesServiceQuery('EPan (Sign&Photo)') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_sign_photo' ? 'active' : ''}`}
@@ -2742,7 +2769,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <span>EPan (Sign&Photo)</span>
                   </button>
                 )}
-                {canAccessPanTab('epan_correction_sign_photo') && matchesServiceQuery('E Pan Correction photo with sign') && (
+                {activeTab === 'epan_correction_sign_photo' && canAccessPanTab('epan_correction_sign_photo') && matchesServiceQuery('E Pan Correction photo with sign') && (
                   <button
                     type="button"
                     className={`pancard-tab-btn ${activeTab === 'epan_correction_sign_photo' ? 'active' : ''}`}
@@ -2830,7 +2857,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         ) : activeTab === 'services_landing' ? (
           /* OVERVIEW CARDS LANDING PAGE (MATCHING PHOTO 1 DESIGN) */
           <div className="pan-landing-main-view">
-            
+
             {/* 4 Summary Status KPI Cards (Matching Image 1) */}
             {(() => {
               const totalCnt = historyList.length;
@@ -3019,24 +3046,59 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-manual-new-banner.jpg"
-                    alt="New PAN Application"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-manual-new-banner.jpg"
+                      alt="New PAN Application"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                        <polyline points="10 9 9 9 8 9" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Manual New PAN
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Application
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3049,24 +3111,56 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-manual-correction-banner.jpg"
-                    alt="PAN Correction"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-manual-correction-banner.jpg"
+                      alt="PAN Correction"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Manual PAN
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Correction & Reprint
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3080,24 +3174,58 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-paperless-kyc-banner.jpg"
-                    alt="E-Pan Kyc"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-paperless-kyc-banner.jpg"
+                      alt="E-Pan Kyc"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="8.5" cy="7" r="4" />
+                        <line x1="20" y1="8" x2="20" y2="14" />
+                        <line x1="23" y1="11" x2="17" y2="11" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        E-PAN KYC -
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        New PAN
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3111,24 +3239,56 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-paperless-corr-banner.jpg"
-                    alt="E-Pan Correction"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-paperless-corr-banner.jpg"
+                      alt="E-Pan Correction"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        E-PAN KYC -
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Correction
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3142,24 +3302,53 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-paperless-photo-banner.jpg"
-                    alt="EPan (Sign&Photo)"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-paperless-photo-banner.jpg"
+                      alt="EPan (Sign&Photo)"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L3 11.5V17h5.5l8.74-8.74" />
+                        <path d="M3 21h18" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        E-Sign New PAN
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3173,24 +3362,57 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-paperless-corr-sign-banner.jpg"
-                    alt="E Pan Correction photo with sign"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-paperless-corr-sign-banner.jpg"
+                      alt="E Pan Correction photo with sign"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="9" y1="15" x2="15" y2="15" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        E-Sign PAN
+                      </span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Correction
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3204,24 +3426,53 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     padding: 0,
                     overflow: 'hidden',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: '#ffffff',
-                    height: '100%',
-                    minHeight: '142px'
+                    flexDirection: 'column',
+                    background: isLightTheme ? '#ffffff' : '#0f172a',
+                    height: '142px',
+                    minHeight: '142px',
+                    maxHeight: '142px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <img
-                    src="/pan-find-pan-banner.jpg"
-                    alt="Find My PAN"
-                    className="pan-card-top-img"
+                  <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                    <img
+                      src="/pan-find-pan-banner.jpg"
+                      alt="Find My PAN"
+                      className="pan-card-top-img"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="pan-card-bottom-bar"
                     style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'fill',
-                      display: 'block'
+                      padding: '0 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      height: '48px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                      boxSizing: 'border-box',
+                      flexShrink: 0
                     }}
-                  />
+                  >
+                    <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        Find PAN Card
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -3231,15 +3482,79 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 if (!matchesServiceQuery(service.label) && !matchesServiceQuery(service.badge) && !matchesServiceQuery('Status API')) {
                   return null;
                 }
-                const serviceBanners = {
-                  advance_pan_verification: '/pan-advance-verification-banner.jpg',
-                  pan_link_status: '/pan-link-status-banner.jpg',
-                  indiapost: '/pan-indiapost-banner.jpg',
-                  aadhar_card_details_by_otp_api: '/pan-aadhaar-otp-banner.jpg',
-                  offline_aadhar_kyc: '/pan-offline-aadhaar-kyc-banner.jpg',
-                  pro_pan_verification: '/pan-pro-verification-banner.jpg'
+                const serviceCardMeta = {
+                  advance_pan_verification: {
+                    banner: '/pan-advance-verification-banner.jpg',
+                    line1: 'Advanced PAN',
+                    line2: 'Details Verification',
+                    icon: (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <polyline points="9 12 11 14 15 10" />
+                      </svg>
+                    )
+                  },
+                  pan_link_status: {
+                    banner: '/pan-link-status-banner.jpg',
+                    line1: 'PAN-Aadhaar',
+                    line2: 'Link Status',
+                    icon: (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                      </svg>
+                    )
+                  },
+                  indiapost: {
+                    banner: '/pan-indiapost-banner.jpg',
+                    line1: 'Indian Post',
+                    line2: 'PAN Tracking',
+                    icon: (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="1" y="3" width="15" height="13" rx="2" />
+                        <polygon points="16 8 20 8 23 11 23 16 16 16 8" />
+                        <circle cx="5.5" cy="18.5" r="2.5" />
+                        <circle cx="18.5" cy="18.5" r="2.5" />
+                      </svg>
+                    )
+                  },
+                  aadhar_card_details_by_otp_api: {
+                    banner: '/pan-aadhaar-otp-banner.jpg',
+                    line1: 'Aadhaar Details',
+                    line2: 'by OTP',
+                    icon: (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                        <line x1="12" y1="18" x2="12.01" y2="18" />
+                        <path d="M9 7h6M9 11h6" />
+                      </svg>
+                    )
+                  },
+                  offline_aadhar_kyc: {
+                    banner: '/pan-offline-aadhaar-kyc-banner.jpg',
+                    line1: 'Aadhaar Paperless',
+                    line2: 'Offline e-KYC',
+                    icon: (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="4" width="18" height="16" rx="3" />
+                        <circle cx="9" cy="10" r="2" />
+                        <path d="M15 8h2M15 12h2M7 16h10" />
+                      </svg>
+                    )
+                  },
+                  pro_pan_verification: {
+                    banner: '/pan-pro-verification-banner.jpg',
+                    line1: 'Pro PAN Verification',
+                    line2: 'by PAN Number',
+                    icon: (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                    )
+                  }
                 };
-                if (serviceBanners[service.id]) {
+                if (serviceCardMeta[service.id]) {
+                  const meta = serviceCardMeta[service.id];
                   return (
                     <div
                       key={service.id}
@@ -3255,24 +3570,55 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                         padding: 0,
                         overflow: 'hidden',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        background: '#ffffff',
-                        height: '100%',
-                        minHeight: '142px'
+                        flexDirection: 'column',
+                        background: isLightTheme ? '#ffffff' : '#0f172a',
+                        height: '142px',
+                        minHeight: '142px',
+                        maxHeight: '142px',
+                        boxSizing: 'border-box'
                       }}
                     >
-                      <img
-                        src={serviceBanners[service.id]}
-                        alt={service.label}
-                        className="pan-card-top-img"
+                      <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
+                        <img
+                          src={meta.banner}
+                          alt={service.label}
+                          className="pan-card-top-img"
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block'
+                          }}
+                        />
+                      </div>
+                      <div
+                        className="pan-card-bottom-bar"
                         style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'fill',
-                          display: 'block'
+                          padding: '0 10px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          height: '48px',
+                          background: isLightTheme ? '#ffffff' : '#0f172a',
+                          borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+                          boxSizing: 'border-box',
+                          flexShrink: 0
                         }}
-                      />
+                      >
+                        <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+                          {meta.icon}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+                          <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {meta.line1}
+                          </span>
+                          {meta.line2 && (
+                            <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {meta.line2}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   );
                 }
@@ -3341,161 +3687,161 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
               matchesServiceQuery('Photo Reducer') ||
               matchesServiceQuery('PDF Reducer')
             ) && (
-              <div className="pan-quick-resizer-row">
-                {/* 1. Photo & Signature Resize (PAN Card Size) */}
-                {(!servicesSearchQuery || matchesServiceQuery('Photo') || matchesServiceQuery('Signature') || matchesServiceQuery('Resize') || matchesServiceQuery('Reducer')) && (
-                  <div
-                    className="pan-resizer-action-card"
-                    onClick={() => switchTab('photo_pdf_reducer')}
-                    role="button"
-                    tabIndex={0}
-                    title="Photo & Signature Resize (PAN Card Size)"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        switchTab('photo_pdf_reducer');
-                      }
-                    }}
-                  >
-                    <div className="pan-resizer-flow-preview">
-                      {/* Photo with Orange Crop Corners */}
-                      <div className="pan-crop-corner-wrap">
-                        <div className="pan-hd-photo-box">
-                          <img
-                            src="/pan-resizer-avatar.png"
-                            alt="Applicant"
-                            className="pan-hd-photo-img"
-                          />
+                <div className="pan-quick-resizer-row">
+                  {/* 1. Photo & Signature Resize (PAN Card Size) */}
+                  {(!servicesSearchQuery || matchesServiceQuery('Photo') || matchesServiceQuery('Signature') || matchesServiceQuery('Resize') || matchesServiceQuery('Reducer')) && (
+                    <div
+                      className="pan-resizer-action-card"
+                      onClick={() => switchTab('photo_pdf_reducer')}
+                      role="button"
+                      tabIndex={0}
+                      title="Photo & Signature Resize (PAN Card Size)"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          switchTab('photo_pdf_reducer');
+                        }
+                      }}
+                    >
+                      <div className="pan-resizer-flow-preview">
+                        {/* Photo with Orange Crop Corners */}
+                        <div className="pan-crop-corner-wrap">
+                          <div className="pan-hd-photo-box">
+                            <img
+                              src="/pan-resizer-avatar.png"
+                              alt="Applicant"
+                              className="pan-hd-photo-img"
+                            />
+                          </div>
+                          <span className="corner-bl" />
+                          <span className="corner-br" />
                         </div>
-                        <span className="corner-bl" />
-                        <span className="corner-br" />
+
+                        {/* Crisp Orange Vector Arrow */}
+                        <svg className="pan-hd-flow-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                          <line x1="4" y1="12" x2="18" y2="12" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" />
+                          <polyline points="13 7 18 12 13 17" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+
+                        {/* Signature Box with Orange Crop Corners */}
+                        <div className="pan-crop-corner-wrap">
+                          <div className="pan-hd-sign-box">
+                            <svg width="48" height="24" viewBox="0 0 88 36" fill="none">
+                              <text
+                                x="44"
+                                y="25"
+                                fontFamily="'Brush Script MT', 'Dancing Script', 'Segoe Script', cursive"
+                                fontSize="24"
+                                fontWeight="600"
+                                fill="#0f172a"
+                                fontStyle="italic"
+                                textAnchor="middle"
+                              >
+                                Signature
+                              </text>
+                            </svg>
+                          </div>
+                          <span className="corner-bl" />
+                          <span className="corner-br" />
+                        </div>
                       </div>
 
-                      {/* Crisp Orange Vector Arrow */}
-                      <svg className="pan-hd-flow-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none">
-                        <line x1="4" y1="12" x2="18" y2="12" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" />
-                        <polyline points="13 7 18 12 13 17" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-
-                      {/* Signature Box with Orange Crop Corners */}
-                      <div className="pan-crop-corner-wrap">
-                        <div className="pan-hd-sign-box">
-                          <svg width="48" height="24" viewBox="0 0 88 36" fill="none">
-                            <text
-                              x="44"
-                              y="25"
-                              fontFamily="'Brush Script MT', 'Dancing Script', 'Segoe Script', cursive"
-                              fontSize="24"
-                              fontWeight="600"
-                              fill="#0f172a"
-                              fontStyle="italic"
-                              textAnchor="middle"
-                            >
-                              Signature
-                            </text>
-                          </svg>
-                        </div>
-                        <span className="corner-bl" />
-                        <span className="corner-br" />
-                      </div>
-                    </div>
-
-                    <div className="pan-resizer-icon-box">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M6 2v14a2 2 0 0 0 2 2h14" />
-                        <path d="M18 22V8a2 2 0 0 0-2-2H2" />
-                      </svg>
-                    </div>
-
-                    <div className="pan-resizer-text-col">
-                      <span className="pan-resizer-main-title">Photo & Signature</span>
-                      <span className="pan-resizer-sub-title">Resize (PAN Card Size)</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* 2. PDF Resize (PAN Card Standard Size) */}
-                {(!servicesSearchQuery || matchesServiceQuery('PDF') || matchesServiceQuery('Resize') || matchesServiceQuery('Reducer')) && (
-                  <div
-                    className="pan-resizer-action-card"
-                    onClick={() => switchTab('photo_pdf_reducer')}
-                    role="button"
-                    tabIndex={0}
-                    title="PDF Resize (PAN Card Standard Size)"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        switchTab('photo_pdf_reducer');
-                      }
-                    }}
-                  >
-                    <div className="pan-resizer-flow-preview">
-                      {/* 3D Red Vector PDF File Icon */}
-                      <div className="pan-hd-pdf-box" title="PDF Document">
-                        <svg width="30" height="36" viewBox="0 0 34 40" fill="none">
-                          <defs>
-                            <linearGradient id="pdfBgGrad" x1="0" y1="0" x2="1" y2="1">
-                              <stop offset="0%" stopColor="#ef4444" />
-                              <stop offset="100%" stopColor="#b91c1c" />
-                            </linearGradient>
-                            <linearGradient id="pdfFoldGrad" x1="0" y1="0" x2="1" y2="1">
-                              <stop offset="0%" stopColor="#fca5a5" />
-                              <stop offset="100%" stopColor="#ef4444" />
-                            </linearGradient>
-                          </defs>
-                          <path d="M4 2 C4 0.9 4.9 0 6 0 H22 L34 12 V38 C34 39.1 33.1 40 32 40 H6 C4.9 40 4 39.1 4 38 Z" fill="url(#pdfBgGrad)" />
-                          <path d="M22 0 V9 C22 10.7 23.3 12 25 12 H34 Z" fill="url(#pdfFoldGrad)" />
-                          <text x="18" y="28" fill="#ffffff" fontSize="11.5" fontWeight="900" fontFamily="Arial, Helvetica, sans-serif" letterSpacing="0.6" textAnchor="middle">PDF</text>
+                      <div className="pan-resizer-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                          <path d="M18 22V8a2 2 0 0 0-2-2H2" />
                         </svg>
                       </div>
 
-                      {/* Crisp Orange Vector Arrow */}
-                      <svg className="pan-hd-flow-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none">
-                        <line x1="4" y1="12" x2="18" y2="12" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" />
-                        <polyline points="13 7 18 12 13 17" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <div className="pan-resizer-text-col">
+                        <span className="pan-resizer-main-title">Photo & Signature</span>
+                        <span className="pan-resizer-sub-title">Resize (PAN Card Size)</span>
+                      </div>
+                    </div>
+                  )}
 
-                      {/* Vector ID Card Box with Orange Crop Corners */}
-                      <div className="pan-crop-corner-wrap">
-                        <div className="pan-hd-idcard-box" title="PAN Card Standard Size">
-                          <div className="pan-hd-idcard-inner">
-                            <div className="pan-hd-idcard-header" />
-                            <div className="pan-hd-idcard-body">
-                              <div className="pan-hd-idcard-avatar">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="#0284c7">
-                                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                                </svg>
-                              </div>
-                              <div className="pan-hd-idcard-lines">
-                                <span style={{ width: '100%' }} />
-                                <span style={{ width: '65%' }} />
-                                <span style={{ width: '80%' }} />
+                  {/* 2. PDF Resize (PAN Card Standard Size) */}
+                  {(!servicesSearchQuery || matchesServiceQuery('PDF') || matchesServiceQuery('Resize') || matchesServiceQuery('Reducer')) && (
+                    <div
+                      className="pan-resizer-action-card"
+                      onClick={() => switchTab('photo_pdf_reducer')}
+                      role="button"
+                      tabIndex={0}
+                      title="PDF Resize (PAN Card Standard Size)"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          switchTab('photo_pdf_reducer');
+                        }
+                      }}
+                    >
+                      <div className="pan-resizer-flow-preview">
+                        {/* 3D Red Vector PDF File Icon */}
+                        <div className="pan-hd-pdf-box" title="PDF Document">
+                          <svg width="30" height="36" viewBox="0 0 34 40" fill="none">
+                            <defs>
+                              <linearGradient id="pdfBgGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stopColor="#ef4444" />
+                                <stop offset="100%" stopColor="#b91c1c" />
+                              </linearGradient>
+                              <linearGradient id="pdfFoldGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stopColor="#fca5a5" />
+                                <stop offset="100%" stopColor="#ef4444" />
+                              </linearGradient>
+                            </defs>
+                            <path d="M4 2 C4 0.9 4.9 0 6 0 H22 L34 12 V38 C34 39.1 33.1 40 32 40 H6 C4.9 40 4 39.1 4 38 Z" fill="url(#pdfBgGrad)" />
+                            <path d="M22 0 V9 C22 10.7 23.3 12 25 12 H34 Z" fill="url(#pdfFoldGrad)" />
+                            <text x="18" y="28" fill="#ffffff" fontSize="11.5" fontWeight="900" fontFamily="Arial, Helvetica, sans-serif" letterSpacing="0.6" textAnchor="middle">PDF</text>
+                          </svg>
+                        </div>
+
+                        {/* Crisp Orange Vector Arrow */}
+                        <svg className="pan-hd-flow-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                          <line x1="4" y1="12" x2="18" y2="12" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" />
+                          <polyline points="13 7 18 12 13 17" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+
+                        {/* Vector ID Card Box with Orange Crop Corners */}
+                        <div className="pan-crop-corner-wrap">
+                          <div className="pan-hd-idcard-box" title="PAN Card Standard Size">
+                            <div className="pan-hd-idcard-inner">
+                              <div className="pan-hd-idcard-header" />
+                              <div className="pan-hd-idcard-body">
+                                <div className="pan-hd-idcard-avatar">
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="#0284c7">
+                                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                                  </svg>
+                                </div>
+                                <div className="pan-hd-idcard-lines">
+                                  <span style={{ width: '100%' }} />
+                                  <span style={{ width: '65%' }} />
+                                  <span style={{ width: '80%' }} />
+                                </div>
                               </div>
                             </div>
                           </div>
+                          <span className="corner-bl" />
+                          <span className="corner-br" />
                         </div>
-                        <span className="corner-bl" />
-                        <span className="corner-br" />
+                      </div>
+
+                      <div className="pan-resizer-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="15 3 21 3 21 9" />
+                          <polyline points="9 21 3 21 3 15" />
+                          <line x1="21" y1="3" x2="14" y2="10" />
+                          <line x1="3" y1="21" x2="10" y2="14" />
+                        </svg>
+                      </div>
+
+                      <div className="pan-resizer-text-col">
+                        <span className="pan-resizer-main-title">PDF Resize</span>
+                        <span className="pan-resizer-sub-title">(PAN Card Standard Size)</span>
                       </div>
                     </div>
-
-                    <div className="pan-resizer-icon-box">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="15 3 21 3 21 9" />
-                        <polyline points="9 21 3 21 3 15" />
-                        <line x1="21" y1="3" x2="14" y2="10" />
-                        <line x1="3" y1="21" x2="10" y2="14" />
-                      </svg>
-                    </div>
-
-                    <div className="pan-resizer-text-col">
-                      <span className="pan-resizer-main-title">PDF Resize</span>
-                      <span className="pan-resizer-sub-title">(PAN Card Standard Size)</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
           </div>
         ) : activeTab === 'status_api' ? (
           <StatusApiView
@@ -3696,56 +4042,74 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
           </div>
         ) : activeTab === 'history' ? (
           <div className="pancard-history-section" style={{ padding: '0 2px' }}>
-            {/* Header & Controls Bar */}
-            <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '12px', padding: '10px 14px', marginBottom: '10px', boxShadow: isLightTheme ? '0 3px 12px rgba(234, 88, 12, 0.05)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
-                <div>
-                  <h4 style={{ margin: 0, color: isLightTheme ? '#ea580c' : '#fb923c', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>📑</span> <span>Submitted PAN Application Requests</span>
-                  </h4>
-                  <p style={{ margin: '2px 0 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '11px' }}>
-                    View all submitted Form 49A applications, inspect full form data, download PDFs, and update processing status.
-                  </p>
-                </div>
+            {/* History Type Switcher: PAN Card History vs Status API History */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setHistorySubTab('pancard')}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  border: historySubTab === 'pancard' ? '1.5px solid #ea580c' : (isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155'),
+                  background: historySubTab === 'pancard' ? 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)' : (isLightTheme ? '#ffffff' : '#0f172a'),
+                  color: historySubTab === 'pancard' ? '#ffffff' : (isLightTheme ? '#334155' : '#cbd5e1'),
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <span>🪪</span> <span>PAN Card History</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHistorySubTab('status_api');
+                  try {
+                    const raw = localStorage.getItem('mbmitra_status_api_history');
+                    setStatusApiHistoryList(raw ? JSON.parse(raw) : []);
+                  } catch {
+                    setStatusApiHistoryList([]);
+                  }
+                }}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  border: historySubTab === 'status_api' ? '1.5px solid #ea580c' : (isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155'),
+                  background: historySubTab === 'status_api' ? 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)' : (isLightTheme ? '#ffffff' : '#0f172a'),
+                  color: historySubTab === 'status_api' ? '#ffffff' : (isLightTheme ? '#334155' : '#cbd5e1'),
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <span>⚡</span> <span>Status API History</span>
+              </button>
+            </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => fetchHistory()}
-                    style={{
-                      background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.15)',
-                      color: isLightTheme ? '#ea580c' : '#fb923c',
-                      border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
-                      padding: '5px 12px',
-                      borderRadius: '8px',
-                      fontSize: '11.5px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      boxShadow: isLightTheme ? '0 2px 6px rgba(234, 88, 12, 0.08)' : '0 2px 6px rgba(0, 0, 0, 0.2)'
-                    }}
-                  >
-                    <span>🔄</span> <span>Refresh</span>
-                  </button>
-
+            {historySubTab === 'status_api' ? (
+              <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '12px', padding: '12px 14px', boxShadow: isLightTheme ? '0 3px 12px rgba(234, 88, 12, 0.05)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: isLightTheme ? '#ea580c' : '#fb923c', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>⚡</span> <span>Status API History</span>
+                    </h4>
+                    <p style={{ margin: '2px 0 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '11px' }}>
+                      View all Status API verification and tracking requests.
+                    </p>
+                  </div>
                   {onClose && (
                     <button
                       type="button"
                       className="pancard-back-btn"
                       onClick={handleBackStep}
                       title="Back to Dashboard"
-                      style={{
-                        padding: '5px 12px',
-                        fontSize: '11.5px',
-                        borderRadius: '8px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        fontWeight: '700',
-                        lineHeight: 1.2
-                      }}
+                      style={{ padding: '5px 12px', fontSize: '11.5px', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '700', lineHeight: 1.2 }}
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                         <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -3755,1519 +4119,1639 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     </button>
                   )}
                 </div>
+
+                {statusApiHistoryList.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '32px 16px', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '13px', fontWeight: '600' }}>
+                    No Status API history found yet.
+                  </div>
+                ) : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: isLightTheme ? '1px solid #e2e8f0' : '1px solid #334155', color: isLightTheme ? '#475569' : '#94a3b8', textAlign: 'left' }}>
+                          <th style={{ padding: '8px 10px' }}>Date & Time</th>
+                          <th style={{ padding: '8px 10px' }}>Service Name</th>
+                          <th style={{ padding: '8px 10px' }}>Parameters</th>
+                          <th style={{ padding: '8px 10px' }}>Status</th>
+                          <th style={{ padding: '8px 10px' }}>Message</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {statusApiHistoryList.map((item, idx) => (
+                          <tr key={item.id || idx} style={{ borderBottom: isLightTheme ? '1px solid #f1f5f9' : '1px solid #1e293b', color: isLightTheme ? '#1e293b' : '#e2e8f0' }}>
+                            <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                              {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
+                            </td>
+                            <td style={{ padding: '8px 10px', fontWeight: '700' }}>{item.serviceLabel || item.serviceId}</td>
+                            <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: '11px' }}>{item.paramsSummary || '—'}</td>
+                            <td style={{ padding: '8px 10px' }}>
+                              <span style={{ padding: '2px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', background: item.status === 'Success' ? '#dcfce7' : '#fee2e2', color: item.status === 'Success' ? '#15803d' : '#b91c1c' }}>
+                                {item.status || '—'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '8px 10px' }}>{item.message || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
+            ) : (
+              <>
+                {/* Header & Controls Bar */}
+                <div style={{ background: isLightTheme ? '#ffffff' : '#0f172a', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155', borderRadius: '12px', padding: '10px 14px', marginBottom: '10px', boxShadow: isLightTheme ? '0 3px 12px rgba(234, 88, 12, 0.05)' : '0 4px 15px rgba(0, 0, 0, 0.4)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+                    <div>
+                      <h4 style={{ margin: 0, color: isLightTheme ? '#ea580c' : '#fb923c', fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>📑</span> <span>Submitted PAN Application Requests</span>
+                      </h4>
+                      <p style={{ margin: '2px 0 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '11px' }}>
+                        View all submitted Form 49A applications, inspect full form data, download PDFs, and update processing status.
+                      </p>
+                    </div>
 
-              {/* Summary Statistics Cards Bar (Accurate matching counts per retailer / search query) */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '8px' }}>
-                {/* Total Applications Sent */}
-                <div style={{ background: isLightTheme ? '#f8fafc' : '#1e293b', border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: isLightTheme ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.15)', color: isLightTheme ? '#0284c7' : '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
-                    🪪
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#64748b' : '#94a3b8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>TOTAL SENT TO ADMIN</div>
-                    <div style={{ fontSize: '16px', color: isLightTheme ? '#0f172a' : '#f8fafc', fontWeight: '800', lineHeight: 1.2 }}>{searchedList.length}</div>
-                  </div>
-                </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => fetchHistory()}
+                        style={{
+                          background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.15)',
+                          color: isLightTheme ? '#ea580c' : '#fb923c',
+                          border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          fontSize: '11.5px',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          boxShadow: isLightTheme ? '0 2px 6px rgba(234, 88, 12, 0.08)' : '0 2px 6px rgba(0, 0, 0, 0.2)'
+                        }}
+                      >
+                        <span>🔄</span> <span>Refresh</span>
+                      </button>
 
-                {/* Approved Applications */}
-                <div style={{ background: isLightTheme ? '#f0fdf4' : 'rgba(16, 185, 129, 0.1)', border: isLightTheme ? '1px solid #bbf7d0' : '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
-                    ✅
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#15803d' : '#4ade80', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>APPROVED APPLICATIONS</div>
-                    <div style={{ fontSize: '16px', color: isLightTheme ? '#166534' : '#4ade80', fontWeight: '800', lineHeight: 1.2 }}>
-                      {searchedList.filter(a => ['approved', 'success'].includes((a.status || '').toLowerCase())).length}
+                      {onClose && (
+                        <button
+                          type="button"
+                          className="pancard-back-btn"
+                          onClick={handleBackStep}
+                          title="Back to Dashboard"
+                          style={{
+                            padding: '5px 12px',
+                            fontSize: '11.5px',
+                            borderRadius: '8px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontWeight: '700',
+                            lineHeight: 1.2
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                          </svg>
+                          <span>Back to Dashboard</span>
+                        </button>
+                      )}
                     </div>
                   </div>
-                </div>
 
-                {/* Completed Applications */}
-                <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(14, 165, 233, 0.1)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(14, 165, 233, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(14, 165, 233, 0.15)', color: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
-                    🎯
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#0369a1' : '#38bdf8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>COMPLETED APPLICATIONS</div>
-                    <div style={{ fontSize: '16px', color: isLightTheme ? '#075985' : '#38bdf8', fontWeight: '800', lineHeight: 1.2 }}>
-                      {searchedList.filter(a => ['completed', 'dispatch'].includes((a.status || '').toLowerCase())).length}
+                  {/* Summary Statistics Cards Bar (Accurate matching counts per retailer / search query) */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px', marginBottom: '8px' }}>
+                    {/* Total Applications Sent */}
+                    <div style={{ background: isLightTheme ? '#f8fafc' : '#1e293b', border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                      <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: isLightTheme ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.15)', color: isLightTheme ? '#0284c7' : '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                        🪪
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '9.5px', color: isLightTheme ? '#64748b' : '#94a3b8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>TOTAL SENT TO ADMIN</div>
+                        <div style={{ fontSize: '16px', color: isLightTheme ? '#0f172a' : '#f8fafc', fontWeight: '800', lineHeight: 1.2 }}>{searchedList.length}</div>
+                      </div>
+                    </div>
+
+                    {/* Approved Applications */}
+                    <div style={{ background: isLightTheme ? '#f0fdf4' : 'rgba(16, 185, 129, 0.1)', border: isLightTheme ? '1px solid #bbf7d0' : '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                      <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                        ✅
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '9.5px', color: isLightTheme ? '#15803d' : '#4ade80', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>APPROVED APPLICATIONS</div>
+                        <div style={{ fontSize: '16px', color: isLightTheme ? '#166534' : '#4ade80', fontWeight: '800', lineHeight: 1.2 }}>
+                          {searchedList.filter(a => ['approved', 'success'].includes((a.status || '').toLowerCase())).length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Completed Applications */}
+                    <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(14, 165, 233, 0.1)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(14, 165, 233, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                      <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(14, 165, 233, 0.15)', color: '#0ea5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                        🎯
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '9.5px', color: isLightTheme ? '#0369a1' : '#38bdf8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>COMPLETED APPLICATIONS</div>
+                        <div style={{ fontSize: '16px', color: isLightTheme ? '#075985' : '#38bdf8', fontWeight: '800', lineHeight: 1.2 }}>
+                          {searchedList.filter(a => ['completed', 'dispatch'].includes((a.status || '').toLowerCase())).length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* In Progress / Pending */}
+                    <div style={{ background: isLightTheme ? '#fffbe6' : 'rgba(245, 158, 11, 0.1)', border: isLightTheme ? '1px solid #fde68a' : '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                      <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                        ⌛
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b45309' : '#fbbf24', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>PENDING / IN PROGRESS</div>
+                        <div style={{ fontSize: '16px', color: isLightTheme ? '#92400e' : '#fbbf24', fontWeight: '800', lineHeight: 1.2 }}>
+                          {searchedList.filter(a => ['submitted', 'in progress', 'pending', 'in process', 'hold', 'annexure'].includes((a.status || 'submitted').toLowerCase())).length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Rejected / Correction */}
+                    <div style={{ background: isLightTheme ? '#fef2f2' : 'rgba(239, 68, 68, 0.1)', border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                      <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                        ❌
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b91c1c' : '#f87171', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>REJECTED / CORRECTION</div>
+                        <div style={{ fontSize: '16px', color: isLightTheme ? '#991b1b' : '#f87171', fontWeight: '800', lineHeight: 1.2 }}>
+                          {searchedList.filter(a => ['rejected', 'correction'].includes((a.status || '').toLowerCase())).length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Dispatch */}
+                    <div style={{ background: isLightTheme ? '#f5f3ff' : 'rgba(139, 92, 246, 0.1)', border: isLightTheme ? '1px solid #ddd6fe' : '1px solid rgba(139, 92, 246, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
+                      <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
+                        🚚
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '9.5px', color: isLightTheme ? '#6d28d9' : '#a78bfa', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>DISPATCH</div>
+                        <div style={{ fontSize: '16px', color: isLightTheme ? '#5b21b6' : '#a78bfa', fontWeight: '800', lineHeight: 1.2 }}>
+                          {searchedList.filter(a => ['dispatch', 'dispatched'].includes((a.status || '').toLowerCase())).length}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* In Progress / Pending */}
-                <div style={{ background: isLightTheme ? '#fffbe6' : 'rgba(245, 158, 11, 0.1)', border: isLightTheme ? '1px solid #fde68a' : '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
-                    ⌛
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b45309' : '#fbbf24', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>PENDING / IN PROGRESS</div>
-                    <div style={{ fontSize: '16px', color: isLightTheme ? '#92400e' : '#fbbf24', fontWeight: '800', lineHeight: 1.2 }}>
-                      {searchedList.filter(a => ['submitted', 'in progress', 'pending', 'in process', 'hold', 'annexure'].includes((a.status || 'submitted').toLowerCase())).length}
-                    </div>
-                  </div>
-                </div>
+                  {/* Filters Bar */}
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      type="text"
+                      placeholder="🔍 Search by Ack No, Applicant Name, Mobile or User ID..."
+                      value={searchQuery}
+                      onChange={e => { setSearchQuery(e.target.value); setHistoryPage(1); }}
+                      style={{
+                        flex: '1 1 220px',
+                        minWidth: '180px',
+                        height: '32px',
+                        boxSizing: 'border-box',
+                        background: isLightTheme ? '#ffffff' : '#1e293b',
+                        border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                        borderRadius: '8px',
+                        padding: '0 10px',
+                        color: isLightTheme ? '#1e293b' : '#f8fafc',
+                        fontSize: '12px',
+                        outline: 'none'
+                      }}
+                    />
 
-                {/* Rejected / Correction */}
-                <div style={{ background: isLightTheme ? '#fef2f2' : 'rgba(239, 68, 68, 0.1)', border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 1px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 'bold', flexShrink: 0 }}>
-                    ❌
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '9.5px', color: isLightTheme ? '#b91c1c' : '#f87171', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.3px', lineHeight: 1.1 }}>REJECTED / CORRECTION</div>
-                    <div style={{ fontSize: '16px', color: isLightTheme ? '#991b1b' : '#f87171', fontWeight: '800', lineHeight: 1.2 }}>
-                      {searchedList.filter(a => ['rejected', 'correction'].includes((a.status || '').toLowerCase())).length}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Filters Bar */}
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <input
-                  type="text"
-                  placeholder="🔍 Search by Ack No, Applicant Name, Mobile or User ID..."
-                  value={searchQuery}
-                  onChange={e => { setSearchQuery(e.target.value); setHistoryPage(1); }}
-                  style={{
-                    flex: '1 1 220px',
-                    minWidth: '180px',
-                    height: '32px',
-                    boxSizing: 'border-box',
-                    background: isLightTheme ? '#ffffff' : '#1e293b',
-                    border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                    borderRadius: '8px',
-                    padding: '0 10px',
-                    color: isLightTheme ? '#1e293b' : '#f8fafc',
-                    fontSize: '12px',
-                    outline: 'none'
-                  }}
-                />
-
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: isLightTheme ? '#ffffff' : '#1e293b',
-                  border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                  borderRadius: '8px',
-                  padding: '0 8px',
-                  height: '32px',
-                  boxSizing: 'border-box'
-                }}>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>From:</span>
-                  <input
-                    type="date"
-                    value={historyFromDate}
-                    onChange={e => { setHistoryFromDate(e.target.value); setHistoryPage(1); }}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: isLightTheme ? '#1e293b' : '#f8fafc',
-                      fontSize: '11.5px',
-                      fontWeight: '600',
-                      outline: 'none',
-                      fontFamily: 'inherit'
-                    }}
-                  />
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: isLightTheme ? '#ffffff' : '#1e293b',
-                  border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                  borderRadius: '8px',
-                  padding: '0 8px',
-                  height: '32px',
-                  boxSizing: 'border-box'
-                }}>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>To:</span>
-                  <input
-                    type="date"
-                    value={historyToDate}
-                    onChange={e => { setHistoryToDate(e.target.value); setHistoryPage(1); }}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: isLightTheme ? '#1e293b' : '#f8fafc',
-                      fontSize: '11.5px',
-                      fontWeight: '600',
-                      outline: 'none',
-                      fontFamily: 'inherit'
-                    }}
-                  />
-                </div>
-
-                {(historyFromDate || historyToDate) && (
-                  <button
-                    type="button"
-                    onClick={() => { setHistoryFromDate(''); setHistoryToDate(''); setHistoryPage(1); }}
-                    title="Clear Date Filter"
-                    style={{
-                      background: isLightTheme ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)',
-                      border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.4)',
-                      borderRadius: '8px',
-                      padding: '0 8px',
-                      height: '32px',
-                      color: isLightTheme ? '#b91c1c' : '#fca5a5',
-                      fontSize: '11px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
+                    <div style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '4px',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    ✕ Clear
-                  </button>
-                )}
-
-                <select
-                  value={statusFilter}
-                  onChange={e => { setStatusFilter(e.target.value); setHistoryPage(1); }}
-                  style={{
-                    width: '160px',
-                    height: '32px',
-                    boxSizing: 'border-box',
-                    background: isLightTheme ? '#ffffff' : '#1e293b',
-                    border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                    borderRadius: '8px',
-                    padding: '0 8px',
-                    color: isLightTheme ? '#1e293b' : '#f8fafc',
-                    fontSize: '12px',
-                    outline: 'none',
-                    fontWeight: '600'
-                  }}
-                >
-                  <option value="In Process" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>In Process</option>
-                  <option value="ALL" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>All Statuses</option>
-                  <option value="Success" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Success</option>
-                  <option value="Pending" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Pending</option>
-                  <option value="Hold" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Hold</option>
-                  <option value="Annexure" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Annexure</option>
-                  <option value="Dispatch" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Dispatch</option>
-                </select>
-
-                <select
-                  value={historyPageSize}
-                  onChange={e => { setHistoryPageSize(Number(e.target.value)); setHistoryPage(1); }}
-                  style={{
-                    width: '130px',
-                    height: '32px',
-                    boxSizing: 'border-box',
-                    background: isLightTheme ? '#ffffff' : '#1e293b',
-                    border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
-                    borderRadius: '8px',
-                    padding: '0 8px',
-                    color: isLightTheme ? '#1e293b' : '#f8fafc',
-                    fontSize: '12px',
-                    outline: 'none',
-                    fontWeight: '600'
-                  }}
-                >
-                  <option value={10} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>10 per page</option>
-                  <option value={25} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>25 per page</option>
-                  <option value={50} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>50 per page</option>
-                  <option value={100} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>100 per page</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Applications Data Table */}
-            {loadingHistory ? (
-              <div className="pancard-loading-state" style={{ padding: '40px', textAlign: 'center', background: isLightTheme ? '#ffffff' : '#0f172a', borderRadius: '16px', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155' }}>
-                <div className="spinner"></div>
-                <p style={{ marginTop: '12px', color: isLightTheme ? '#ea580c' : '#fb923c', fontWeight: '600' }}>Loading PAN application requests...</p>
-              </div>
-            ) : filteredList.length === 0 ? (
-              <div className="pancard-empty-history" style={{ padding: '50px 20px', textAlign: 'center', background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.1)', borderRadius: '16px', border: isLightTheme ? '1px dashed #fdba74' : '1px dashed rgba(251, 146, 60, 0.4)' }}>
-                <span style={{ fontSize: '36px', display: 'block', marginBottom: '10px' }}>📂</span>
-                <p style={{ color: isLightTheme ? '#ea580c' : '#fb923c', margin: 0, fontSize: '14px', fontWeight: '600' }}>
-                  No PAN application requests found matching your filter.
-                </p>
-              </div>
-            ) : (
-              <div>
-                <div className="history-table-wrapper" style={{ width: '100%', overflowX: 'auto' }}>
-                  <table className="pancard-history-table" style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 6px', tableLayout: 'auto' }}>
-                    <thead>
-                      <tr style={{ background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', borderBottom: isLightTheme ? '2px solid #fed7aa' : '2px solid #334155' }}>
-                        <th style={{ padding: '9px 6px', borderRadius: '8px 0 0 8px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>ACK NO</th>
-                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>TID</th>
-                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>NSDL ACK NO</th>
-                        <th style={{ padding: '9px 5px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>TYPE</th>
-                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>APPLICANT NAME</th>
-                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>DOB</th>
-                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>MOBILE / EMAIL</th>
-                        <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>SUBMITTED DATE</th>
-                        <th style={{ padding: '9px 4px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>STATUS</th>
-                        <th style={{ padding: '9px 4px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>NSDL RECEIPT</th>
-                        <th style={{ padding: '9px 6px', textAlign: 'center', borderRadius: '0 8px 8px 0', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>ADMIN ACTIONS</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paginatedList.map((app) => {
-                        const statusStyle = getStatusBadgeStyle(app.status || 'Submitted');
-
-                        return (
-                          <tr
-                            key={app._id}
-                            style={{
-                              background: isLightTheme ? '#ffffff' : '#1e293b',
-                              border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155',
-                              boxShadow: isLightTheme ? '0 1px 6px rgba(234, 88, 12, 0.04)' : '0 1px 6px rgba(0, 0, 0, 0.3)'
-                            }}
-                          >
-                            {/* ACK NO */}
-                            <td className="col-ack" style={{ padding: '8px 6px', borderRadius: '8px 0 0 8px', whiteSpace: 'nowrap' }}>
-                              <span style={{
-                                background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.18)',
-                                color: isLightTheme ? '#ea580c' : '#fb923c',
-                                border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
-                                padding: '2px 6px',
-                                borderRadius: '5px',
-                                fontSize: '11px',
-                                fontWeight: '800',
-                                fontFamily: 'monospace'
-                              }}>
-                                {app.ackNumber}
-                              </span>
-                            </td>
-
-                            {/* TID */}
-                            <td className="col-tid" style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
-                              {app.tid ? (
-                                <span style={{
-                                  background: isLightTheme ? '#f0fdf4' : 'rgba(34, 197, 94, 0.15)',
-                                  color: isLightTheme ? '#15803d' : '#4ade80',
-                                  border: isLightTheme ? '1px solid #86efac' : '1px solid rgba(74, 222, 128, 0.35)',
-                                  padding: '2px 6px',
-                                  borderRadius: '5px',
-                                  fontSize: '11px',
-                                  fontWeight: '800',
-                                  fontFamily: 'monospace'
-                                }} title={`Transaction ID: ${app.tid}`}>
-                                  {app.tid}
-                                </span>
-                              ) : (
-                                <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '12px', fontWeight: '600' }}>—</span>
-                              )}
-                            </td>
-
-                            {/* NSDL ACK NO */}
-                            <td className="col-nsdl-ack" style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
-                              {(app.nsdlAckNo || app.nsdlReceiptNumber) ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const ackVal = String(app.nsdlAckNo || app.nsdlReceiptNumber).trim();
-                                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                                      navigator.clipboard.writeText(ackVal).then(() => {
-                                        Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
-                                      }).catch(() => {
-                                        const el = document.createElement('textarea');
-                                        el.value = ackVal;
-                                        document.body.appendChild(el);
-                                        el.select();
-                                        document.execCommand('copy');
-                                        document.body.removeChild(el);
-                                        Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
-                                      });
-                                    } else {
-                                      const el = document.createElement('textarea');
-                                      el.value = ackVal;
-                                      document.body.appendChild(el);
-                                      el.select();
-                                      document.execCommand('copy');
-                                      document.body.removeChild(el);
-                                      Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
-                                    }
-                                  }}
-                                  title="Click to copy NSDL Ack No"
-                                  style={{
-                                    background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.15)',
-                                    color: isLightTheme ? '#1d4ed8' : '#60a5fa',
-                                    border: isLightTheme ? '1px solid #93c5fd' : '1px solid rgba(96, 165, 250, 0.35)',
-                                    padding: '2px 7px',
-                                    borderRadius: '5px',
-                                    fontSize: '11px',
-                                    fontWeight: '800',
-                                    fontFamily: 'monospace',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    transition: 'all 0.15s ease'
-                                  }}
-                                  onMouseEnter={(e) => {
-                                    e.currentTarget.style.transform = 'scale(1.03)';
-                                    e.currentTarget.style.boxShadow = '0 2px 5px rgba(29, 78, 216, 0.2)';
-                                  }}
-                                  onMouseLeave={(e) => {
-                                    e.currentTarget.style.transform = 'scale(1)';
-                                    e.currentTarget.style.boxShadow = 'none';
-                                  }}
-                                >
-                                  <span>{app.nsdlAckNo || app.nsdlReceiptNumber}</span>
-                                  <span style={{ fontSize: '10px', opacity: 0.8 }}>📋</span>
-                                </button>
-                              ) : (
-                                <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '12px', fontWeight: '600' }}>—</span>
-                              )}
-                            </td>
-
-                            {/* TYPE */}
-                            <td style={{ padding: '8px 5px', fontSize: '11px', color: isLightTheme ? '#475569' : '#cbd5e1', fontWeight: '600', whiteSpace: 'nowrap' }}>
-                              {app.applicationType}
-                            </td>
-
-                            {/* APPLICANT NAME */}
-                            <td style={{ padding: '8px 6px', fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc' }}>
-                              {getApplicantDisplayFullName(app)}
-                            </td>
-
-                            {/* DOB */}
-                            <td style={{ padding: '8px 6px', fontSize: '11px', color: isLightTheme ? '#334155' : '#cbd5e1', fontWeight: '700', whiteSpace: 'nowrap' }}>
-                              {(() => {
-                                const rawDob = app.dob || app.details?.dob || app.details?.dateOfBirth || app.details?.dateofbirth;
-                                if (!rawDob) return '—';
-                                const s = String(rawDob).trim();
-                                if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-                                  const [y, m, d] = s.split('-');
-                                  return `${d}/${m}/${y}`;
-                                }
-                                return s;
-                              })()}
-                            </td>
-
-                            {/* MOBILE / EMAIL */}
-                            <td style={{ padding: '8px 6px', fontSize: '11px', color: isLightTheme ? '#334155' : '#cbd5e1' }}>
-                              <div style={{ fontWeight: '700', whiteSpace: 'nowrap' }}>📞 {app.mobileNumber}</div>
-                              <div style={{ fontSize: '10px', color: isLightTheme ? '#64748b' : '#94a3b8', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={app.email}>✉️ {app.email}</div>
-                            </td>
-
-                            {/* SUBMITTED DATE */}
-                            <td style={{ padding: '8px 6px', color: isLightTheme ? '#475569' : '#cbd5e1' }}>
-                              <div style={{ fontWeight: '700', fontSize: '11px', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleDateString()}</div>
-                              <div style={{ fontSize: '10px', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-                            </td>
-
-                            {/* STATUS */}
-                            <td style={{ padding: '8px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                              <span style={{ ...statusStyle, padding: '3px 7px', borderRadius: '16px', fontSize: '10px', fontWeight: '800', display: 'inline-block', textTransform: 'capitalize' }}>
-                                ● {app.status || 'Submitted'}
-                              </span>
-                              {app.remarks && String(app.applicationType || '').toLowerCase().includes('e-pan') && (
-                                <div
-                                  title={app.remarks}
-                                  style={{
-                                    maxWidth: '180px',
-                                    margin: '4px auto 0',
-                                    color: isLightTheme ? '#b91c1c' : '#fca5a5',
-                                    fontSize: '9px',
-                                    lineHeight: 1.3,
-                                    whiteSpace: 'normal'
-                                  }}
-                                >
-                                  {app.remarks}
-                                </div>
-                              )}
-                            </td>
-
-                            {/* NSDL RECEIPT */}
-                            <td style={{ padding: '8px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                              {app.receiptUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    downloadReceiptToPc(app.receiptUrl, app.nsdlAckNo || app.ackNumber || 'PAN_Receipt');
-                                  }}
-                                  title="Click to view / download approved NSDL receipt"
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.2)',
-                                    color: isLightTheme ? '#0284c7' : '#38bdf8',
-                                    border: isLightTheme ? '1px solid #7dd3fc' : '1px solid rgba(56, 189, 248, 0.4)',
-                                    padding: '3px 7px',
-                                    borderRadius: '6px',
-                                    fontSize: '10px',
-                                    fontWeight: '800',
-                                    fontFamily: 'monospace',
-                                    cursor: 'pointer',
-                                    textDecoration: 'none',
-                                    boxShadow: isLightTheme ? '0 1px 3px rgba(2, 132, 199, 0.08)' : '0 1px 3px rgba(0, 0, 0, 0.2)',
-                                    transition: 'all 0.15s ease'
-                                  }}
-                                >
-                                  <span style={{ fontSize: '10.5px' }}>🗎</span>
-                                  <span style={{ textDecoration: 'underline' }}>
-                                    Receipt PDF
-                                  </span>
-                                </button>
-                              ) : (
-                                <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '13px', fontWeight: '600' }}>—</span>
-                              )}
-                            </td>
-
-                            {/* ADMIN ACTIONS */}
-                            <td style={{ padding: '8px 6px', textAlign: 'center', borderRadius: '0 8px 8px 0', whiteSpace: 'nowrap' }}>
-                              <div style={{ display: 'inline-flex', gap: '4px', justifyContent: 'center', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                                {/* Add Documents */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedAppForDocument(app);
-                                    setDocumentToAdd('');
-                                    setDocumentName('');
-                                  }}
-                                  style={{
-                                    background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.2)',
-                                    color: isLightTheme ? '#ea580c' : '#fb923c',
-                                    border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
-                                    padding: '4px 7px',
-                                    borderRadius: '6px',
-                                    fontSize: '10.5px',
-                                    fontWeight: '700',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap'
-                                  }}
-                                  title="Add a supporting document to this application"
-                                >
-                                  <span>📁</span> <span>Docs</span>
-                                </button>
-
-                                {/* View Pre-Filled PDF */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const pdfWin = window.open('about:blank', '_blank');
-                                    if (pdfWin) {
-                                      try {
-                                        pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF is prepared for viewing.</p></div></body></html>');
-                                      } catch (err) { }
-                                    }
-                                    const appData = app.details || app;
-                                    const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (appData.panNumber && !appData.aadhaarNumber);
-                                    if (isCorr) {
-                                      generatePanCrPdf(appData, 'pancr-pdf-container', pdfWin);
-                                    } else {
-                                      generateForm49APdf(appData, 'form93-pdf-container', pdfWin);
-                                    }
-                                  }}
-                                  style={{
-                                    background: isLightTheme ? '#ecfdf5' : 'rgba(16, 185, 129, 0.2)',
-                                    color: isLightTheme ? '#059669' : '#34d399',
-                                    border: isLightTheme ? '1px solid #a7f3d0' : '1px solid rgba(52, 211, 153, 0.4)',
-                                    padding: '4px 7px',
-                                    borderRadius: '6px',
-                                    fontSize: '10.5px',
-                                    fontWeight: '700',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap'
-                                  }}
-                                  title="View pre-filled official PDF in new tab"
-                                >
-                                  <span>📄</span> <span>PDF</span>
-                                </button>
-
-                                {/* Official Customer Acknowledgement Receipt */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setIsFreshSubmissionReceipt(false);
-                                    setReceiptModalApp(app);
-                                  }}
-                                  style={{
-                                    background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.2)',
-                                    color: isLightTheme ? '#2563eb' : '#60a5fa',
-                                    border: isLightTheme ? '1px solid #bfdbfe' : '1px solid rgba(96, 165, 250, 0.4)',
-                                    padding: '4px 7px',
-                                    borderRadius: '6px',
-                                    fontSize: '10.5px',
-                                    fontWeight: '700',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap'
-                                  }}
-                                  title="View / Print Customer Acknowledgement Receipt"
-                                >
-                                  <span>🧾</span> <span>Receipt</span>
-                                </button>
-
-                                {/* Delete Submission (Disabled if Completed / Approved / Success) */}
-                                {['completed', 'approved', 'success'].includes((app.status || '').toLowerCase()) ? (
-                                  <button
-                                    type="button"
-                                    disabled
-                                    style={{
-                                      background: isLightTheme ? '#f1f5f9' : '#0f172a',
-                                      color: isLightTheme ? '#94a3b8' : '#64748b',
-                                      border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155',
-                                      padding: '4px 7px',
-                                      borderRadius: '6px',
-                                      fontSize: '10.5px',
-                                      fontWeight: '700',
-                                      cursor: 'not-allowed',
-                                      opacity: 0.5,
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '3px',
-                                      whiteSpace: 'nowrap'
-                                    }}
-                                    title="Work Completed Successfully — Cannot be deleted"
-                                  >
-                                    <span>🗑️</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleRetailerDeleteApplication(app);
-                                    }}
-                                    style={{
-                                      background: isLightTheme ? '#fef2f2' : 'rgba(239, 68, 68, 0.2)',
-                                      color: isLightTheme ? '#dc2626' : '#f87171',
-                                      border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.4)',
-                                      padding: '4px 7px',
-                                      borderRadius: '6px',
-                                      fontSize: '10.5px',
-                                      fontWeight: '700',
-                                      cursor: 'pointer',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '3px',
-                                      transition: 'all 0.15s ease',
-                                      whiteSpace: 'nowrap'
-                                    }}
-                                    title="Delete application"
-                                  >
-                                    <span>🗑️</span>
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Pagination Footer Controls */}
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginTop: '14px',
-                  padding: '12px 18px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  borderRadius: '12px',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155',
-                  flexWrap: 'wrap',
-                  gap: '10px'
-                }}>
-                  <div style={{ fontSize: '13px', color: isLightTheme ? '#475569' : '#cbd5e1', fontWeight: '600' }}>
-                    Showing <strong>{filteredList.length === 0 ? 0 : startIndex + 1}</strong> to <strong>{Math.min(startIndex + historyPageSize, filteredList.length)}</strong> of <strong>{filteredList.length}</strong> applications
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <button
-                      type="button"
-                      disabled={currentPage <= 1}
-                      onClick={() => setHistoryPage(prev => Math.max(1, prev - 1))}
-                      style={{
-                        padding: '6px 14px',
-                        borderRadius: '8px',
-                        border: isLightTheme ? '1px solid #fdba74' : (currentPage <= 1 ? '1px solid #334155' : '1px solid rgba(251, 146, 60, 0.4)'),
-                        background: isLightTheme ? (currentPage <= 1 ? '#f1f5f9' : '#fff7ed') : (currentPage <= 1 ? '#1e293b' : 'rgba(234, 88, 12, 0.2)'),
-                        color: isLightTheme ? (currentPage <= 1 ? '#94a3b8' : '#ea580c') : (currentPage <= 1 ? '#64748b' : '#fb923c'),
-                        fontWeight: '700',
-                        fontSize: '12px',
-                        cursor: currentPage <= 1 ? 'not-allowed' : 'pointer'
-                      }}
-                    >
-                      ◀ Prev
-                    </button>
-
-                    <span style={{ fontSize: '12.5px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', padding: '0 8px' }}>
-                      Page {currentPage} of {totalPages}
-                    </span>
-
-                    <button
-                      type="button"
-                      disabled={currentPage >= totalPages}
-                      onClick={() => setHistoryPage(prev => Math.min(totalPages, prev + 1))}
-                      style={{
-                        padding: '6px 14px',
-                        borderRadius: '8px',
-                        border: isLightTheme ? '1px solid #fdba74' : (currentPage >= totalPages ? '1px solid #334155' : '1px solid rgba(251, 146, 60, 0.4)'),
-                        background: isLightTheme ? (currentPage >= totalPages ? '#f1f5f9' : '#fff7ed') : (currentPage >= totalPages ? '#1e293b' : 'rgba(234, 88, 12, 0.2)'),
-                        color: isLightTheme ? (currentPage >= totalPages ? '#94a3b8' : '#ea580c') : (currentPage >= totalPages ? '#64748b' : '#fb923c'),
-                        fontWeight: '700',
-                        fontSize: '12px',
-                        cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer'
-                      }}
-                    >
-                      Next ▶
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {selectedAppForDocument && (
-              <div style={{
-                position: 'fixed',
-                inset: 0,
-                background: isLightTheme ? 'rgba(15, 23, 42, 0.65)' : 'rgba(0,0,0,0.75)',
-                zIndex: 100000,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '20px'
-              }}>
-                <div style={{
-                  width: '100%',
-                  maxWidth: '520px',
-                  background: isLightTheme ? '#ffffff' : '#1e293b',
-                  borderRadius: '16px',
-                  padding: '24px',
-                  boxShadow: isLightTheme ? '0 20px 50px rgba(15, 23, 42, 0.2)' : '0 20px 50px rgba(0,0,0,0.5)',
-                  border: isLightTheme ? '1.5px solid #fed7aa' : '1.5px solid #ea580c',
-                  color: isLightTheme ? '#0f172a' : '#fff'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', marginBottom: '8px' }}>
-                    <div>
-                      <h4 style={{ margin: 0, color: '#c2410c' }}>📎 Add supporting document</h4>
-                      <p style={{ margin: '5px 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '12px' }}>Application: {selectedAppForDocument.ackNumber}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAppForDocument(null)}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        fontSize: '22px',
-                        cursor: 'pointer',
-                        color: isLightTheme ? '#64748b' : '#94a3b8'
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <p style={{ color: isLightTheme ? '#475569' : '#cbd5e1', fontSize: '13px', lineHeight: 1.5 }}>
-                    The document will be attached to this application and immediately visible in the Admin details screen. No fee is charged.
-                  </p>
-                  <input
-                    type="text"
-                    value={documentName}
-                    onChange={e => setDocumentName(e.target.value)}
-                    placeholder="Document Name (e.g. Aadhaar Card, DOB Proof)"
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      background: isLightTheme ? '#ffffff' : '#0f172a',
-                      border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
+                      background: isLightTheme ? '#ffffff' : '#1e293b',
+                      border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
                       borderRadius: '8px',
-                      fontSize: '13px',
-                      marginBottom: '12px',
-                      boxSizing: 'border-box',
-                      color: isLightTheme ? '#0f172a' : '#fff'
-                    }}
-                  />
-                  <input
-                    type="file"
-                    onChange={(e) => {
-                      const file = e.target.files[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onloadend = () => setDocumentToAdd(reader.result);
-                        reader.readAsDataURL(file);
-                      }
-                    }}
-                    style={{
-                      width: '100%',
-                      marginBottom: '16px',
-                      color: isLightTheme ? '#0f172a' : '#fff'
-                    }}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAppForDocument(null)}
-                      style={{
-                        padding: '10px 16px',
-                        border: isLightTheme ? '1px solid #cbd5e1' : 'none',
-                        borderRadius: '8px',
-                        background: isLightTheme ? '#ffffff' : 'rgba(255,255,255,0.1)',
-                        color: isLightTheme ? '#334155' : '#fff',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleAddDocument}
-                      disabled={isAddingDocument || !documentToAdd}
-                      style={{
-                        padding: '10px 16px',
-                        border: 'none',
-                        borderRadius: '8px',
-                        color: '#fff',
-                        background: documentToAdd ? '#ea580c' : '#cbd5e1',
-                        cursor: documentToAdd ? 'pointer' : 'not-allowed',
-                        fontWeight: '700'
-                      }}
-                    >
-                      {isAddingDocument ? 'Adding…' : 'Add document'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ========================================================================= */}
-            {/* MODAL 1: VIEW FULL APPLICATION DETAILS (ADMIN / RETAILER) */}
-            {/* ========================================================================= */}
-            {selectedAppForModal && (
-              <div style={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: isLightTheme ? 'rgba(15, 23, 42, 0.6)' : 'rgba(0, 0, 0, 0.85)',
-                zIndex: 99999,
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'center',
-                padding: '24px 12px 12px 12px',
-                backdropFilter: 'blur(4px)',
-                overflowY: 'auto'
-              }}>
-                <div style={{
-                  background: isLightTheme ? '#ffffff' : '#1e293b',
-                  border: isLightTheme ? '1.5px solid #fed7aa' : '1.5px solid #0284c7',
-                  borderRadius: '16px',
-                  width: '96%',
-                  maxWidth: '940px',
-                  maxHeight: 'calc(100vh - 48px)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  color: isLightTheme ? '#0f172a' : '#fff',
-                  boxShadow: isLightTheme ? '0 25px 60px rgba(15, 23, 42, 0.2)' : '0 25px 60px rgba(0,0,0,0.7)',
-                  overflow: 'hidden'
-                }}>
-
-                  {/* Fixed Header Bar */}
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : '#0f172a',
-                    borderBottom: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(255,255,255,0.1)',
-                    padding: '12px 20px',
-                    gap: '10px'
-                  }}>
-                    <div>
-                      <h4 style={{
-                        margin: 0,
-                        fontSize: '16px',
-                        color: isLightTheme ? '#c2410c' : '#38bdf8',
-                        fontWeight: '800',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px'
-                      }}>
-                        <span>📋</span> <span>PAN Form Details</span>
-                        <span style={{
-                          fontSize: '12px',
-                          background: isLightTheme ? '#ffedd5' : 'rgba(2, 132, 199, 0.25)',
-                          border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(56, 189, 248, 0.4)',
-                          color: isLightTheme ? '#ea580c' : '#7dd3fc',
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          fontWeight: '700'
-                        }}>
-                          ACK: {selectedAppForModal.ackNumber || 'N/A'}
-                        </span>
-                        {selectedAppForModal.tid && (
-                          <span style={{
-                            fontSize: '12px',
-                            background: isLightTheme ? '#f0fdf4' : 'rgba(34, 197, 94, 0.25)',
-                            border: isLightTheme ? '1px solid #86efac' : '1px solid rgba(74, 222, 128, 0.4)',
-                            color: isLightTheme ? '#15803d' : '#86efac',
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            fontWeight: '700'
-                          }}>
-                            TID: {selectedAppForModal.tid}
-                          </span>
-                        )}
-                        {(selectedAppForModal.nsdlAckNo || selectedAppForModal.nsdlReceiptNumber) && (
-                          <span style={{
-                            fontSize: '12px',
-                            background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.25)',
-                            border: isLightTheme ? '1px solid #93c5fd' : '1px solid rgba(96, 165, 250, 0.4)',
-                            color: isLightTheme ? '#1d4ed8' : '#93c5fd',
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            fontWeight: '700'
-                          }}>
-                            NSDL ACK: {selectedAppForModal.nsdlAckNo || selectedAppForModal.nsdlReceiptNumber}
-                          </span>
-                        )}
-                      </h4>
-                      <div style={{ fontSize: '11.5px', color: isLightTheme ? '#64748b' : '#94a3b8', marginTop: '2px' }}>
-                        Submitted by User: <strong style={{ color: isLightTheme ? '#1e293b' : '#e2e8f0' }}>{selectedAppForModal.userId || selectedAppForModal.userMobile || 'Retailer'}</strong>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <button
-                        type="button"
-                        onClick={() => copyApplicationDetailsToClipboard(selectedAppForModal)}
+                      padding: '0 8px',
+                      height: '32px',
+                      boxSizing: 'border-box'
+                    }}>
+                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>From:</span>
+                      <input
+                        type="date"
+                        value={historyFromDate}
+                        onChange={e => { setHistoryFromDate(e.target.value); setHistoryPage(1); }}
                         style={{
-                          background: isLightTheme ? 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)' : 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                          color: '#ffffff',
-                          border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(56, 189, 248, 0.5)',
-                          padding: '6px 14px',
-                          borderRadius: '8px',
-                          fontSize: '12px',
-                          fontWeight: '800',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          boxShadow: isLightTheme ? '0 2px 8px rgba(234, 88, 12, 0.3)' : '0 2px 8px rgba(2, 132, 199, 0.35)',
-                          transition: 'all 0.15s ease'
+                          background: 'transparent',
+                          border: 'none',
+                          color: isLightTheme ? '#1e293b' : '#f8fafc',
+                          fontSize: '11.5px',
+                          fontWeight: '600',
+                          outline: 'none',
+                          fontFamily: 'inherit'
                         }}
-                        title="Copy all application details to clipboard"
-                      >
-                        <span>📋</span> <span>Copy Details</span>
-                      </button>
+                      />
+                    </div>
+
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: isLightTheme ? '#ffffff' : '#1e293b',
+                      border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                      borderRadius: '8px',
+                      padding: '0 8px',
+                      height: '32px',
+                      boxSizing: 'border-box'
+                    }}>
+                      <span style={{ fontSize: '11px', fontWeight: '700', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>To:</span>
+                      <input
+                        type="date"
+                        value={historyToDate}
+                        onChange={e => { setHistoryToDate(e.target.value); setHistoryPage(1); }}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: isLightTheme ? '#1e293b' : '#f8fafc',
+                          fontSize: '11.5px',
+                          fontWeight: '600',
+                          outline: 'none',
+                          fontFamily: 'inherit'
+                        }}
+                      />
+                    </div>
+
+                    {(historyFromDate || historyToDate) && (
                       <button
                         type="button"
-                        onClick={() => setSelectedAppForModal(null)}
+                        onClick={() => { setHistoryFromDate(''); setHistoryToDate(''); setHistoryPage(1); }}
+                        title="Clear Date Filter"
                         style={{
-                          background: isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)',
-                          border: isLightTheme ? '1px solid #cbd5e1' : 'none',
-                          color: isLightTheme ? '#64748b' : '#fff',
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '50%',
+                          background: isLightTheme ? '#fee2e2' : 'rgba(239, 68, 68, 0.2)',
+                          border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.4)',
+                          borderRadius: '8px',
+                          padding: '0 8px',
+                          height: '32px',
+                          color: isLightTheme ? '#b91c1c' : '#fca5a5',
+                          fontSize: '11px',
+                          fontWeight: '700',
                           cursor: 'pointer',
-                          fontSize: '16px',
-                          fontWeight: 'bold',
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          transition: 'all 0.2s'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = '#ef4444';
-                          e.currentTarget.style.color = '#ffffff';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)';
-                          e.currentTarget.style.color = isLightTheme ? '#64748b' : '#fff';
+                          gap: '4px',
+                          whiteSpace: 'nowrap'
                         }}
                       >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Scrollable Body Content (Compact 2-Column Dashboard Layout) */}
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px', background: isLightTheme ? '#f8fafc' : 'transparent' }}>
-                    {(() => {
-                      const d = selectedAppForModal.details || {};
-                      const catStr = String(d.category || selectedAppForModal.category || d.applicantStatus || selectedAppForModal.applicantStatus || '').toUpperCase();
-                      const nonIndTypes = ['COMPANY', 'FIRM', 'TRUST', 'HUF', 'HINDU', 'ASSOCIATION', 'AOP', 'BODY', 'BOI', 'LOCAL', 'ARTIFICIAL', 'AJP', 'GOVERNMENT', 'LIMITED', 'LLP'];
-                      const isNonIndiv = nonIndTypes.some(t => catStr.includes(t)) || (catStr !== '' && catStr !== 'INDIVIDUAL');
-                      const district = (d.district && d.district !== 'SELECT') ? d.district : (selectedAppForModal.district || '—');
-                      const state = (d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedAppForModal.state || 'MAHARASHTRA');
-
-                      const appStatus = (selectedAppForModal.status || 'Submitted').toUpperCase();
-                      const statusColor = appStatus === 'APPROVED' || appStatus === 'COMPLETED' ? '#10b981' : appStatus === 'REJECTED' ? '#ef4444' : '#f59e0b';
-                      const statusBg = appStatus === 'APPROVED' || appStatus === 'COMPLETED' ? (isLightTheme ? '#dcfce7' : 'rgba(16, 185, 129, 0.15)') : appStatus === 'REJECTED' ? (isLightTheme ? '#fee2e2' : 'rgba(239, 68, 68, 0.15)') : (isLightTheme ? '#fef3c7' : 'rgba(245, 158, 11, 0.15)');
-
-                      const sectionBg = isLightTheme ? '#ffffff' : 'rgba(15, 23, 42, 0.5)';
-                      const sectionBorder = isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.08)';
-                      const labelColor = isLightTheme ? '#64748b' : '#94a3b8';
-                      const valColor = isLightTheme ? '#0f172a' : '#f8fafc';
-                      const headingColor = isLightTheme ? '#ea580c' : '#fb923c';
-
-                      return (
-                        <>
-                          {/* Top Status & Type Bar */}
-                          <div style={{
-                            background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : 'linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)',
-                            border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(56, 189, 248, 0.25)',
-                            padding: '8px 14px',
-                            borderRadius: '10px',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: '8px'
-                          }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <span style={{ color: labelColor, fontSize: '11.5px', fontWeight: '600' }}>Current Status:</span>
-                              <span style={{ background: statusBg, border: `1px solid ${statusColor}`, color: statusColor, padding: '2px 10px', borderRadius: '14px', fontWeight: '800', fontSize: '11.5px', letterSpacing: '0.4px' }}>
-                                {appStatus}
-                              </span>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                              {selectedAppForModal.receiptUrl && (
-                                <button
-                                  type="button"
-                                  onClick={() => downloadReceiptToPc(selectedAppForModal.receiptUrl, selectedAppForModal.ackNumber || 'PAN')}
-                                  style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)' }}
-                                >
-                                  📄 View Approved Receipt
-                                </button>
-                              )}
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span style={{ color: labelColor, fontSize: '11.5px' }}>Type:</span>
-                                <strong style={{ color: isLightTheme ? '#c2410c' : '#38bdf8', background: isLightTheme ? '#fed7aa' : 'rgba(2, 132, 199, 0.2)', padding: '2px 8px', borderRadius: '5px', fontSize: '11.5px' }}>
-                                  {selectedAppForModal.applicationType || 'Manual New PAN'}
-                                </strong>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* 2-Column Responsive Dashboard */}
-                          {isNonIndiv ? (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '10px' }}>
-                              {/* Left Column: Entity Particulars & Authorized Signatory */}
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {/* Entity Particulars */}
-                                <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>🏢</span> <span>Entity Particulars</span>
-                                  </h5>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: valColor, fontSize: '12px' }}>
-                                    <div style={{ gridColumn: 'span 2' }}><span style={{ color: labelColor }}>Entity Name:</span> <strong style={{ color: valColor }}>{d.entityName || selectedAppForModal.applicantName || d.lastName || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Category:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{catStr || 'COMPANY'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Date of Incorp:</span> <strong style={{ color: valColor }}>{d.dateOfIncorporation || selectedAppForModal.dob || d.dob || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Registration/CIN:</span> <strong style={{ color: valColor }}>{d.registrationNumber || d.cin || d.llpin || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Existing PAN:</span> <strong style={{ color: valColor }}>{selectedAppForModal.panNumber || d.panNumber || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Mobile:</span> <strong style={{ color: valColor }}>{selectedAppForModal.mobileNumber || d.mobileNumber || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Email:</span> <strong style={{ color: valColor }}>{selectedAppForModal.email || d.email || '—'}</strong></div>
-                                    <div style={{ gridColumn: 'span 2' }}><span style={{ color: labelColor }}>Income Source:</span> <strong style={{ color: valColor }}>{d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'BUSINESS / PROFESSION'}</strong></div>
-                                  </div>
-                                </div>
-
-                                {/* Authorized Representative / Signatory */}
-                                <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>✍️</span> <span>Authorized Signatory / Verifier</span>
-                                  </h5>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: valColor, fontSize: '12px' }}>
-                                    <div><span style={{ color: labelColor }}>Signatory Name:</span> <strong style={{ color: valColor }}>{d.verifierName || d.raName || selectedAppForModal.fatherName || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Capacity:</span> <strong style={{ color: valColor }}>{d.verifierCapacity || d.designation || 'DIRECTOR'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Place:</span> <strong style={{ color: valColor }}>{d.verifierPlace || d.place || district || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Date:</span> <strong style={{ color: valColor }}>{d.verifierDate || d.date || (selectedAppForModal.createdAt ? new Date(selectedAppForModal.createdAt).toLocaleDateString() : '—')}</strong></div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Right Column: Office Address & Stamp/Signature */}
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {/* Registered / Office Address */}
-                                <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>🏢</span> <span>Office Address</span>
-                                  </h5>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', color: valColor, fontSize: '12px' }}>
-                                    <div><span style={{ color: labelColor }}>Flat/Door:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.flatNo) || d.flatNo || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Building:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.premises) || d.premises || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Street:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Area:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>District:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.officeAddress && d.officeAddress.district) || district}</strong></div>
-                                    <div><span style={{ color: labelColor }}>State:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.officeAddress && d.officeAddress.state) || state}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Pincode:</span> <strong style={{ color: valColor }}>{(d.officeAddress && d.officeAddress.pincode) || d.pincode || '—'}</strong></div>
-                                  </div>
-                                </div>
-
-                                {/* Authorized Stamp & Signature */}
-                                <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>🖼️</span> <span>Authorized Stamp & Signature</span>
-                                  </h5>
-                                  <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                                    {(selectedAppForModal.signatureUrl || d.signatureUrl) && (
-                                      <div style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Sign / Stamp</div>
-                                        <img src={selectedAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '150px', height: '60px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full stamp/signature" />
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '10px' }}>
-                              {/* Left Column: Personal Particulars & Parents */}
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {/* Personal Particulars */}
-                                <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>👤</span> <span>Personal Particulars</span>
-                                  </h5>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: valColor, fontSize: '12px' }}>
-                                    <div><span style={{ color: labelColor }}>Title:</span> <strong style={{ color: valColor }}>{d.title || selectedAppForModal.title || 'SHRI'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Gender:</span> <strong style={{ color: valColor }}>{selectedAppForModal.gender || d.gender || 'Male'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Last Name:</span> <strong style={{ color: valColor }}>{d.lastName || selectedAppForModal.applicantName || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>DOB:</span> <strong style={{ color: valColor }}>{selectedAppForModal.dob || d.dob || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>First Name:</span> <strong style={{ color: valColor }}>{d.firstName || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Aadhaar:</span> <strong style={{ color: valColor }}>{selectedAppForModal.aadhaarNumber || d.aadhaarNumber || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Middle Name:</span> <strong style={{ color: valColor }}>{d.middleName || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Mobile:</span> <strong style={{ color: valColor }}>{selectedAppForModal.mobileNumber || '—'}</strong></div>
-                                    <div style={{ gridColumn: 'span 2' }}><span style={{ color: labelColor }}>Email:</span> <strong style={{ color: valColor }}>{selectedAppForModal.email || '—'}</strong></div>
-                                  </div>
-                                </div>
-
-                                {/* Parents Details */}
-                                <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>👨‍👩‍👦</span> <span>Parents Details</span>
-                                  </h5>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: valColor, fontSize: '12px' }}>
-                                    <div><span style={{ color: labelColor }}>Father's Name:</span> <strong style={{ color: valColor }}>{selectedAppForModal.fatherName || `${d.fatherFirstName || ''} ${d.fatherLastName || ''}`.trim() || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Mother's Name:</span> <strong style={{ color: valColor }}>{`${d.motherFirstName || ''} ${d.motherLastName || ''}`.trim() || '—'}</strong></div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Right Column: Address, AO Code & Attachments */}
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {/* Residence Address */}
-                                <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>🏠</span> <span>Residence Address</span>
-                                  </h5>
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', color: valColor, fontSize: '12px' }}>
-                                    <div><span style={{ color: labelColor }}>Flat/Door:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.flatNo || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Building:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.premises || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Street:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.roadStreet || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Area:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.areaTaluka || '—'}</strong></div>
-                                    <div><span style={{ color: labelColor }}>District:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.district && d.district !== 'SELECT') ? d.district : (selectedAppForModal.district || '—')}</strong></div>
-                                    <div><span style={{ color: labelColor }}>State:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedAppForModal.state || 'MAHARASHTRA')}</strong></div>
-                                    <div><span style={{ color: labelColor }}>Pincode:</span> <strong style={{ color: valColor }}>{d.pincode || '—'}</strong></div>
-                                  </div>
-                                </div>
-
-                                {/* AO Code Details */}
-                                <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>🏢</span> <span>AO Code Details</span>
-                                  </h5>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', textAlign: 'center' }}>
-                                    <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
-                                      <div style={{ fontSize: '10px', color: labelColor }}>Area</div>
-                                      <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoAreaCode || 'MUM'}</strong>
-                                    </div>
-                                    <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
-                                      <div style={{ fontSize: '10px', color: labelColor }}>Type</div>
-                                      <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoType || 'C'}</strong>
-                                    </div>
-                                    <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
-                                      <div style={{ fontSize: '10px', color: labelColor }}>Range</div>
-                                      <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoRangeCode || '11'}</strong>
-                                    </div>
-                                    <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
-                                      <div style={{ fontSize: '10px', color: labelColor }}>AO No</div>
-                                      <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoNo || '1'}</strong>
-                                    </div>
-                                    <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
-                                      <div style={{ fontSize: '10px', color: labelColor }}>City</div>
-                                      <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoCity || d.district || 'MUMBAI'}</strong>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Photo & Signature Attachments */}
-                                <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                                  <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>🖼️</span> <span>Attachments</span>
-                                  </h5>
-                                  <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                                    {(selectedAppForModal.photoUrl || d.photoUrl) && (
-                                      <div style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Photo</div>
-                                        <img src={selectedAppForModal.photoUrl || d.photoUrl} alt="Photo" onClick={() => window.open(selectedAppForModal.photoUrl || d.photoUrl, '_blank')} style={{ width: '65px', height: '75px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full photo" />
-                                      </div>
-                                    )}
-                                    {(selectedAppForModal.signatureUrl || d.signatureUrl) && (
-                                      <div style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Signature</div>
-                                        <img src={selectedAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '120px', height: '50px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full signature" />
-                                      </div>
-                                    )}
-                                    {(d.raPhotoUrl || d.proofOfOtherUrl) && (
-                                      <div style={{ textAlign: 'center' }}>
-                                        <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Guardian</div>
-                                        <img src={d.raPhotoUrl || d.proofOfOtherUrl} alt="RA Photo" onClick={() => window.open(d.raPhotoUrl || d.proofOfOtherUrl, '_blank')} style={{ width: '65px', height: '75px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #f97316', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full photo" />
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-
-                              </div>
-                            </div>
-                          )}
-
-                          {(selectedAppForModal.additionalDocuments || []).length > 0 && (
-                            <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
-                              <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>📎</span> <span>Additional Documents from Retailer</span>
-                              </h5>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                {selectedAppForModal.additionalDocuments.map((document, index) => (
-                                  <div key={document._id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: isLightTheme ? '#f8fafc' : 'rgba(255,255,255,0.06)', padding: '8px 12px', borderRadius: '6px', border: isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.08)' }}>
-                                    <div>
-                                      <strong style={{ color: valColor, fontSize: '12px' }}>{document.name || 'Additional document'}</strong>
-                                      <div style={{ fontSize: '10.5px', color: labelColor, marginTop: '1px' }}>Uploaded {document.uploadedAt ? new Date(document.uploadedAt).toLocaleString() : 'recently'}</div>
-                                    </div>
-                                    <button type="button" onClick={() => window.open(document.dataUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '5px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>View</button>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Fixed Footer Bar */}
-                  <div style={{
-                    display: 'flex',
-                    gap: '10px',
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    background: isLightTheme ? '#f8fafc' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.1)',
-                    padding: '10px 20px',
-                    flexWrap: 'wrap'
-                  }}>
-                    <button
-                      type="button"
-                      onClick={() => copyApplicationDetailsToClipboard(selectedAppForModal)}
-                      style={{
-                        background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                        color: '#ffffff',
-                        border: 'none',
-                        padding: '8px 16px',
-                        borderRadius: '6px',
-                        fontWeight: '800',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        boxShadow: '0 2px 8px rgba(245, 158, 11, 0.3)'
-                      }}
-                      title="Copy all application details to clipboard"
-                    >
-                      <span>📋</span> <span>Copy All Details</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsFreshSubmissionReceipt(false);
-                        setReceiptModalApp(selectedAppForModal);
-                      }}
-                      style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                      title="Generate and print customer application receipt"
-                    >
-                      <span>🧾</span> <span>Print Receipt</span>
-                    </button>
-                    {selectedAppForModal.receiptUrl && (
-                      <button
-                        type="button"
-                        onClick={() => downloadReceiptToPc(selectedAppForModal.receiptUrl, selectedAppForModal.ackNumber || 'PAN')}
-                        style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', fontSize: '12px' }}
-                      >
-                        📥 Download Receipt
+                        ✕ Clear
                       </button>
                     )}
-                    {(() => {
-                      const appData = selectedAppForModal.details?.lastName || selectedAppForModal.details?.entityName ? selectedAppForModal.details : selectedAppForModal;
-                      const isCorr = (selectedAppForModal.applicationType || '').toLowerCase().includes('correction') || (appData.panNumber && !appData.aadhaarNumber);
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const pdfWin = window.open('about:blank', '_blank');
-                            if (isCorr) {
-                              generatePanCrPdf(appData, 'pancr-pdf-container', pdfWin);
-                            } else {
-                              generateForm49APdf(appData, 'form93-pdf-container', pdfWin);
-                            }
-                          }}
-                          style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
-                        >
-                          📄 {isCorr ? 'View PAN CR PDF' : 'View Form 49A PDF'}
-                        </button>
-                      );
-                    })()}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAppForModal(null)}
-                      style={{
-                        background: isLightTheme ? '#ffffff' : 'rgba(255,255,255,0.12)',
-                        color: isLightTheme ? '#334155' : '#fff',
-                        border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
-                        padding: '8px 16px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        fontWeight: '700',
-                        fontSize: '12px'
-                      }}
-                    >
-                      Close
-                    </button>
-                  </div>
 
-                </div>
-              </div>
-            )}
-
-            {/* ========================================================================= */}
-            {/* MODAL 2: ADMIN STATUS UPDATE MODAL */}
-            {/* ========================================================================= */}
-            {selectedAppForStatusUpdate && (
-              <div style={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                background: isLightTheme ? 'rgba(15, 23, 42, 0.65)' : 'rgba(0,0,0,0.8)',
-                zIndex: 99999,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '20px'
-              }}>
-                <div style={{
-                  background: isLightTheme ? '#ffffff' : '#1e293b',
-                  border: isLightTheme ? '1.5px solid #fed7aa' : '1.5px solid #ea580c',
-                  borderRadius: '18px',
-                  width: '100%',
-                  maxWidth: '500px',
-                  padding: '24px',
-                  color: isLightTheme ? '#0f172a' : '#fff',
-                  boxShadow: isLightTheme ? '0 20px 50px rgba(15, 23, 42, 0.18)' : '0 20px 50px rgba(0,0,0,0.6)'
-                }}>
-
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderBottom: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(255,255,255,0.1)',
-                    paddingBottom: '12px',
-                    marginBottom: '16px'
-                  }}>
-                    <h4 style={{ margin: 0, fontSize: '17px', color: '#ea580c', fontWeight: '800' }}>
-                      ✏️ Update Form Status (Admin)
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAppForStatusUpdate(null)}
-                      style={{
-                        background: isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)',
-                        border: isLightTheme ? '1px solid #cbd5e1' : 'none',
-                        color: isLightTheme ? '#64748b' : '#fff',
-                        width: '30px',
-                        height: '30px',
-                        borderRadius: '50%',
-                        cursor: 'pointer',
-                        fontSize: '15px'
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  <div style={{ fontSize: '13px', marginBottom: '14px', color: isLightTheme ? '#475569' : '#cbd5e1' }}>
-                    Updating status for Ack: <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{selectedAppForStatusUpdate.ackNumber}</strong> ({selectedAppForStatusUpdate.applicantName})
-                  </div>
-
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#475569' : '#94a3b8' }}>
-                      Select New Application Status:
-                    </label>
                     <select
-                      value={statusUpdateVal}
-                      onChange={e => setStatusUpdateVal(e.target.value)}
+                      value={statusFilter}
+                      onChange={e => { setStatusFilter(e.target.value); setHistoryPage(1); }}
                       style={{
-                        width: '100%',
-                        padding: '10px 14px',
-                        background: isLightTheme ? '#ffffff' : '#0f172a',
-                        border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
+                        width: '160px',
+                        height: '32px',
+                        boxSizing: 'border-box',
+                        background: isLightTheme ? '#ffffff' : '#1e293b',
+                        border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
                         borderRadius: '8px',
-                        color: isLightTheme ? '#0f172a' : '#fff',
-                        fontSize: '14px',
-                        fontWeight: '700'
-                      }}
-                    >
-                      <option value="In Process">In Process</option>
-                      <option value="Success">Success</option>
-                      <option value="Pending">Pending</option>
-                      <option value="Hold">Hold</option>
-                      <option value="Annexure">Annexure</option>
-                      <option value="Dispatch">Dispatch</option>
-                      <option value="Rejected">Rejected</option>
-                    </select>
-                  </div>
-
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#475569' : '#94a3b8' }}>
-                      Admin Remarks (Optional):
-                    </label>
-                    <textarea
-                      rows={2}
-                      placeholder="e.g. Verified by Admin. e-PAN dispatched to email."
-                      value={adminRemarksInput}
-                      onChange={e => setAdminRemarksInput(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '10px',
-                        background: isLightTheme ? '#ffffff' : '#0f172a',
-                        border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
-                        borderRadius: '8px',
-                        color: isLightTheme ? '#0f172a' : '#fff',
-                        fontSize: '13px',
+                        padding: '0 8px',
+                        color: isLightTheme ? '#1e293b' : '#f8fafc',
+                        fontSize: '12px',
                         outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
-                    />
-                  </div>
-
-                  {/* NSDL Receipt / Ack Slip Remark */}
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#0284c7' : '#38bdf8' }}>
-                      NSDL Receipt / Ack Slip Remark (Send to Retailer):
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Enter NSDL receipt number or ack slip remark..."
-                      value={nsdlReceiptInput}
-                      onChange={e => setNsdlReceiptInput(e.target.value)}
-                      maxLength={50}
-                      style={{
-                        width: '100%',
-                        padding: '10px',
-                        background: isLightTheme ? '#f0f9ff' : '#0f172a',
-                        border: '1.5px solid #0284c7',
-                        borderRadius: '8px',
-                        color: isLightTheme ? '#0369a1' : '#38bdf8',
-                        fontSize: '13px',
-                        fontFamily: 'monospace',
-                        fontWeight: '700',
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
-                    />
-                    <div style={{ fontSize: '11px', color: isLightTheme ? '#64748b' : '#94a3b8', marginTop: '4px' }}>
-                      💡 This receipt number / remark will be sent to retailer and displayed in the <strong>NSDL RECEIPT</strong> column.
-                    </div>
-                  </div>
-
-                  {/* Send / Upload Approved Application Receipt PDF */}
-                  <div style={{
-                    marginBottom: '20px',
-                    background: isLightTheme ? '#f0fdf4' : 'rgba(2, 132, 199, 0.1)',
-                    border: isLightTheme ? '1px dashed #86efac' : '1px dashed rgba(56, 189, 248, 0.4)',
-                    padding: '12px',
-                    borderRadius: '10px'
-                  }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#16a34a' : '#38bdf8' }}>
-                      📄 Send Approved Receipt PDF / Ack Slip (To Retailer):
-                    </label>
-                    <input
-                      type="file"
-                      accept="application/pdf,image/*"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          const reader = new FileReader();
-                          reader.onloadend = () => setReceiptInputUrl(reader.result);
-                          reader.readAsDataURL(file);
-                        }
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '6px',
-                        background: isLightTheme ? '#ffffff' : '#0f172a',
-                        border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.15)',
-                        borderRadius: '6px',
-                        color: isLightTheme ? '#0f172a' : '#fff',
-                        fontSize: '12px'
-                      }}
-                    />
-                    {(receiptInputUrl || selectedAppForStatusUpdate.receiptUrl) && (
-                      <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#16a34a', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span>✓</span> <span>{receiptInputUrl ? 'New receipt PDF selected! Will be sent to retailer upon saving.' : 'Receipt already uploaded for retailer.'}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAppForStatusUpdate(null)}
-                      style={{
-                        background: isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)',
-                        color: isLightTheme ? '#475569' : '#fff',
-                        border: isLightTheme ? '1px solid #cbd5e1' : 'none',
-                        padding: '10px 18px',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
                         fontWeight: '600'
                       }}
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={updatingStatusId === selectedAppForStatusUpdate._id}
-                      onClick={() => handleSaveStatus(selectedAppForStatusUpdate._id)}
-                      style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#fff', border: 'none', padding: '10px 22px', borderRadius: '8px', fontWeight: '800', cursor: 'pointer' }}
-                    >
-                      {updatingStatusId === selectedAppForStatusUpdate._id ? 'Saving...' : 'Save & Send to Retailer'}
-                    </button>
-                  </div>
+                      <option value="In Process" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>In Process</option>
+                      <option value="ALL" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>All Statuses</option>
+                      <option value="Success" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Success</option>
+                      <option value="Pending" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Pending</option>
+                      <option value="Hold" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Hold</option>
+                      <option value="Annexure" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Annexure</option>
+                      <option value="Dispatch" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>Dispatch</option>
+                    </select>
 
+                    <select
+                      value={historyPageSize}
+                      onChange={e => { setHistoryPageSize(Number(e.target.value)); setHistoryPage(1); }}
+                      style={{
+                        width: '130px',
+                        height: '32px',
+                        boxSizing: 'border-box',
+                        background: isLightTheme ? '#ffffff' : '#1e293b',
+                        border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                        borderRadius: '8px',
+                        padding: '0 8px',
+                        color: isLightTheme ? '#1e293b' : '#f8fafc',
+                        fontSize: '12px',
+                        outline: 'none',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <option value={10} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>10 per page</option>
+                      <option value={25} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>25 per page</option>
+                      <option value={50} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>50 per page</option>
+                      <option value={100} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>100 per page</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
+
+                {/* Applications Data Table */}
+                {loadingHistory ? (
+                  <div className="pancard-loading-state" style={{ padding: '40px', textAlign: 'center', background: isLightTheme ? '#ffffff' : '#0f172a', borderRadius: '16px', border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155' }}>
+                    <div className="spinner"></div>
+                    <p style={{ marginTop: '12px', color: isLightTheme ? '#ea580c' : '#fb923c', fontWeight: '600' }}>Loading PAN application requests...</p>
+                  </div>
+                ) : filteredList.length === 0 ? (
+                  <div className="pancard-empty-history" style={{ padding: '50px 20px', textAlign: 'center', background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.1)', borderRadius: '16px', border: isLightTheme ? '1px dashed #fdba74' : '1px dashed rgba(251, 146, 60, 0.4)' }}>
+                    <span style={{ fontSize: '36px', display: 'block', marginBottom: '10px' }}>📂</span>
+                    <p style={{ color: isLightTheme ? '#ea580c' : '#fb923c', margin: 0, fontSize: '14px', fontWeight: '600' }}>
+                      No PAN application requests found matching your filter.
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="history-table-wrapper" style={{ width: '100%', overflowX: 'auto' }}>
+                      <table className="pancard-history-table" style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 6px', tableLayout: 'auto' }}>
+                        <thead>
+                          <tr style={{ background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', borderBottom: isLightTheme ? '2px solid #fed7aa' : '2px solid #334155' }}>
+                            <th style={{ padding: '9px 6px', borderRadius: '8px 0 0 8px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>ACK NO</th>
+                            <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>TID</th>
+                            <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>NSDL ACK NO</th>
+                            <th style={{ padding: '9px 5px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>TYPE</th>
+                            <th style={{ padding: '9px 5px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>CATEGORY</th>
+                            <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>APPLICANT NAME</th>
+                            <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>DOB</th>
+                            <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>MOBILE / EMAIL</th>
+                            <th style={{ padding: '9px 6px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>SUBMITTED DATE</th>
+                            <th style={{ padding: '9px 4px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>STATUS</th>
+                            <th style={{ padding: '9px 4px', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>NSDL RECEIPT</th>
+                            <th style={{ padding: '9px 6px', textAlign: 'center', borderRadius: '0 8px 8px 0', color: isLightTheme ? '#c2410c' : '#fb923c', fontWeight: '800', fontSize: '10.5px', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>ADMIN ACTIONS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paginatedList.map((app) => {
+                            const statusStyle = getStatusBadgeStyle(app.status || 'Submitted');
+
+                            return (
+                              <tr
+                                key={app._id}
+                                style={{
+                                  background: isLightTheme ? '#ffffff' : '#1e293b',
+                                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155',
+                                  boxShadow: isLightTheme ? '0 1px 6px rgba(234, 88, 12, 0.04)' : '0 1px 6px rgba(0, 0, 0, 0.3)'
+                                }}
+                              >
+                                {/* ACK NO */}
+                                <td className="col-ack" style={{ padding: '8px 6px', borderRadius: '8px 0 0 8px', whiteSpace: 'nowrap' }}>
+                                  <span style={{
+                                    background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.18)',
+                                    color: isLightTheme ? '#ea580c' : '#fb923c',
+                                    border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
+                                    padding: '2px 6px',
+                                    borderRadius: '5px',
+                                    fontSize: '11px',
+                                    fontWeight: '800',
+                                    fontFamily: 'monospace'
+                                  }}>
+                                    {app.ackNumber}
+                                  </span>
+                                </td>
+
+                                {/* TID */}
+                                <td className="col-tid" style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                                  {app.tid ? (
+                                    <span style={{
+                                      background: isLightTheme ? '#f0fdf4' : 'rgba(34, 197, 94, 0.15)',
+                                      color: isLightTheme ? '#15803d' : '#4ade80',
+                                      border: isLightTheme ? '1px solid #86efac' : '1px solid rgba(74, 222, 128, 0.35)',
+                                      padding: '2px 6px',
+                                      borderRadius: '5px',
+                                      fontSize: '11px',
+                                      fontWeight: '800',
+                                      fontFamily: 'monospace'
+                                    }} title={`Transaction ID: ${app.tid}`}>
+                                      {app.tid}
+                                    </span>
+                                  ) : (
+                                    <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '12px', fontWeight: '600' }}>—</span>
+                                  )}
+                                </td>
+
+                                {/* NSDL ACK NO */}
+                                <td className="col-nsdl-ack" style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                                  {(app.nsdlAckNo || app.nsdlReceiptNumber) ? (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const ackVal = String(app.nsdlAckNo || app.nsdlReceiptNumber).trim();
+                                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                                          navigator.clipboard.writeText(ackVal).then(() => {
+                                            Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
+                                          }).catch(() => {
+                                            const el = document.createElement('textarea');
+                                            el.value = ackVal;
+                                            document.body.appendChild(el);
+                                            el.select();
+                                            document.execCommand('copy');
+                                            document.body.removeChild(el);
+                                            Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
+                                          });
+                                        } else {
+                                          const el = document.createElement('textarea');
+                                          el.value = ackVal;
+                                          document.body.appendChild(el);
+                                          el.select();
+                                          document.execCommand('copy');
+                                          document.body.removeChild(el);
+                                          Toast.fire({ icon: 'success', title: `Copied: ${ackVal}`, timer: 1500 });
+                                        }
+                                      }}
+                                      title="Click to copy NSDL Ack No"
+                                      style={{
+                                        background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.15)',
+                                        color: isLightTheme ? '#1d4ed8' : '#60a5fa',
+                                        border: isLightTheme ? '1px solid #93c5fd' : '1px solid rgba(96, 165, 250, 0.35)',
+                                        padding: '2px 7px',
+                                        borderRadius: '5px',
+                                        fontSize: '11px',
+                                        fontWeight: '800',
+                                        fontFamily: 'monospace',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                        transition: 'all 0.15s ease'
+                                      }}
+                                      onMouseEnter={(e) => {
+                                        e.currentTarget.style.transform = 'scale(1.03)';
+                                        e.currentTarget.style.boxShadow = '0 2px 5px rgba(29, 78, 216, 0.2)';
+                                      }}
+                                      onMouseLeave={(e) => {
+                                        e.currentTarget.style.transform = 'scale(1)';
+                                        e.currentTarget.style.boxShadow = 'none';
+                                      }}
+                                    >
+                                      <span>{app.nsdlAckNo || app.nsdlReceiptNumber}</span>
+                                      <span style={{ fontSize: '10px', opacity: 0.8 }}>📋</span>
+                                    </button>
+                                  ) : (
+                                    <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '12px', fontWeight: '600' }}>—</span>
+                                  )}
+                                </td>
+
+                                {/* TYPE */}
+                                <td style={{ padding: '8px 5px', fontSize: '11px', color: isLightTheme ? '#475569' : '#cbd5e1', fontWeight: '600', whiteSpace: 'nowrap' }}>
+                                  {app.applicationType}
+                                </td>
+
+                                {/* CATEGORY */}
+                                <td style={{ padding: '8px 5px', fontSize: '10.5px', color: isLightTheme ? '#334155' : '#e2e8f0', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                                  {app.category || app.applicantStatus || app.details?.category || app.details?.applicantStatus || 'INDIVIDUAL'}
+                                </td>
+
+                                {/* APPLICANT NAME */}
+                                <td style={{ padding: '8px 6px', fontSize: '11.5px', fontWeight: '800', color: isLightTheme ? '#0f172a' : '#f8fafc' }}>
+                                  {getApplicantDisplayFullName(app)}
+                                </td>
+
+                                {/* DOB */}
+                                <td style={{ padding: '8px 6px', fontSize: '11px', color: isLightTheme ? '#334155' : '#cbd5e1', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                                  {(() => {
+                                    const rawDob = app.dob || app.details?.dob || app.details?.dateOfBirth || app.details?.dateofbirth;
+                                    if (!rawDob) return '—';
+                                    const s = String(rawDob).trim();
+                                    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                                      const [y, m, d] = s.split('-');
+                                      return `${d}/${m}/${y}`;
+                                    }
+                                    return s;
+                                  })()}
+                                </td>
+
+                                {/* MOBILE / EMAIL */}
+                                <td style={{ padding: '8px 6px', fontSize: '11px', color: isLightTheme ? '#334155' : '#cbd5e1' }}>
+                                  <div style={{ fontWeight: '700', whiteSpace: 'nowrap' }}>📞 {app.mobileNumber}</div>
+                                  <div style={{ fontSize: '10px', color: isLightTheme ? '#64748b' : '#94a3b8', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={app.email}>✉️ {app.email}</div>
+                                </td>
+
+                                {/* SUBMITTED DATE */}
+                                <td style={{ padding: '8px 6px', color: isLightTheme ? '#475569' : '#cbd5e1' }}>
+                                  <div style={{ fontWeight: '700', fontSize: '11px', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleDateString()}</div>
+                                  <div style={{ fontSize: '10px', color: isLightTheme ? '#64748b' : '#94a3b8', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                                </td>
+
+                                {/* STATUS */}
+                                <td style={{ padding: '8px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                  <span style={{ ...statusStyle, padding: '3px 7px', borderRadius: '16px', fontSize: '10px', fontWeight: '800', display: 'inline-block', textTransform: 'capitalize' }}>
+                                    ● {app.status || 'Submitted'}
+                                  </span>
+                                  {app.remarks && String(app.applicationType || '').toLowerCase().includes('e-pan') && (
+                                    <div
+                                      title={app.remarks}
+                                      style={{
+                                        maxWidth: '180px',
+                                        margin: '4px auto 0',
+                                        color: isLightTheme ? '#b91c1c' : '#fca5a5',
+                                        fontSize: '9px',
+                                        lineHeight: 1.3,
+                                        whiteSpace: 'normal'
+                                      }}
+                                    >
+                                      {app.remarks}
+                                    </div>
+                                  )}
+                                </td>
+
+                                {/* NSDL RECEIPT */}
+                                <td style={{ padding: '8px 4px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                  {app.receiptUrl ? (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        downloadReceiptToPc(app.receiptUrl, app.nsdlAckNo || app.ackNumber || 'PAN_Receipt');
+                                      }}
+                                      title="Click to view / download approved NSDL receipt"
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '3px',
+                                        background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.2)',
+                                        color: isLightTheme ? '#0284c7' : '#38bdf8',
+                                        border: isLightTheme ? '1px solid #7dd3fc' : '1px solid rgba(56, 189, 248, 0.4)',
+                                        padding: '3px 7px',
+                                        borderRadius: '6px',
+                                        fontSize: '10px',
+                                        fontWeight: '800',
+                                        fontFamily: 'monospace',
+                                        cursor: 'pointer',
+                                        textDecoration: 'none',
+                                        boxShadow: isLightTheme ? '0 1px 3px rgba(2, 132, 199, 0.08)' : '0 1px 3px rgba(0, 0, 0, 0.2)',
+                                        transition: 'all 0.15s ease'
+                                      }}
+                                    >
+                                      <span style={{ fontSize: '10.5px' }}>🗎</span>
+                                      <span style={{ textDecoration: 'underline' }}>
+                                        Receipt PDF
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <span style={{ color: isLightTheme ? '#94a3b8' : '#64748b', fontSize: '13px', fontWeight: '600' }}>—</span>
+                                  )}
+                                </td>
+
+                                {/* ADMIN ACTIONS */}
+                                <td style={{ padding: '8px 6px', textAlign: 'center', borderRadius: '0 8px 8px 0', whiteSpace: 'nowrap' }}>
+                                  <div style={{ display: 'inline-flex', gap: '4px', justifyContent: 'center', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                                    {/* Add Documents */}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedAppForDocument(app);
+                                        setDocumentToAdd('');
+                                        setDocumentName('');
+                                      }}
+                                      style={{
+                                        background: isLightTheme ? '#fff7ed' : 'rgba(234, 88, 12, 0.2)',
+                                        color: isLightTheme ? '#ea580c' : '#fb923c',
+                                        border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(251, 146, 60, 0.4)',
+                                        padding: '4px 7px',
+                                        borderRadius: '6px',
+                                        fontSize: '10.5px',
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '3px',
+                                        transition: 'all 0.15s ease',
+                                        whiteSpace: 'nowrap'
+                                      }}
+                                      title="Add a supporting document to this application"
+                                    >
+                                      <span>📁</span> <span>Docs</span>
+                                    </button>
+
+                                    {/* View Pre-Filled PDF */}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const pdfWin = window.open('about:blank', '_blank');
+                                        if (pdfWin) {
+                                          try {
+                                            pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF is prepared for viewing.</p></div></body></html>');
+                                          } catch (err) { }
+                                        }
+                                        const appData = app.details || app;
+                                        const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (appData.panNumber && !appData.aadhaarNumber);
+                                        if (isCorr) {
+                                          generatePanCrPdf(appData, 'pancr-pdf-container', pdfWin);
+                                        } else {
+                                          generateForm49APdf(appData, 'form93-pdf-container', pdfWin);
+                                        }
+                                      }}
+                                      style={{
+                                        background: isLightTheme ? '#ecfdf5' : 'rgba(16, 185, 129, 0.2)',
+                                        color: isLightTheme ? '#059669' : '#34d399',
+                                        border: isLightTheme ? '1px solid #a7f3d0' : '1px solid rgba(52, 211, 153, 0.4)',
+                                        padding: '4px 7px',
+                                        borderRadius: '6px',
+                                        fontSize: '10.5px',
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '3px',
+                                        transition: 'all 0.15s ease',
+                                        whiteSpace: 'nowrap'
+                                      }}
+                                      title="View pre-filled official PDF in new tab"
+                                    >
+                                      <span>📄</span> <span>PDF</span>
+                                    </button>
+
+                                    {/* Official Customer Acknowledgement Receipt */}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setIsFreshSubmissionReceipt(false);
+                                        setReceiptModalApp(app);
+                                      }}
+                                      style={{
+                                        background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.2)',
+                                        color: isLightTheme ? '#2563eb' : '#60a5fa',
+                                        border: isLightTheme ? '1px solid #bfdbfe' : '1px solid rgba(96, 165, 250, 0.4)',
+                                        padding: '4px 7px',
+                                        borderRadius: '6px',
+                                        fontSize: '10.5px',
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '3px',
+                                        transition: 'all 0.15s ease',
+                                        whiteSpace: 'nowrap'
+                                      }}
+                                      title="View / Print Customer Acknowledgement Receipt"
+                                    >
+                                      <span>🧾</span> <span>Receipt</span>
+                                    </button>
+
+                                    {/* Delete Submission (Disabled if Completed / Approved / Success) */}
+                                    {['completed', 'approved', 'success'].includes((app.status || '').toLowerCase()) ? (
+                                      <button
+                                        type="button"
+                                        disabled
+                                        style={{
+                                          background: isLightTheme ? '#f1f5f9' : '#0f172a',
+                                          color: isLightTheme ? '#94a3b8' : '#64748b',
+                                          border: isLightTheme ? '1px solid #cbd5e1' : '1px solid #334155',
+                                          padding: '4px 7px',
+                                          borderRadius: '6px',
+                                          fontSize: '10.5px',
+                                          fontWeight: '700',
+                                          cursor: 'not-allowed',
+                                          opacity: 0.5,
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '3px',
+                                          whiteSpace: 'nowrap'
+                                        }}
+                                        title="Work Completed Successfully — Cannot be deleted"
+                                      >
+                                        <span>🗑️</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRetailerDeleteApplication(app);
+                                        }}
+                                        style={{
+                                          background: isLightTheme ? '#fef2f2' : 'rgba(239, 68, 68, 0.2)',
+                                          color: isLightTheme ? '#dc2626' : '#f87171',
+                                          border: isLightTheme ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.4)',
+                                          padding: '4px 7px',
+                                          borderRadius: '6px',
+                                          fontSize: '10.5px',
+                                          fontWeight: '700',
+                                          cursor: 'pointer',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '3px',
+                                          transition: 'all 0.15s ease',
+                                          whiteSpace: 'nowrap'
+                                        }}
+                                        title="Delete application"
+                                      >
+                                        <span>🗑️</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Pagination Footer Controls */}
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: '14px',
+                      padding: '12px 18px',
+                      background: isLightTheme ? '#ffffff' : '#0f172a',
+                      borderRadius: '12px',
+                      border: isLightTheme ? '1px solid #fed7aa' : '1px solid #334155',
+                      flexWrap: 'wrap',
+                      gap: '10px'
+                    }}>
+                      <div style={{ fontSize: '13px', color: isLightTheme ? '#475569' : '#cbd5e1', fontWeight: '600' }}>
+                        Showing <strong>{filteredList.length === 0 ? 0 : startIndex + 1}</strong> to <strong>{Math.min(startIndex + historyPageSize, filteredList.length)}</strong> of <strong>{filteredList.length}</strong> applications
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          disabled={currentPage <= 1}
+                          onClick={() => setHistoryPage(prev => Math.max(1, prev - 1))}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            border: isLightTheme ? '1px solid #fdba74' : (currentPage <= 1 ? '1px solid #334155' : '1px solid rgba(251, 146, 60, 0.4)'),
+                            background: isLightTheme ? (currentPage <= 1 ? '#f1f5f9' : '#fff7ed') : (currentPage <= 1 ? '#1e293b' : 'rgba(234, 88, 12, 0.2)'),
+                            color: isLightTheme ? (currentPage <= 1 ? '#94a3b8' : '#ea580c') : (currentPage <= 1 ? '#64748b' : '#fb923c'),
+                            fontWeight: '700',
+                            fontSize: '12px',
+                            cursor: currentPage <= 1 ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          ◀ Prev
+                        </button>
+
+                        <span style={{ fontSize: '12.5px', fontWeight: '700', color: isLightTheme ? '#334155' : '#cbd5e1', padding: '0 8px' }}>
+                          Page {currentPage} of {totalPages}
+                        </span>
+
+                        <button
+                          type="button"
+                          disabled={currentPage >= totalPages}
+                          onClick={() => setHistoryPage(prev => Math.min(totalPages, prev + 1))}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            border: isLightTheme ? '1px solid #fdba74' : (currentPage >= totalPages ? '1px solid #334155' : '1px solid rgba(251, 146, 60, 0.4)'),
+                            background: isLightTheme ? (currentPage >= totalPages ? '#f1f5f9' : '#fff7ed') : (currentPage >= totalPages ? '#1e293b' : 'rgba(234, 88, 12, 0.2)'),
+                            color: isLightTheme ? (currentPage >= totalPages ? '#94a3b8' : '#ea580c') : (currentPage >= totalPages ? '#64748b' : '#fb923c'),
+                            fontWeight: '700',
+                            fontSize: '12px',
+                            cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          Next ▶
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedAppForDocument && (
+                  <div style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: isLightTheme ? 'rgba(15, 23, 42, 0.65)' : 'rgba(0,0,0,0.75)',
+                    zIndex: 100000,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '20px'
+                  }}>
+                    <div style={{
+                      width: '100%',
+                      maxWidth: '520px',
+                      background: isLightTheme ? '#ffffff' : '#1e293b',
+                      borderRadius: '16px',
+                      padding: '24px',
+                      boxShadow: isLightTheme ? '0 20px 50px rgba(15, 23, 42, 0.2)' : '0 20px 50px rgba(0,0,0,0.5)',
+                      border: isLightTheme ? '1.5px solid #fed7aa' : '1.5px solid #ea580c',
+                      color: isLightTheme ? '#0f172a' : '#fff'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', marginBottom: '8px' }}>
+                        <div>
+                          <h4 style={{ margin: 0, color: '#c2410c' }}>📎 Add supporting document</h4>
+                          <p style={{ margin: '5px 0 0', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '12px' }}>Application: {selectedAppForDocument.ackNumber}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAppForDocument(null)}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            fontSize: '22px',
+                            cursor: 'pointer',
+                            color: isLightTheme ? '#64748b' : '#94a3b8'
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <p style={{ color: isLightTheme ? '#475569' : '#cbd5e1', fontSize: '13px', lineHeight: 1.5 }}>
+                        The document will be attached to this application and immediately visible in the Admin details screen. No fee is charged.
+                      </p>
+                      <input
+                        type="text"
+                        value={documentName}
+                        onChange={e => setDocumentName(e.target.value)}
+                        placeholder="Document Name (e.g. Aadhaar Card, DOB Proof)"
+                        style={{
+                          width: '100%',
+                          padding: '10px 12px',
+                          background: isLightTheme ? '#ffffff' : '#0f172a',
+                          border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
+                          borderRadius: '8px',
+                          fontSize: '13px',
+                          marginBottom: '12px',
+                          boxSizing: 'border-box',
+                          color: isLightTheme ? '#0f172a' : '#fff'
+                        }}
+                      />
+                      <input
+                        type="file"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onloadend = () => setDocumentToAdd(reader.result);
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        style={{
+                          width: '100%',
+                          marginBottom: '16px',
+                          color: isLightTheme ? '#0f172a' : '#fff'
+                        }}
+                      />
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAppForDocument(null)}
+                          style={{
+                            padding: '10px 16px',
+                            border: isLightTheme ? '1px solid #cbd5e1' : 'none',
+                            borderRadius: '8px',
+                            background: isLightTheme ? '#ffffff' : 'rgba(255,255,255,0.1)',
+                            color: isLightTheme ? '#334155' : '#fff',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAddDocument}
+                          disabled={isAddingDocument || !documentToAdd}
+                          style={{
+                            padding: '10px 16px',
+                            border: 'none',
+                            borderRadius: '8px',
+                            color: '#fff',
+                            background: documentToAdd ? '#ea580c' : '#cbd5e1',
+                            cursor: documentToAdd ? 'pointer' : 'not-allowed',
+                            fontWeight: '700'
+                          }}
+                        >
+                          {isAddingDocument ? 'Adding…' : 'Add document'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ========================================================================= */}
+                {/* MODAL 1: VIEW FULL APPLICATION DETAILS (ADMIN / RETAILER) */}
+                {/* ========================================================================= */}
+                {selectedAppForModal && (
+                  <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: isLightTheme ? 'rgba(15, 23, 42, 0.6)' : 'rgba(0, 0, 0, 0.85)',
+                    zIndex: 99999,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'center',
+                    padding: '24px 12px 12px 12px',
+                    backdropFilter: 'blur(4px)',
+                    overflowY: 'auto'
+                  }}>
+                    <div style={{
+                      background: isLightTheme ? '#ffffff' : '#1e293b',
+                      border: isLightTheme ? '1.5px solid #fed7aa' : '1.5px solid #0284c7',
+                      borderRadius: '16px',
+                      width: '96%',
+                      maxWidth: '940px',
+                      maxHeight: 'calc(100vh - 48px)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      color: isLightTheme ? '#0f172a' : '#fff',
+                      boxShadow: isLightTheme ? '0 25px 60px rgba(15, 23, 42, 0.2)' : '0 25px 60px rgba(0,0,0,0.7)',
+                      overflow: 'hidden'
+                    }}>
+
+                      {/* Fixed Header Bar */}
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : '#0f172a',
+                        borderBottom: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(255,255,255,0.1)',
+                        padding: '12px 20px',
+                        gap: '10px'
+                      }}>
+                        <div>
+                          <h4 style={{
+                            margin: 0,
+                            fontSize: '16px',
+                            color: isLightTheme ? '#c2410c' : '#38bdf8',
+                            fontWeight: '800',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px'
+                          }}>
+                            <span>📋</span> <span>PAN Form Details</span>
+                            <span style={{
+                              fontSize: '12px',
+                              background: isLightTheme ? '#ffedd5' : 'rgba(2, 132, 199, 0.25)',
+                              border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(56, 189, 248, 0.4)',
+                              color: isLightTheme ? '#ea580c' : '#7dd3fc',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              fontWeight: '700'
+                            }}>
+                              ACK: {selectedAppForModal.ackNumber || 'N/A'}
+                            </span>
+                            {selectedAppForModal.tid && (
+                              <span style={{
+                                fontSize: '12px',
+                                background: isLightTheme ? '#f0fdf4' : 'rgba(34, 197, 94, 0.25)',
+                                border: isLightTheme ? '1px solid #86efac' : '1px solid rgba(74, 222, 128, 0.4)',
+                                color: isLightTheme ? '#15803d' : '#86efac',
+                                padding: '2px 8px',
+                                borderRadius: '6px',
+                                fontWeight: '700'
+                              }}>
+                                TID: {selectedAppForModal.tid}
+                              </span>
+                            )}
+                            {(selectedAppForModal.nsdlAckNo || selectedAppForModal.nsdlReceiptNumber) && (
+                              <span style={{
+                                fontSize: '12px',
+                                background: isLightTheme ? '#eff6ff' : 'rgba(59, 130, 246, 0.25)',
+                                border: isLightTheme ? '1px solid #93c5fd' : '1px solid rgba(96, 165, 250, 0.4)',
+                                color: isLightTheme ? '#1d4ed8' : '#93c5fd',
+                                padding: '2px 8px',
+                                borderRadius: '6px',
+                                fontWeight: '700'
+                              }}>
+                                NSDL ACK: {selectedAppForModal.nsdlAckNo || selectedAppForModal.nsdlReceiptNumber}
+                              </span>
+                            )}
+                          </h4>
+                          <div style={{ fontSize: '11.5px', color: isLightTheme ? '#64748b' : '#94a3b8', marginTop: '2px' }}>
+                            Submitted by User: <strong style={{ color: isLightTheme ? '#1e293b' : '#e2e8f0' }}>{selectedAppForModal.userId || selectedAppForModal.userMobile || 'Retailer'}</strong>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <button
+                            type="button"
+                            onClick={() => copyApplicationDetailsToClipboard(selectedAppForModal)}
+                            style={{
+                              background: isLightTheme ? 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)' : 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                              color: '#ffffff',
+                              border: isLightTheme ? '1px solid #fdba74' : '1px solid rgba(56, 189, 248, 0.5)',
+                              padding: '6px 14px',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                              fontWeight: '800',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              boxShadow: isLightTheme ? '0 2px 8px rgba(234, 88, 12, 0.3)' : '0 2px 8px rgba(2, 132, 199, 0.35)',
+                              transition: 'all 0.15s ease'
+                            }}
+                            title="Copy all application details to clipboard"
+                          >
+                            <span>📋</span> <span>Copy Details</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAppForModal(null)}
+                            style={{
+                              background: isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)',
+                              border: isLightTheme ? '1px solid #cbd5e1' : 'none',
+                              color: isLightTheme ? '#64748b' : '#fff',
+                              width: '30px',
+                              height: '30px',
+                              borderRadius: '50%',
+                              cursor: 'pointer',
+                              fontSize: '16px',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              transition: 'all 0.2s'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = '#ef4444';
+                              e.currentTarget.style.color = '#ffffff';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)';
+                              e.currentTarget.style.color = isLightTheme ? '#64748b' : '#fff';
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Scrollable Body Content (Compact 2-Column Dashboard Layout) */}
+                      <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px', background: isLightTheme ? '#f8fafc' : 'transparent' }}>
+                        {(() => {
+                          const d = selectedAppForModal.details || {};
+                          const catStr = String(d.category || selectedAppForModal.category || d.applicantStatus || selectedAppForModal.applicantStatus || '').toUpperCase();
+                          const nonIndTypes = ['COMPANY', 'FIRM', 'TRUST', 'HUF', 'HINDU', 'ASSOCIATION', 'AOP', 'BODY', 'BOI', 'LOCAL', 'ARTIFICIAL', 'AJP', 'GOVERNMENT', 'LIMITED', 'LLP'];
+                          const isNonIndiv = nonIndTypes.some(t => catStr.includes(t)) || (catStr !== '' && catStr !== 'INDIVIDUAL');
+                          const district = (d.district && d.district !== 'SELECT') ? d.district : (selectedAppForModal.district || '—');
+                          const state = (d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedAppForModal.state || 'MAHARASHTRA');
+
+                          const appStatus = (selectedAppForModal.status || 'Submitted').toUpperCase();
+                          const statusColor = appStatus === 'APPROVED' || appStatus === 'COMPLETED' ? '#10b981' : appStatus === 'REJECTED' ? '#ef4444' : '#f59e0b';
+                          const statusBg = appStatus === 'APPROVED' || appStatus === 'COMPLETED' ? (isLightTheme ? '#dcfce7' : 'rgba(16, 185, 129, 0.15)') : appStatus === 'REJECTED' ? (isLightTheme ? '#fee2e2' : 'rgba(239, 68, 68, 0.15)') : (isLightTheme ? '#fef3c7' : 'rgba(245, 158, 11, 0.15)');
+
+                          const sectionBg = isLightTheme ? '#ffffff' : 'rgba(15, 23, 42, 0.5)';
+                          const sectionBorder = isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.08)';
+                          const labelColor = isLightTheme ? '#64748b' : '#94a3b8';
+                          const valColor = isLightTheme ? '#0f172a' : '#f8fafc';
+                          const headingColor = isLightTheme ? '#ea580c' : '#fb923c';
+
+                          return (
+                            <>
+                              {/* Top Status & Type Bar */}
+                              <div style={{
+                                background: isLightTheme ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : 'linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)',
+                                border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(56, 189, 248, 0.25)',
+                                padding: '8px 14px',
+                                borderRadius: '10px',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <span style={{ color: labelColor, fontSize: '11.5px', fontWeight: '600' }}>Current Status:</span>
+                                  <span style={{ background: statusBg, border: `1px solid ${statusColor}`, color: statusColor, padding: '2px 10px', borderRadius: '14px', fontWeight: '800', fontSize: '11.5px', letterSpacing: '0.4px' }}>
+                                    {appStatus}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                  {selectedAppForModal.receiptUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => downloadReceiptToPc(selectedAppForModal.receiptUrl, selectedAppForModal.ackNumber || 'PAN')}
+                                      style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)' }}
+                                    >
+                                      📄 View Approved Receipt
+                                    </button>
+                                  )}
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <span style={{ color: labelColor, fontSize: '11.5px' }}>Type:</span>
+                                    <strong style={{ color: isLightTheme ? '#c2410c' : '#38bdf8', background: isLightTheme ? '#fed7aa' : 'rgba(2, 132, 199, 0.2)', padding: '2px 8px', borderRadius: '5px', fontSize: '11.5px' }}>
+                                      {selectedAppForModal.applicationType || 'Manual New PAN'}
+                                    </strong>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* 2-Column Responsive Dashboard */}
+                              {isNonIndiv ? (
+                                <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '10px' }}>
+                                  {/* Left Column: Entity Particulars & Authorized Signatory */}
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {/* Entity Particulars */}
+                                    <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🏢</span> <span>Entity Particulars</span>
+                                      </h5>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: valColor, fontSize: '12px' }}>
+                                        <div style={{ gridColumn: 'span 2' }}><span style={{ color: labelColor }}>Entity Name:</span> <strong style={{ color: valColor }}>{d.entityName || selectedAppForModal.applicantName || d.lastName || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Category:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{catStr || 'COMPANY'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Date of Incorp:</span> <strong style={{ color: valColor }}>{d.dateOfIncorporation || selectedAppForModal.dob || d.dob || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Registration/CIN:</span> <strong style={{ color: valColor }}>{d.registrationNumber || d.cin || d.llpin || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Existing PAN:</span> <strong style={{ color: valColor }}>{selectedAppForModal.panNumber || d.panNumber || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Mobile:</span> <strong style={{ color: valColor }}>{selectedAppForModal.mobileNumber || d.mobileNumber || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Email:</span> <strong style={{ color: valColor }}>{selectedAppForModal.email || d.email || '—'}</strong></div>
+                                        <div style={{ gridColumn: 'span 2' }}><span style={{ color: labelColor }}>Income Source:</span> <strong style={{ color: valColor }}>{d.incomeSource || d.sourceOfIncome || d.sourceofincome || 'BUSINESS / PROFESSION'}</strong></div>
+                                      </div>
+                                    </div>
+
+                                    {/* Authorized Representative / Signatory */}
+                                    <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>✍️</span> <span>Authorized Signatory / Verifier</span>
+                                      </h5>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: valColor, fontSize: '12px' }}>
+                                        <div><span style={{ color: labelColor }}>Signatory Name:</span> <strong style={{ color: valColor }}>{d.verifierName || d.raName || selectedAppForModal.fatherName || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Capacity:</span> <strong style={{ color: valColor }}>{d.verifierCapacity || d.designation || 'DIRECTOR'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Place:</span> <strong style={{ color: valColor }}>{d.verifierPlace || d.place || district || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Date:</span> <strong style={{ color: valColor }}>{d.verifierDate || d.date || (selectedAppForModal.createdAt ? new Date(selectedAppForModal.createdAt).toLocaleDateString() : '—')}</strong></div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Right Column: Office Address & Stamp/Signature */}
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {/* Registered / Office Address */}
+                                    <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🏢</span> <span>Office Address</span>
+                                      </h5>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', color: valColor, fontSize: '12px' }}>
+                                        <div><span style={{ color: labelColor }}>Flat/Door:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.flatNo) || d.flatNo || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Building:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.premises) || d.premises || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Street:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Area:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{(d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>District:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.officeAddress && d.officeAddress.district) || district}</strong></div>
+                                        <div><span style={{ color: labelColor }}>State:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.officeAddress && d.officeAddress.state) || state}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Pincode:</span> <strong style={{ color: valColor }}>{(d.officeAddress && d.officeAddress.pincode) || d.pincode || '—'}</strong></div>
+                                      </div>
+                                    </div>
+
+                                    {/* Authorized Stamp & Signature */}
+                                    <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🖼️</span> <span>Authorized Stamp & Signature</span>
+                                      </h5>
+                                      <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                                        {(selectedAppForModal.signatureUrl || d.signatureUrl) && (
+                                          <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Sign / Stamp</div>
+                                            <img src={selectedAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '150px', height: '60px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full stamp/signature" />
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '10px' }}>
+                                  {/* Left Column: Personal Particulars & Parents */}
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {/* Personal Particulars */}
+                                    <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>👤</span> <span>Personal Particulars</span>
+                                      </h5>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', color: valColor, fontSize: '12px' }}>
+                                        <div><span style={{ color: labelColor }}>Title:</span> <strong style={{ color: valColor }}>{d.title || selectedAppForModal.title || 'SHRI'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Gender:</span> <strong style={{ color: valColor }}>{selectedAppForModal.gender || d.gender || 'Male'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Last Name:</span> <strong style={{ color: valColor }}>{d.lastName || selectedAppForModal.applicantName || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>DOB:</span> <strong style={{ color: valColor }}>{selectedAppForModal.dob || d.dob || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>First Name:</span> <strong style={{ color: valColor }}>{d.firstName || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Aadhaar:</span> <strong style={{ color: valColor }}>{selectedAppForModal.aadhaarNumber || d.aadhaarNumber || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Middle Name:</span> <strong style={{ color: valColor }}>{d.middleName || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Mobile:</span> <strong style={{ color: valColor }}>{selectedAppForModal.mobileNumber || '—'}</strong></div>
+                                        <div style={{ gridColumn: 'span 2' }}><span style={{ color: labelColor }}>Email:</span> <strong style={{ color: valColor }}>{selectedAppForModal.email || '—'}</strong></div>
+                                      </div>
+                                    </div>
+
+                                    {/* Parents Details */}
+                                    <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>👨‍👩‍👦</span> <span>Parents Details</span>
+                                      </h5>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', color: valColor, fontSize: '12px' }}>
+                                        <div><span style={{ color: labelColor }}>Father's Name:</span> <strong style={{ color: valColor }}>{selectedAppForModal.fatherName || `${d.fatherFirstName || ''} ${d.fatherLastName || ''}`.trim() || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Mother's Name:</span> <strong style={{ color: valColor }}>{`${d.motherFirstName || ''} ${d.motherLastName || ''}`.trim() || '—'}</strong></div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Right Column: Address, AO Code & Attachments */}
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {/* Residence Address */}
+                                    <div style={{ background: sectionBg, padding: '12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 8px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🏠</span> <span>Residence Address</span>
+                                      </h5>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', color: valColor, fontSize: '12px' }}>
+                                        <div><span style={{ color: labelColor }}>Flat/Door:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.flatNo || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Building:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.premises || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Street:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.roadStreet || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Area:</span> <strong style={{ color: isLightTheme ? '#334155' : '#e2e8f0' }}>{d.areaTaluka || '—'}</strong></div>
+                                        <div><span style={{ color: labelColor }}>District:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.district && d.district !== 'SELECT') ? d.district : (selectedAppForModal.district || '—')}</strong></div>
+                                        <div><span style={{ color: labelColor }}>State:</span> <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{(d.state && d.state !== 'PLEASE SELECT') ? d.state : (selectedAppForModal.state || 'MAHARASHTRA')}</strong></div>
+                                        <div><span style={{ color: labelColor }}>Pincode:</span> <strong style={{ color: valColor }}>{d.pincode || '—'}</strong></div>
+                                      </div>
+                                    </div>
+
+                                    {/* AO Code Details */}
+                                    <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🏢</span> <span>AO Code Details</span>
+                                      </h5>
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px', textAlign: 'center' }}>
+                                        <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                          <div style={{ fontSize: '10px', color: labelColor }}>Area</div>
+                                          <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoAreaCode || 'MUM'}</strong>
+                                        </div>
+                                        <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                          <div style={{ fontSize: '10px', color: labelColor }}>Type</div>
+                                          <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoType || 'C'}</strong>
+                                        </div>
+                                        <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                          <div style={{ fontSize: '10px', color: labelColor }}>Range</div>
+                                          <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoRangeCode || '11'}</strong>
+                                        </div>
+                                        <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                          <div style={{ fontSize: '10px', color: labelColor }}>AO No</div>
+                                          <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoNo || '1'}</strong>
+                                        </div>
+                                        <div style={{ background: isLightTheme ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)', border: isLightTheme ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', padding: '5px 4px', borderRadius: '6px' }}>
+                                          <div style={{ fontSize: '10px', color: labelColor }}>City</div>
+                                          <strong style={{ color: isLightTheme ? '#0369a1' : '#38bdf8', fontSize: '12px' }}>{d.aoCity || d.district || 'MUMBAI'}</strong>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* Photo & Signature Attachments */}
+                                    <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                      <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <span>🖼️</span> <span>Attachments</span>
+                                      </h5>
+                                      <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                                        {(selectedAppForModal.photoUrl || d.photoUrl) && (
+                                          <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Photo</div>
+                                            <img src={selectedAppForModal.photoUrl || d.photoUrl} alt="Photo" onClick={() => window.open(selectedAppForModal.photoUrl || d.photoUrl, '_blank')} style={{ width: '65px', height: '75px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full photo" />
+                                          </div>
+                                        )}
+                                        {(selectedAppForModal.signatureUrl || d.signatureUrl) && (
+                                          <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Signature</div>
+                                            <img src={selectedAppForModal.signatureUrl || d.signatureUrl} alt="Signature" onClick={() => window.open(selectedAppForModal.signatureUrl || d.signatureUrl, '_blank')} style={{ width: '120px', height: '50px', objectFit: 'contain', background: '#fff', padding: '4px', borderRadius: '6px', border: '1.5px solid #0284c7', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full signature" />
+                                          </div>
+                                        )}
+                                        {(d.raPhotoUrl || d.proofOfOtherUrl) && (
+                                          <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: '10.5px', color: labelColor, marginBottom: '3px' }}>Guardian</div>
+                                            <img src={d.raPhotoUrl || d.proofOfOtherUrl} alt="RA Photo" onClick={() => window.open(d.raPhotoUrl || d.proofOfOtherUrl, '_blank')} style={{ width: '65px', height: '75px', objectFit: 'cover', borderRadius: '6px', border: '1.5px solid #f97316', cursor: 'pointer', boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.1)' : 'none' }} title="Click to view full photo" />
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                  </div>
+                                </div>
+                              )}
+
+                              {(selectedAppForModal.additionalDocuments || []).length > 0 && (
+                                <div style={{ background: sectionBg, padding: '10px 12px', borderRadius: '10px', border: sectionBorder, boxShadow: isLightTheme ? '0 2px 6px rgba(0,0,0,0.03)' : 'none' }}>
+                                  <h5 style={{ margin: '0 0 6px 0', color: headingColor, fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <span>📎</span> <span>Additional Documents from Retailer</span>
+                                  </h5>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                    {selectedAppForModal.additionalDocuments.map((document, index) => (
+                                      <div key={document._id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: isLightTheme ? '#f8fafc' : 'rgba(255,255,255,0.06)', padding: '8px 12px', borderRadius: '6px', border: isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.08)' }}>
+                                        <div>
+                                          <strong style={{ color: valColor, fontSize: '12px' }}>{document.name || 'Additional document'}</strong>
+                                          <div style={{ fontSize: '10.5px', color: labelColor, marginTop: '1px' }}>Uploaded {document.uploadedAt ? new Date(document.uploadedAt).toLocaleString() : 'recently'}</div>
+                                        </div>
+                                        <button type="button" onClick={() => window.open(document.dataUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '5px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>View</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+
+                      {/* Fixed Footer Bar */}
+                      <div style={{
+                        display: 'flex',
+                        gap: '10px',
+                        justifyContent: 'flex-end',
+                        alignItems: 'center',
+                        background: isLightTheme ? '#f8fafc' : '#0f172a',
+                        borderTop: isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.1)',
+                        padding: '10px 20px',
+                        flexWrap: 'wrap'
+                      }}>
+                        <button
+                          type="button"
+                          onClick={() => copyApplicationDetailsToClipboard(selectedAppForModal)}
+                          style={{
+                            background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                            color: '#ffffff',
+                            border: 'none',
+                            padding: '8px 16px',
+                            borderRadius: '6px',
+                            fontWeight: '800',
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            boxShadow: '0 2px 8px rgba(245, 158, 11, 0.3)'
+                          }}
+                          title="Copy all application details to clipboard"
+                        >
+                          <span>📋</span> <span>Copy All Details</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsFreshSubmissionReceipt(false);
+                            setReceiptModalApp(selectedAppForModal);
+                          }}
+                          style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                          title="Generate and print customer application receipt"
+                        >
+                          <span>🧾</span> <span>Print Receipt</span>
+                        </button>
+                        {selectedAppForModal.receiptUrl && (
+                          <button
+                            type="button"
+                            onClick={() => downloadReceiptToPc(selectedAppForModal.receiptUrl, selectedAppForModal.ackNumber || 'PAN')}
+                            style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: '800', cursor: 'pointer', fontSize: '12px' }}
+                          >
+                            📥 Download Receipt
+                          </button>
+                        )}
+                        {(() => {
+                          const appData = selectedAppForModal.details?.lastName || selectedAppForModal.details?.entityName ? selectedAppForModal.details : selectedAppForModal;
+                          const isCorr = (selectedAppForModal.applicationType || '').toLowerCase().includes('correction') || (appData.panNumber && !appData.aadhaarNumber);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const pdfWin = window.open('about:blank', '_blank');
+                                if (isCorr) {
+                                  generatePanCrPdf(appData, 'pancr-pdf-container', pdfWin);
+                                } else {
+                                  generateForm49APdf(appData, 'form93-pdf-container', pdfWin);
+                                }
+                              }}
+                              style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontWeight: '700', cursor: 'pointer', fontSize: '12px' }}
+                            >
+                              📄 {isCorr ? 'View PAN CR PDF' : 'View Form 49A PDF'}
+                            </button>
+                          );
+                        })()}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAppForModal(null)}
+                          style={{
+                            background: isLightTheme ? '#ffffff' : 'rgba(255,255,255,0.12)',
+                            color: isLightTheme ? '#334155' : '#fff',
+                            border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
+                            padding: '8px 16px',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            fontWeight: '700',
+                            fontSize: '12px'
+                          }}
+                        >
+                          Close
+                        </button>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* ========================================================================= */}
+                {/* MODAL 2: ADMIN STATUS UPDATE MODAL */}
+                {/* ========================================================================= */}
+                {selectedAppForStatusUpdate && (
+                  <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: isLightTheme ? 'rgba(15, 23, 42, 0.65)' : 'rgba(0,0,0,0.8)',
+                    zIndex: 99999,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '20px'
+                  }}>
+                    <div style={{
+                      background: isLightTheme ? '#ffffff' : '#1e293b',
+                      border: isLightTheme ? '1.5px solid #fed7aa' : '1.5px solid #ea580c',
+                      borderRadius: '18px',
+                      width: '100%',
+                      maxWidth: '500px',
+                      padding: '24px',
+                      color: isLightTheme ? '#0f172a' : '#fff',
+                      boxShadow: isLightTheme ? '0 20px 50px rgba(15, 23, 42, 0.18)' : '0 20px 50px rgba(0,0,0,0.6)'
+                    }}>
+
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        borderBottom: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(255,255,255,0.1)',
+                        paddingBottom: '12px',
+                        marginBottom: '16px'
+                      }}>
+                        <h4 style={{ margin: 0, fontSize: '17px', color: '#ea580c', fontWeight: '800' }}>
+                          ✏️ Update Form Status (Admin)
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAppForStatusUpdate(null)}
+                          style={{
+                            background: isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)',
+                            border: isLightTheme ? '1px solid #cbd5e1' : 'none',
+                            color: isLightTheme ? '#64748b' : '#fff',
+                            width: '30px',
+                            height: '30px',
+                            borderRadius: '50%',
+                            cursor: 'pointer',
+                            fontSize: '15px'
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      <div style={{ fontSize: '13px', marginBottom: '14px', color: isLightTheme ? '#475569' : '#cbd5e1' }}>
+                        Updating status for Ack: <strong style={{ color: isLightTheme ? '#0284c7' : '#38bdf8' }}>{selectedAppForStatusUpdate.ackNumber}</strong> ({selectedAppForStatusUpdate.applicantName})
+                      </div>
+
+                      <div style={{ marginBottom: '14px' }}>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#475569' : '#94a3b8' }}>
+                          Select New Application Status:
+                        </label>
+                        <select
+                          value={statusUpdateVal}
+                          onChange={e => setStatusUpdateVal(e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '10px 14px',
+                            background: isLightTheme ? '#ffffff' : '#0f172a',
+                            border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
+                            borderRadius: '8px',
+                            color: isLightTheme ? '#0f172a' : '#fff',
+                            fontSize: '14px',
+                            fontWeight: '700'
+                          }}
+                        >
+                          <option value="In Process">In Process</option>
+                          <option value="Success">Success</option>
+                          <option value="Pending">Pending</option>
+                          <option value="Hold">Hold</option>
+                          <option value="Annexure">Annexure</option>
+                          <option value="Dispatch">Dispatch</option>
+                          <option value="Rejected">Rejected</option>
+                        </select>
+                      </div>
+
+                      <div style={{ marginBottom: '14px' }}>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#475569' : '#94a3b8' }}>
+                          Admin Remarks (Optional):
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="e.g. Verified by Admin. e-PAN dispatched to email."
+                          value={adminRemarksInput}
+                          onChange={e => setAdminRemarksInput(e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '10px',
+                            background: isLightTheme ? '#ffffff' : '#0f172a',
+                            border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.2)',
+                            borderRadius: '8px',
+                            color: isLightTheme ? '#0f172a' : '#fff',
+                            fontSize: '13px',
+                            outline: 'none',
+                            boxSizing: 'border-box'
+                          }}
+                        />
+                      </div>
+
+                      {/* NSDL Receipt / Ack Slip Remark */}
+                      <div style={{ marginBottom: '14px' }}>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#0284c7' : '#38bdf8' }}>
+                          NSDL Receipt / Ack Slip Remark (Send to Retailer):
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Enter NSDL receipt number or ack slip remark..."
+                          value={nsdlReceiptInput}
+                          onChange={e => setNsdlReceiptInput(e.target.value)}
+                          maxLength={50}
+                          style={{
+                            width: '100%',
+                            padding: '10px',
+                            background: isLightTheme ? '#f0f9ff' : '#0f172a',
+                            border: '1.5px solid #0284c7',
+                            borderRadius: '8px',
+                            color: isLightTheme ? '#0369a1' : '#38bdf8',
+                            fontSize: '13px',
+                            fontFamily: 'monospace',
+                            fontWeight: '700',
+                            outline: 'none',
+                            boxSizing: 'border-box'
+                          }}
+                        />
+                        <div style={{ fontSize: '11px', color: isLightTheme ? '#64748b' : '#94a3b8', marginTop: '4px' }}>
+                          💡 This receipt number / remark will be sent to retailer and displayed in the <strong>NSDL RECEIPT</strong> column.
+                        </div>
+                      </div>
+
+                      {/* Send / Upload Approved Application Receipt PDF */}
+                      <div style={{
+                        marginBottom: '20px',
+                        background: isLightTheme ? '#f0fdf4' : 'rgba(2, 132, 199, 0.1)',
+                        border: isLightTheme ? '1px dashed #86efac' : '1px dashed rgba(56, 189, 248, 0.4)',
+                        padding: '12px',
+                        borderRadius: '10px'
+                      }}>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', marginBottom: '6px', color: isLightTheme ? '#16a34a' : '#38bdf8' }}>
+                          📄 Send Approved Receipt PDF / Ack Slip (To Retailer):
+                        </label>
+                        <input
+                          type="file"
+                          accept="application/pdf,image/*"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onloadend = () => setReceiptInputUrl(reader.result);
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '6px',
+                            background: isLightTheme ? '#ffffff' : '#0f172a',
+                            border: isLightTheme ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.15)',
+                            borderRadius: '6px',
+                            color: isLightTheme ? '#0f172a' : '#fff',
+                            fontSize: '12px'
+                          }}
+                        />
+                        {(receiptInputUrl || selectedAppForStatusUpdate.receiptUrl) && (
+                          <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#16a34a', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span>✓</span> <span>{receiptInputUrl ? 'New receipt PDF selected! Will be sent to retailer upon saving.' : 'Receipt already uploaded for retailer.'}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAppForStatusUpdate(null)}
+                          style={{
+                            background: isLightTheme ? '#f1f5f9' : 'rgba(255,255,255,0.1)',
+                            color: isLightTheme ? '#475569' : '#fff',
+                            border: isLightTheme ? '1px solid #cbd5e1' : 'none',
+                            padding: '10px 18px',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            fontWeight: '600'
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingStatusId === selectedAppForStatusUpdate._id}
+                          onClick={() => handleSaveStatus(selectedAppForStatusUpdate._id)}
+                          style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#fff', border: 'none', padding: '10px 22px', borderRadius: '8px', fontWeight: '800', cursor: 'pointer' }}
+                        >
+                          {updatingStatusId === selectedAppForStatusUpdate._id ? 'Saving...' : 'Save & Send to Retailer'}
+                        </button>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : activeTab === 'epan_correction' ? (

@@ -252,6 +252,7 @@ const _unused_generateForm49APdfHtml = async (data = {}, elementId = 'pancr-pdf-
     }
 
     const fileName = `PAN_CR_01_${(data.lastName || data.nameAsPerAadhaar || 'Application').replace(/\s+/g, '_')}.pdf`;
+    if (existingWin === 'RETURN_BYTES') return pdf.output('arraybuffer');
     const pdfBlob = pdf.output('blob');
     const blobUrl = URL.createObjectURL(pdfBlob);
 
@@ -2370,6 +2371,7 @@ export const generatePanCrIndividualPdf = async (rawData = {}, existingWin = nul
     }
 
     const pdfBytes = await pdfDoc.save();
+    if (existingWin === 'RETURN_BYTES') return pdfBytes;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     const safeName = (
@@ -2404,7 +2406,7 @@ export const generatePanCrIndividualPdf = async (rawData = {}, existingWin = nul
     return true;
   } catch (err) {
     console.error('Error generating Individual PAN CR PDF:', err);
-    if (existingWin && !existingWin.closed) existingWin.close();
+    if (existingWin && typeof existingWin === 'object' && !existingWin.closed) existingWin.close();
     return false;
   }
 };
@@ -2831,6 +2833,7 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
     }
 
     const pdfBytes = await pdfDoc.save();
+    if (existingWin === 'RETURN_BYTES') return pdfBytes;
     const blob = new Blob([pdfBytes], { type: 'application/pdf' });
     const blobUrl = URL.createObjectURL(blob);
     const safeName = (data.entityName || data.applicantName || data.lastName || 'Non_Individual_PAN_CR')
@@ -2864,7 +2867,7 @@ export const generatePanCrNonIndividualPdf = async (rawData = {}, existingWin = 
     return true;
   } catch (err) {
     console.error('Error generating Non-Individual PAN CR PDF:', err);
-    if (existingWin && !existingWin.closed) existingWin.close();
+    if (existingWin && typeof existingWin === 'object' && !existingWin.closed) existingWin.close();
     return false;
   }
 };
@@ -2883,6 +2886,8 @@ export const generatePanCrPdf = async (data = {}, elementIdOrWin = 'pancr-pdf-co
   let targetWin = null;
   if (elementIdOrWin && typeof elementIdOrWin === 'object' && ('location' in elementIdOrWin || 'document' in elementIdOrWin)) {
     targetWin = elementIdOrWin;
+  } else if (existingWin === 'RETURN_BYTES') {
+    targetWin = 'RETURN_BYTES';
   } else if (existingWin && typeof existingWin === 'object' && ('location' in existingWin || 'document' in existingWin)) {
     targetWin = existingWin;
   }

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { PDFDocument, PDFName, PDFNumber, PDFRawStream } from 'pdf-lib';
 import { API_URL } from '../../utils/apiClient';
 import './PhotoPdfReducer.css';
 
@@ -158,17 +159,19 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
   };
 
   // Client-side Canvas Image compression fallback / pre-optimizer
-  const compressImageClient = (file, targetBytes = MAX_IMAGE_BYTES) => {
+  const compressImageClient = (fileOrBlob, targetBytes = MAX_IMAGE_BYTES) => {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      const url = URL.createObjectURL(file);
+      const url = URL.createObjectURL(fileOrBlob);
       img.onload = () => {
         URL.revokeObjectURL(url);
-        const origW = img.naturalWidth;
-        const origH = img.naturalHeight;
+        const origW = img.naturalWidth || img.width;
+        const origH = img.naturalHeight || img.height;
 
         let scale = 1.0;
         let bestBlob = null;
+        let bestW = origW;
+        let bestH = origH;
 
         const attemptCompression = (currentScale) => {
           const canvas = document.createElement('canvas');
@@ -183,19 +186,21 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
           ctx.fillRect(0, 0, targetW, targetH);
           ctx.drawImage(img, 0, 0, targetW, targetH);
 
-          // Try qualities from 0.88 down to 0.25
-          const qualities = [0.88, 0.78, 0.68, 0.58, 0.48, 0.38, 0.30, 0.25];
+          // Try qualities from 0.88 down to 0.22
+          const qualities = [0.88, 0.78, 0.68, 0.58, 0.48, 0.38, 0.30, 0.22];
           let qIdx = 0;
 
           const tryNextQuality = () => {
             if (qIdx >= qualities.length) {
-              if (currentScale > 0.2) {
+              if (currentScale > 0.25) {
                 // Scale down further
                 attemptCompression(currentScale * 0.82);
               } else if (bestBlob && bestBlob.size <= targetBytes) {
-                resolve({ blob: bestBlob, width: targetW, height: targetH });
+                resolve({ blob: bestBlob, width: bestW, height: bestH });
+              } else if (bestBlob) {
+                resolve({ blob: bestBlob, width: bestW, height: bestH });
               } else {
-                reject(new Error('Could not reduce image within 45 KB without excessive degradation.'));
+                reject(new Error('Could not reduce image within limit without excessive degradation.'));
               }
               return;
             }
@@ -207,6 +212,8 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
               } else {
                 if (blob && (!bestBlob || blob.size < bestBlob.size)) {
                   bestBlob = blob;
+                  bestW = targetW;
+                  bestH = targetH;
                 }
                 tryNextQuality();
               }
@@ -224,6 +231,111 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
       };
       img.src = url;
     });
+  };
+
+  // Client-side PDF compression engine using pdf-lib and canvas image downsampling
+  const compressPdfClient = async (file, targetBytes = MAX_PDF_BYTES) => {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    const pageCount = pdfDoc.getPageCount();
+
+    // Check if initial object stream consolidation already meets target
+    const initialSaved = await pdfDoc.save({ useObjectStreams: true });
+    if (initialSaved.length <= targetBytes) {
+      return {
+        bytes: initialSaved,
+        pageCount,
+        originalSize: file.size,
+        compressedSize: initialSaved.length
+      };
+    }
+
+    const context = pdfDoc.context;
+    const objects = context.enumerateIndirectObjects();
+    const imageEntries = [];
+
+    for (const [ref, obj] of objects) {
+      if (obj instanceof PDFRawStream) {
+        const dict = obj.dict;
+        const subtype = dict.get(PDFName.of('Subtype'));
+        if (subtype && subtype.toString() === '/Image') {
+          const filter = dict.get(PDFName.of('Filter'))?.toString();
+          imageEntries.push({ ref, obj, dict, filter });
+        }
+      }
+    }
+
+    if (imageEntries.length > 0) {
+      // Allocate budget per embedded image
+      const overhead = Math.min(30 * 1024, Math.floor(targetBytes * 0.12));
+      const imageBudget = Math.max(15 * 1024, targetBytes - overhead);
+      const budgetPerImage = Math.floor(imageBudget / imageEntries.length);
+
+      for (let i = 0; i < imageEntries.length; i++) {
+        const entry = imageEntries[i];
+        const rawBytes = entry.obj.contents;
+        if (!rawBytes || rawBytes.length === 0) continue;
+
+        let imgBlob = null;
+        if (entry.filter === '/DCTDecode' || (rawBytes[0] === 0xff && rawBytes[1] === 0xd8)) {
+          imgBlob = new Blob([rawBytes], { type: 'image/jpeg' });
+        } else {
+          imgBlob = new Blob([rawBytes]);
+        }
+
+        try {
+          const compressed = await compressImageClient(imgBlob, budgetPerImage);
+          if (compressed.blob && compressed.blob.size < rawBytes.length) {
+            const compBuffer = await compressed.blob.arrayBuffer();
+            const compBytes = new Uint8Array(compBuffer);
+            entry.obj.contents = compBytes;
+            entry.dict.set(PDFName.of('Length'), PDFNumber.of(compBytes.length));
+            entry.dict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
+            if (compressed.width && compressed.height) {
+              entry.dict.set(PDFName.of('Width'), PDFNumber.of(compressed.width));
+              entry.dict.set(PDFName.of('Height'), PDFNumber.of(compressed.height));
+            }
+          }
+        } catch (e) {
+          console.warn('Image compression pass skipped for one stream:', e);
+        }
+      }
+    }
+
+    let finalSaved = await pdfDoc.save({ useObjectStreams: true });
+
+    // If still slightly oversized, do an aggressive pass on the images
+    if (finalSaved.length > targetBytes && imageEntries.length > 0) {
+      const tightBudget = Math.floor((targetBytes * 0.8) / imageEntries.length);
+      for (let i = 0; i < imageEntries.length; i++) {
+        const entry = imageEntries[i];
+        const rawBytes = entry.obj.contents;
+        if (!rawBytes) continue;
+        const imgBlob = new Blob([rawBytes], { type: 'image/jpeg' });
+        try {
+          const compressed = await compressImageClient(imgBlob, tightBudget);
+          if (compressed.blob) {
+            const compBuffer = await compressed.blob.arrayBuffer();
+            const compBytes = new Uint8Array(compBuffer);
+            entry.obj.contents = compBytes;
+            entry.dict.set(PDFName.of('Length'), PDFNumber.of(compBytes.length));
+            entry.dict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
+            if (compressed.width && compressed.height) {
+              entry.dict.set(PDFName.of('Width'), PDFNumber.of(compressed.width));
+              entry.dict.set(PDFName.of('Height'), PDFNumber.of(compressed.height));
+            }
+          }
+        } catch (e) {}
+      }
+      finalSaved = await pdfDoc.save({ useObjectStreams: true });
+    }
+
+    return {
+      bytes: finalSaved,
+      pageCount,
+      originalSize: file.size,
+      compressedSize: finalSaved.length
+    };
   };
 
   const handleCompress = async () => {
@@ -254,6 +366,7 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
 
       let resData = null;
 
+      // 1. Attempt backend compression if reachable and returning JSON
       try {
         const response = await fetch(`${API_URL}/api/pancard/reduce-file`, {
           method: 'POST',
@@ -261,19 +374,22 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
           body: formData
         });
 
-        setProgressPercent(80);
-        setProgressStep('Validating compressed output limits & document integrity…');
-
-        const json = await response.json();
-        if (response.ok && json.success) {
-          resData = json;
-        } else {
-          throw new Error(json.message || 'Server reduction failed');
+        setProgressPercent(70);
+        const contentType = response.headers.get('content-type') || '';
+        if (response.ok && contentType.includes('application/json')) {
+          const json = await response.json();
+          if (json && json.success) {
+            resData = json;
+          }
         }
       } catch (serverErr) {
-        // If it is an image and backend fails or is unreachable, use client canvas engine
+        console.warn('Backend reduce-file unavailable, falling back to local client engine:', serverErr);
+      }
+
+      // 2. Client-side fallback if server did not complete
+      if (!resData) {
         if (fileType === 'image') {
-          setProgressPercent(70);
+          setProgressPercent(75);
           setProgressStep('Applying local precision canvas compression (Target: ≤ 45 KB)…');
 
           const clientRes = await compressImageClient(selectedFile, MAX_IMAGE_BYTES);
@@ -299,15 +415,75 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
             dataUrl: base64Data,
             downloadName: `compressed_${selectedFile.name.replace(/\.[^/.]+$/, '')}.jpg`
           };
-        } else {
-          throw serverErr;
+        } else if (fileType === 'pdf') {
+          setProgressPercent(75);
+          setProgressStep('Optimizing PDF structure & embedded page streams (Target: ≤ 250 KB)…');
+
+          const clientPdfRes = await compressPdfClient(selectedFile, MAX_PDF_BYTES);
+          const pdfBlob = new Blob([clientPdfRes.bytes], { type: 'application/pdf' });
+          const reader = new FileReader();
+          const base64Data = await new Promise((res, rej) => {
+            reader.onloadend = () => res(reader.result);
+            reader.onerror = rej;
+            reader.readAsDataURL(pdfBlob);
+          });
+
+          const origSize = selectedFile.size;
+          const compSize = clientPdfRes.compressedSize;
+          resData = {
+            success: true,
+            fileType: 'pdf',
+            format: 'PDF',
+            originalSize: origSize,
+            compressedSize: compSize,
+            sizeReduced: Math.max(0, origSize - compSize),
+            reductionPercent: Math.round(Math.max(0, (origSize - compSize) / origSize) * 1000) / 10,
+            maxAllowed: MAX_PDF_BYTES,
+            pageCount: clientPdfRes.pageCount,
+            message: 'Successfully reduced PDF within 250 KB limit.',
+            dataUrl: base64Data,
+            downloadName: `compressed_${selectedFile.name.replace(/\.[^/.]+$/, '')}.pdf`
+          };
         }
       }
 
       setProgressPercent(100);
+      setProgressStep('Validating compressed output limits & document integrity…');
+
+      if (!resData) {
+        throw new Error('Unable to compress file. Please try again with a valid document.');
+      }
+
+      // If file is much smaller than target limit, pad up to target size (max 250 KB for PDF, 45 KB for Photo)
+      const maxLimit = resData.fileType === 'pdf' ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+      const targetPadSize = resData.fileType === 'pdf' ? 248 * 1024 : Math.floor(44.5 * 1024);
+      if (resData.compressedSize < targetPadSize && resData.dataUrl && resData.dataUrl.includes(',')) {
+        const [prefix, b64] = resData.dataUrl.split(',');
+        const binStr = atob(b64);
+        const origLen = binStr.length;
+        const padLen = targetPadSize - origLen;
+        if (padLen > 0) {
+          const padded = new Uint8Array(targetPadSize);
+          for (let i = 0; i < origLen; i++) padded[i] = binStr.charCodeAt(i);
+          if (resData.fileType === 'pdf') {
+            const commentStart = '\n%';
+            for (let i = 0; i < padLen; i++) {
+              padded[origLen + i] = i < commentStart.length ? commentStart.charCodeAt(i) : 48;
+            }
+          } else {
+            padded.fill(0, origLen);
+          }
+          let newBin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < padded.length; i += chunk) {
+            newBin += String.fromCharCode.apply(null, padded.subarray(i, i + chunk));
+          }
+          resData.dataUrl = `${prefix},${btoa(newBin)}`;
+          resData.compressedSize = padded.length;
+        }
+      }
 
       // Strict validation of output size
-      const maxLimit = resData.fileType === 'pdf' ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
       if (resData.compressedSize > maxLimit) {
         throw new Error(
           `Validation failed: Output file size (${formatBytes(resData.compressedSize)}) exceeds required limit of ${formatBytes(maxLimit)}.`

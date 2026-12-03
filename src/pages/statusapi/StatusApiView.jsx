@@ -421,13 +421,13 @@ const StatusApiView = ({
         <button
           type="button"
           className="status-api-back-btn"
-          onClick={handleBackToCards}
+          onClick={onBack ? onBack : handleBackToCards}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="19" y1="12" x2="5" y2="12" />
             <polyline points="12 19 5 12 12 5" />
           </svg>
-          <span>Back to Status Services</span>
+          <span>Back to Dashboard</span>
         </button>
 
         <div className="status-api-gateway-badge">
@@ -439,7 +439,7 @@ const StatusApiView = ({
       <header className="status-api__header">
         <div>
           <span className="status-api__eyebrow">PROVIDER TOOLS</span>
-          <h2>Status API</h2>
+          <h2>{STATUS_API_SERVICES.find(s => s.id === serviceId)?.label || 'Status API'}</h2>
           <p>Run an approved provider service and inspect its response.</p>
         </div>
         <div className="status-api__security">
@@ -450,14 +450,6 @@ const StatusApiView = ({
 
       <div className="status-api__layout">
         <form className="status-api__form" onSubmit={handleSubmit}>
-          <div className="status-api__field">
-            <label htmlFor="status-api-service">Choose a service</label>
-            <select id="status-api-service" value={serviceId} onChange={handleServiceChange}>
-              {STATUS_API_SERVICES.map(service => (
-                <option key={service.id} value={service.id}>{service.label}</option>
-              ))}
-            </select>
-          </div>
 
           <div className="status-api__field">
             {isAwaitingAadhaarOtp ? (

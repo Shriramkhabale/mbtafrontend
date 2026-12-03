@@ -19,9 +19,12 @@ export const getApiBaseUrl = () => {
   const isBrowser = typeof window !== 'undefined';
   const hostname = (isBrowser && window.location.hostname) || 'localhost';
 
-  // 3. In production (non-localhost hostname), use empty string for relative /api routing
-  // This allows Hostinger Nginx reverse-proxy to route /api requests cleanly to the Node backend
+  // 3. In production (non-localhost hostname):
+  // Direct requests on mbmitra domains to https://api.mbmitra.in, otherwise relative /api routing
   if (isBrowser && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+    if (hostname.includes('mbmitra.in') && hostname !== 'api.mbmitra.in') {
+      return 'https://api.mbmitra.in';
+    }
     return '';
   }
 

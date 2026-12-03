@@ -5018,6 +5018,7 @@ const AdminPanel = () => {
     { id: 'quickLinkServiceLogs', label: 'Quick Links Service Logs', icon: '📜', adminOnly: true },
     { id: 'panSubmissions', label: 'Retailer PAN Submissions', icon: '📇' },
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
+    { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
     { id: 'offlineSubmissions', label: 'Retailer Offline Submissions', icon: '📁' },
     { id: 'offlineServiceLogs', label: 'Offline Work Service Logs', icon: '📜', adminOnly: true },
@@ -5081,6 +5082,7 @@ const AdminPanel = () => {
   const panSubmenuItems = [
     { id: 'panSubmissions', label: 'Retailer PAN Submissions', icon: '📇' },
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
+    { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
   ].filter(item => (userRole === 'admin' || !item.adminOnly) && (userRole === 'admin' || hasStaffModuleAccess(item.id)));
 
@@ -7708,6 +7710,69 @@ const AdminPanel = () => {
 
           {/* Separate Service Logs Tabs */}
           {activeTab === 'panServiceLogs' && <ServiceLogsPanel service="pan" />}
+
+          {activeTab === 'statusApiHistory' && (
+            <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span>⚡</span> <span>Status API History</span>
+                  </h2>
+                  <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+                    All Status API verification and tracking requests.
+                  </p>
+                </div>
+              </div>
+              {(() => {
+                let items = [];
+                try {
+                  const raw = localStorage.getItem('mbmitra_status_api_history');
+                  items = raw ? JSON.parse(raw) : [];
+                } catch {
+                  items = [];
+                }
+                if (!items.length) {
+                  return (
+                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
+                      No Status API history found yet.
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left', background: '#f8fafc' }}>
+                          <th style={{ padding: '10px 12px' }}>Date & Time</th>
+                          <th style={{ padding: '10px 12px' }}>Service Name</th>
+                          <th style={{ padding: '10px 12px' }}>Parameters</th>
+                          <th style={{ padding: '10px 12px' }}>Status</th>
+                          <th style={{ padding: '10px 12px' }}>Message</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((item, idx) => (
+                          <tr key={item.id || idx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                            <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                              {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
+                            </td>
+                            <td style={{ padding: '10px 12px', fontWeight: '700' }}>{item.serviceLabel || item.serviceId}</td>
+                            <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: '11.5px' }}>{item.paramsSummary || '—'}</td>
+                            <td style={{ padding: '10px 12px' }}>
+                              <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', background: item.status === 'Success' ? '#dcfce7' : '#fee2e2', color: item.status === 'Success' ? '#15803d' : '#b91c1c' }}>
+                                {item.status || '—'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 12px' }}>{item.message || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
           {activeTab === 'offlineServiceLogs' && <ServiceLogsPanel service="offline" />}
           {activeTab === 'quickLinkServiceLogs' && <ServiceLogsPanel service="quickLinks" />}
 
@@ -8080,7 +8145,7 @@ const AdminPanel = () => {
                           <input
                             type="text"
                             className="ledger-filter-input"
-                            placeholder="Ack No, Name, Mobile, Aadhaar..."
+                            placeholder="Ack No, Name, Mobile, Aadhaar, Service Type..."
                             value={panSearchQuery}
                             onChange={(e) => { setPanSearchQuery(e.target.value); setPanPage(1); }}
                           />
@@ -8205,7 +8270,8 @@ const AdminPanel = () => {
                       getApplicantDisplayFullName(app).toLowerCase().includes(q) ||
                       (app.mobileNumber || '').toLowerCase().includes(q) ||
                       (app.email || '').toLowerCase().includes(q) ||
-                      (app.aadhaarNumber || '').toLowerCase().includes(q)
+                      (app.aadhaarNumber || '').toLowerCase().includes(q) ||
+                      (app.applicationType || '').toLowerCase().includes(q)
                     );
                   }
 
@@ -8233,11 +8299,13 @@ const AdminPanel = () => {
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>NSDL Ack No</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>User ID</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Service Type</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Category</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Applicant Name</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>DOB</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Contact Info</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>Date Submitted</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Status</th>
+                              <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Approval PDF</th>
                               <th style={{ padding: '10px 12px', fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>Actions</th>
                             </tr>
                           </thead>
@@ -8256,11 +8324,9 @@ const AdminPanel = () => {
                               return (
                                 <tr
                                   key={app._id}
-                                  onClick={() => setSelectedPanAppForModal(app)}
-                                  style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.15s ease' }}
+                                  style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s ease' }}
                                   onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
                                   onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                  title="Click row to view full application details"
                                 >
                                   <td style={{ padding: '10px 12px', fontWeight: 700, fontFamily: 'monospace', color: '#0f172a', whiteSpace: 'nowrap' }}>
                                     {app.ackNumber}
@@ -8276,9 +8342,24 @@ const AdminPanel = () => {
                                   </td>
                                   <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                                     {(app.nsdlAckNo || app.nsdlReceiptNumber) ? (
-                                      <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', padding: '2px 7px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 800, fontFamily: 'monospace' }} title={`NSDL Ack Number: ${app.nsdlAckNo || app.nsdlReceiptNumber}`}>
-                                        {app.nsdlAckNo || app.nsdlReceiptNumber}
-                                      </span>
+                                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                        <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #93c5fd', padding: '2px 7px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 800, fontFamily: 'monospace' }} title={`NSDL Ack Number: ${app.nsdlAckNo || app.nsdlReceiptNumber}`}>
+                                          {app.nsdlAckNo || app.nsdlReceiptNumber}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            const val = app.nsdlAckNo || app.nsdlReceiptNumber;
+                                            navigator.clipboard?.writeText(val);
+                                            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'NSDL Ack No copied!', showConfirmButton: false, timer: 1500 });
+                                          }}
+                                          style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: '4px', padding: '2px 5px', fontSize: '11px', cursor: 'pointer', lineHeight: 1 }}
+                                          title="Copy NSDL Ack No"
+                                        >
+                                          📋
+                                        </button>
+                                      </div>
                                     ) : (
                                       <span style={{ color: '#94a3b8', fontSize: '12px' }}>—</span>
                                     )}
@@ -8304,6 +8385,9 @@ const AdminPanel = () => {
                                   <td style={{ padding: '10px 12px', color: '#475569', fontWeight: 600 }}>
                                     {app.applicationType}
                                   </td>
+                                  <td style={{ padding: '10px 12px', color: '#334155', fontWeight: 700, fontSize: '11.5px', whiteSpace: 'nowrap' }}>
+                                    {app.category || app.applicantStatus || app.details?.category || app.details?.applicantStatus || 'INDIVIDUAL'}
+                                  </td>
                                   <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1e293b' }}>
                                     {getApplicantDisplayFullName(app)}
                                   </td>
@@ -8324,7 +8408,7 @@ const AdminPanel = () => {
                                     <div style={{ fontSize: '11px', color: '#64748b' }}>✉️ {app.email}</div>
                                   </td>
                                   <td style={{ padding: '10px 12px', color: '#64748b', fontSize: '11.5px' }}>
-                                    {new Date(app.createdAt).toLocaleString()}
+                                    {new Date(app.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
                                   </td>
                                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                                     <span style={{ padding: '3px 9px', background: stBg, color: stFg, borderRadius: '10px', fontSize: '11px', fontWeight: 800 }}>
@@ -8341,6 +8425,128 @@ const AdminPanel = () => {
                                       <div style={{ fontSize: '10.5px', color: '#64748b', fontStyle: 'italic', marginTop: '2px' }}>
                                         "{app.adminRemarks}"
                                       </div>
+                                    )}
+                                  </td>
+                                  <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                    {app.receiptUrl ? (
+                                      <button
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          const pdfWin = window.open('about:blank', '_blank');
+                                          try {
+                                            const d = app.details || {};
+                                            const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
+                                            const fName = (app.firstName !== undefined && app.firstName !== '') ? app.firstName : (d.firstName || nameParts[0] || '');
+                                            const rawLName = (app.lastName !== undefined && app.lastName !== '') ? app.lastName : (d.lastName || (nameParts.length > 1 ? nameParts[nameParts.length - 1] : '') || '');
+                                            const isIndiv = (app.applicantStatus || d.applicantStatus || 'INDIVIDUAL') === 'INDIVIDUAL';
+                                            const lName = isIndiv ? getCleanLastName(rawLName, fName, app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar) : rawLName;
+                                            const mName = (app.middleName !== undefined && app.middleName !== '') ? app.middleName : (d.middleName || (nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : '') || '');
+                                            const genderVal = (app.gender || d.gender || 'MALE').toUpperCase();
+                                            const isMinor = Boolean(app.isMinor || d.isMinor);
+                                            const vCap = isIndiv ? getIndividualCapacity({ ...d, ...app, gender: genderVal }, isMinor) : (app.verifierCapacity || d.verifierCapacity || 'DIRECTOR');
+                                            const normalized = {
+                                              ...d, ...app, firstName: fName, lastName: lName, middleName: mName,
+                                              nameAsPerAadhaar: app.nameAsPerAadhaar || d.nameAsPerAadhaar || app.applicantName || `${fName} ${lName}`.trim(),
+                                              title: app.title || d.title || (genderVal === 'FEMALE' ? 'SMT' : 'SHRI'),
+                                              otherName: app.otherName || d.otherName || 'NO', gender: genderVal, dob: app.dob || d.dob || '',
+                                              mobileNumber: app.mobileNumber || d.mobileNumber || '', email: app.email || d.email || '',
+                                              fatherFirstName: app.fatherFirstName || d.fatherFirstName || '', fatherMiddleName: app.fatherMiddleName || d.fatherMiddleName || '', fatherLastName: app.fatherLastName || d.fatherLastName || '',
+                                              motherFirstName: app.motherFirstName || d.motherFirstName || '', motherMiddleName: app.motherMiddleName || d.motherMiddleName || '', motherLastName: app.motherLastName || d.motherLastName || '',
+                                              isSingleParent: app.isSingleParent || app.isSingleMother || d.isSingleParent || d.isSingleMother || 'NO',
+                                              isSingleMother: app.isSingleMother || app.isSingleParent || d.isSingleMother || d.isSingleParent || 'NO',
+                                              cardParentName: app.cardParentName || d.cardParentName || 'FATHER', parentNameToPrint: app.cardParentName || d.cardParentName || 'FATHER',
+                                              aoAreaCode: app.aoAreaCode || d.aoAreaCode || 'PNE', aoType: app.aoType || d.aoType || 'C', aoRangeCode: app.aoRangeCode || d.aoRangeCode || '94', aoNo: app.aoNo || d.aoNo || '1',
+                                              flatNo: app.flatNo || d.flatNo || '', premises: app.premises || d.premises || '', roadStreet: app.roadStreet || d.roadStreet || '', areaTaluka: app.areaTaluka || d.areaTaluka || '',
+                                              district: app.district || d.district || '', state: app.state || d.state || 'MAHARASHTRA', pincode: app.pincode || d.pincode || '',
+                                              commAddress: app.commAddress || d.commAddress || 'RESIDENCE', communicationAddress: app.commAddress || d.commAddress || 'RESIDENCE',
+                                              applicantStatus: app.applicantStatus || d.applicantStatus || 'INDIVIDUAL', incomeSource: app.incomeSource || d.incomeSource || 'NO INCOME',
+                                              proofOfIdentity: app.proofOfIdentity || d.proofOfIdentity || 'AADHAAR CARD', proofOfAddress: app.proofOfAddress || d.proofOfAddress || 'AADHAAR CARD', proofOfDob: app.proofOfDob || d.proofOfDob || 'AADHAAR CARD',
+                                              verifierName: app.verifierName || d.verifierName || `${fName} ${lName}`.trim() || app.applicantName || '', verifierCapacity: vCap,
+                                              verifierPlace: app.verifierPlace || d.verifierPlace || app.district || d.district || '', verifierDate: app.verifierDate || d.verifierDate || new Date().toISOString().split('T')[0]
+                                            };
+                                            setPdfTargetData(normalized);
+                                            const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (normalized.panNumber && !normalized.aadhaarNumber);
+
+                                            const { PDFDocument } = await import('pdf-lib');
+                                            const mergedPdf = await PDFDocument.create();
+
+                                            // 1. First: NSDL Receipt
+                                            const fullReceiptUrl = app.receiptUrl.startsWith('http') || app.receiptUrl.startsWith('data:') ? app.receiptUrl : `${API_URL}${app.receiptUrl.startsWith('/') ? '' : '/'}${app.receiptUrl}`;
+                                            const receiptRes = await fetch(fullReceiptUrl);
+                                            if (!receiptRes.ok) throw new Error(`Failed to load NSDL Receipt (${receiptRes.status})`);
+                                            const receiptBuf = await receiptRes.arrayBuffer();
+                                            const bytes = new Uint8Array(receiptBuf);
+                                            const isPdfMagic = bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+                                            const isPngMagic = bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
+                                            if (isPdfMagic) {
+                                              const rDoc = await PDFDocument.load(receiptBuf);
+                                              const rPages = await mergedPdf.copyPages(rDoc, rDoc.getPageIndices());
+                                              rPages.forEach(p => mergedPdf.addPage(p));
+                                            } else {
+                                              const img = isPngMagic ? await mergedPdf.embedPng(receiptBuf) : await mergedPdf.embedJpg(receiptBuf);
+                                              const page = mergedPdf.addPage([595.28, 841.89]);
+                                              const scale = Math.min(555 / img.width, 800 / img.height, 1);
+                                              const w = img.width * scale;
+                                              const h = img.height * scale;
+                                              page.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
+                                            }
+
+                                            // 2. Second: PAN Submission PDF (from Actions -> PDF generator)
+                                            const formBytes = isCorr
+                                              ? await generatePanCrPdf(normalized, 'pancr-pdf-container', 'RETURN_BYTES')
+                                              : await generateForm49APdf(normalized, 'form93-pdf-container', 'RETURN_BYTES');
+                                            if (formBytes && (formBytes instanceof ArrayBuffer || formBytes instanceof Uint8Array)) {
+                                              const fDoc = await PDFDocument.load(formBytes);
+                                              const fPages = await mergedPdf.copyPages(fDoc, fDoc.getPageIndices());
+                                              fPages.forEach(p => mergedPdf.addPage(p));
+                                            }
+
+                                            let mergedBytes = await mergedPdf.save({ useObjectStreams: true });
+                                            const MAX_APPROVAL_BYTES = 6.5 * 1024 * 1024;
+                                            if (mergedBytes.byteLength > MAX_APPROVAL_BYTES) {
+                                              const pdfjsLib = await import('pdfjs-dist/build/pdf');
+                                              if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+                                                pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+                                              }
+                                              const srcDoc = await pdfjsLib.getDocument({ data: mergedBytes }).promise;
+                                              for (const q of [0.75, 0.6, 0.45, 0.32]) {
+                                                const compDoc = await PDFDocument.create();
+                                                for (let pNum = 1; pNum <= srcDoc.numPages; pNum++) {
+                                                  const p = await srcDoc.getPage(pNum);
+                                                  const vp = p.getViewport({ scale: q > 0.5 ? 1.5 : 1.2 });
+                                                  const canvas = document.createElement('canvas');
+                                                  canvas.width = vp.width;
+                                                  canvas.height = vp.height;
+                                                  await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                                                  const jpgBuf = await fetch(canvas.toDataURL('image/jpeg', q)).then(r => r.arrayBuffer());
+                                                  const jpgImg = await compDoc.embedJpg(jpgBuf);
+                                                  const newPage = compDoc.addPage([vp.width, vp.height]);
+                                                  newPage.drawImage(jpgImg, { x: 0, y: 0, width: vp.width, height: vp.height });
+                                                }
+                                                mergedBytes = await compDoc.save({ useObjectStreams: true });
+                                                if (mergedBytes.byteLength <= MAX_APPROVAL_BYTES) break;
+                                              }
+                                            }
+                                            const blob = new Blob([mergedBytes], { type: 'application/pdf' });
+                                            const url = URL.createObjectURL(blob);
+                                            if (pdfWin) {
+                                              pdfWin.location.href = url;
+                                            } else {
+                                              window.open(url, '_blank');
+                                            }
+                                          } catch (err) {
+                                            console.error('Approval PDF error:', err);
+                                            if (pdfWin) pdfWin.close();
+                                            Swal.fire('Error', 'Could not generate combined Approval PDF.', 'error');
+                                          }
+                                        }}
+                                        style={{ padding: '5px 10px', background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                        title="View Combined Approval PDF (NSDL Receipt + PAN Form)"
+                                      >
+                                        <span>📄</span> <span>Approval PDF</span>
+                                      </button>
+                                    ) : (
+                                      <span style={{ color: '#94a3b8', fontSize: '11.5px' }}>—</span>
                                     )}
                                   </td>
                                   <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>

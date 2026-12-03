@@ -178,6 +178,9 @@ const Dashboard = () => {
   const [activeBannerId, setActiveBannerId] = useState(null);
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showHelpSupportPopup, setShowHelpSupportPopup] = useState(false);
+  const [showWalletPopover, setShowWalletPopover] = useState(false);
+  const [walletRefreshing, setWalletRefreshing] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [walletTab, setWalletTab] = useState('directPayment');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -725,17 +728,103 @@ const Dashboard = () => {
           </div>
 
           <NotificationBell dark={theme === 'dark'} />
+
+          <button
+            type="button"
+            onClick={() => setShowHelpSupportPopup(prev => !prev)}
+            title="Help & Support"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: '1.5px solid #fed7aa',
+              background: '#ffffff',
+              color: '#0f172a',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(0, 0, 0, 0.05)',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            <span style={{ color: '#ea580c', fontSize: '14px' }}>🎧</span>
+            <span>Help &amp; Support</span>
+            <span style={{ color: '#ea580c', fontSize: '10px' }}>▾</span>
+          </button>
+
           {hasUserAccess(userPermissions, 'walletModule') && hasUserAccess(userPermissions, 'wallet.balance') && (
             <div
-              className="top-wallet-box"
-              onClick={() => { setWalletTab('directPayment'); navigate('/wallet'); }}
-              title="Click to view My Wallet & Load Wallet Requisition"
+              style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}
+              tabIndex={-1}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setShowWalletPopover(false);
+                }
+              }}
             >
-              <span className="wallet-icon">💼</span>
-              <span className="wallet-label-text">Wallet Balance:</span>
-              <span className="wallet-amount-text">
-                {showBalance ? `₹ ${parseFloat(walletBalance).toFixed(2)}` : '₹ •••••'}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (showWalletPopover) {
+                    setShowWalletPopover(false);
+                  } else {
+                    setWalletRefreshing(true);
+                    setShowWalletPopover(true);
+                    setTimeout(() => setWalletRefreshing(false), 350);
+                  }
+                }}
+                title="Click to view Available Credit"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '34px',
+                  height: '34px',
+                  padding: '0',
+                  borderRadius: '999px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                  color: '#ffffff',
+                  fontSize: '15px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)'
+                }}
+              >
+                {walletRefreshing ? '↻' : '₹'}
+              </button>
+              {showWalletPopover && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '44px',
+                    right: '0',
+                    width: '270px',
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    boxShadow: '0 12px 30px rgba(15, 23, 42, 0.18)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                    zIndex: 9999,
+                    fontSize: '12.5px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: '600' }}>
+                      <span>💼</span>
+                      <span>Wallet Balance</span>
+                    </span>
+                    <span style={{ color: '#16a34a', fontWeight: '800' }}>
+                      : {walletRefreshing ? 'Refreshing...' : `INR ${parseFloat(walletBalance || 0).toFixed(2)}`}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -747,6 +836,283 @@ const Dashboard = () => {
             <span>{localStorage.getItem('currentUser') || 'My Profile'}</span>
             <span className="dropdown-caret">▼</span>
           </button>
+
+          {showHelpSupportPopup && (
+            <div
+              style={{
+                position: 'fixed',
+                top: '68px',
+                right: '24px',
+                width: '390px',
+                maxWidth: 'calc(100vw - 24px)',
+                background: '#ffffff',
+                borderRadius: '16px',
+                boxShadow: '0 20px 50px rgba(15, 23, 42, 0.28)',
+                border: '1.5px solid #fed7aa',
+                overflow: 'hidden',
+                zIndex: 9999
+              }}
+            >
+              <div style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: '800' }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                  </svg>
+                  <span>Help &amp; Support Center</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHelpSupportPopup(false)}
+                  style={{ background: 'transparent', border: 'none', color: '#ffffff', fontSize: '18px', cursor: 'pointer', lineHeight: 1, padding: '2px 6px' }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '7px', background: '#fffaf5' }}>
+                {[
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="4" y="2" width="16" height="20" rx="2" />
+                        <path d="M9 22v-4h6v4" />
+                        <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
+                      </svg>
+                    ),
+                    title: 'Office (Head Office)',
+                    sub: 'Mon – Sat : 10:00 AM – 6:30 PM',
+                    right: '080 6940 9878',
+                    pill: true,
+                    href: 'tel:08069409878'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                      </svg>
+                    ),
+                    title: 'Sales Team',
+                    sub: 'New Registration, Plans & Partnership',
+                    right: '7777 8855 26',
+                    href: 'tel:7777885526'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                      </svg>
+                    ),
+                    title: 'Support',
+                    sub: 'Technical Help, Service & Operation',
+                    right: '7777 9929 81',
+                    href: 'tel:7777992981'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="3" y1="22" x2="21" y2="22" />
+                        <line x1="6" y1="18" x2="6" y2="11" />
+                        <line x1="10" y1="18" x2="10" y2="11" />
+                        <line x1="14" y1="18" x2="14" y2="11" />
+                        <line x1="18" y1="18" x2="18" y2="11" />
+                        <polygon points="12 2 20 7 4 7" />
+                      </svg>
+                    ),
+                    title: 'Account',
+                    sub: 'Wallet, Payment & Settlement',
+                    right: '7777 9929 58',
+                    href: 'tel:7777992958'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                      </svg>
+                    ),
+                    title: 'Complaint & Feedback',
+                    sub: 'Service Issue, Delay & Suggestions',
+                    right: '9988 2212 45',
+                    href: 'tel:9988221245'
+                  },
+                  {
+                    icon: (
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <path d="M22 6l-10 7L2 6" />
+                      </svg>
+                    ),
+                    title: 'Email Support',
+                    sub: 'Write to Our Support Team',
+                    right: 'care@mbmitra.com',
+                    isEmail: true,
+                    href: 'mailto:care@mbmitra.com'
+                  }
+                ].map((row, idx) => (
+                  <a
+                    key={idx}
+                    href={row.href}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      background: '#ffffff',
+                      borderRadius: '10px',
+                      border: '1px solid #ffedd5',
+                      textDecoration: 'none',
+                      color: '#0f172a',
+                      textAlign: 'left',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, textAlign: 'left' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{row.icon}</span>
+                      <div style={{ minWidth: 0, textAlign: 'left' }}>
+                        <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', lineHeight: 1.2 }}>{row.title}</div>
+                        <div style={{ fontSize: '10.5px', color: '#64748b', lineHeight: 1.2 }}>{row.sub}</div>
+                      </div>
+                    </div>
+                    {row.pill ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="#ea580c">
+                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                        </svg>
+                        <span style={{ background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', color: '#ffffff', padding: '4px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: '800', whiteSpace: 'nowrap' }}>
+                          {row.right}
+                        </span>
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: row.isEmail ? '11.5px' : '12.5px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                        {row.isEmail ? (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="4" width="20" height="16" rx="2" />
+                            <path d="M22 6l-10 7L2 6" />
+                          </svg>
+                        ) : (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="#ea580c">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                          </svg>
+                        )}
+                        <span>{row.right}</span>
+                      </span>
+                    )}
+                  </a>
+                ))}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '2px' }}>
+                  <a
+                    href="https://wa.me/917777885526"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
+                      color: '#ffffff',
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <span style={{ fontSize: '18px' }}>💬</span>
+                    <div>
+                      <div style={{ fontSize: '10.5px', fontWeight: '700', opacity: 0.95 }}>WhatsApp Support</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: '900' }}>7777 8855 26</div>
+                    </div>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => { setShowHelpSupportPopup(false); navigate('/support-ticket'); }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #f97316 0%, #dc2626 100%)',
+                      color: '#ffffff',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ fontSize: '18px' }}>🎫</span>
+                    <div>
+                      <div style={{ fontSize: '12.5px', fontWeight: '900' }}>Raise Ticket</div>
+                      <div style={{ fontSize: '10px', opacity: 0.95 }}>Create a Complaint / Request</div>
+                    </div>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setShowHelpSupportPopup(false); navigate('/support-ticket'); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ fontSize: '20px' }}>💬</span>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: '800' }}>Live Chat</div>
+                      <div style={{ fontSize: '10.5px', opacity: 0.9 }}>Chat with Support Team (Live Agent)</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ background: '#22c55e', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>● Online</span>
+                    <span>›</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setShowHelpSupportPopup(false); navigate('/support-ticket'); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid #ddd6fe',
+                    background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+                    color: '#0f172a',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ fontSize: '20px' }}>🤖</span>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: '800' }}>Ask MB Mitra (Chatbot)</div>
+                      <div style={{ fontSize: '10.5px', color: '#475569' }}>Get instant help, service info &amp; guides</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ background: '#7c3aed', color: '#ffffff', fontSize: '10.5px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>AI</span>
+                    <span>›</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          )}
 
           {showProfileMenu && (
             <div className="profile-dropdown-card">
@@ -877,13 +1243,21 @@ const Dashboard = () => {
             />
           </svg>
 
-          <div className="sidebar-brand-section">
-            <div className="sidebar-logo-wrapper">
-              <div className="logo-glowing-ring"></div>
-              <img src={logoImg} alt="MB MITRA" className="sidebar-logo-img" onError={(e) => e.target.style.display = 'none'} />
-            </div>
-            <span className="sidebar-brand-title">MB MITRA</span>
-          </div>
+          {(() => {
+            let storedUser = {};
+            try { storedUser = JSON.parse(localStorage.getItem('user') || '{}'); } catch (e) {}
+            const retailerLogo = storedUser.shopLogo || storedUser.logo || storedUser.profileImage || storedUser.avatar || logoImg;
+            const retailerShopName = storedUser.shopName || storedUser.businessName || storedUser.agencyName || retailerName || 'MB MITRA';
+            return (
+              <div className="sidebar-brand-section">
+                <div className="sidebar-logo-wrapper">
+                  <div className="logo-glowing-ring"></div>
+                  <img src={retailerLogo} alt={retailerShopName} className="sidebar-logo-img" onError={(e) => { e.target.src = logoImg; }} />
+                </div>
+                <span className="sidebar-brand-title">{retailerShopName}</span>
+              </div>
+            );
+          })()}
 
           <div className="sidebar-divider-title">
             <span>— • SERVICES • —</span>
@@ -1301,6 +1675,124 @@ const Dashboard = () => {
 
         </div>
       </div>
+
+      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
+        <div
+          style={{
+            margin: '0 14px 4px',
+            background: 'linear-gradient(180deg, #ffffff 0%, #fffaf5 100%)',
+            border: '1.5px solid #fed7aa',
+            borderRadius: '16px',
+            padding: '14px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            boxShadow: '0 4px 18px rgba(234, 88, 12, 0.1)',
+            flexShrink: 0
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px', fontWeight: '900', fontSize: '16px', color: '#dc2626', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="#ea580c">
+              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+            </svg>
+            <span>Why MB Mitra One?</span>
+          </div>
+
+          {[
+            {
+              icon: (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="9 12 11 14 15 10" />
+                </svg>
+              ),
+              line1: 'Single Platform',
+              line2: 'Multi Services'
+            },
+            {
+              icon: (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <polyline points="9 12 11 14 15 10" />
+                </svg>
+              ),
+              line1: 'Fast & Secure',
+              line2: 'Transactions'
+            },
+            {
+              icon: (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                </svg>
+              ),
+              line1: 'Real-time',
+              line2: 'Support'
+            },
+            {
+              icon: (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <ellipse cx="12" cy="6" rx="7" ry="3" />
+                  <path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" />
+                  <path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" />
+                </svg>
+              ),
+              line1: 'Higher',
+              line2: 'Commission'
+            },
+            {
+              icon: (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea580c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                  <polyline points="17 6 23 6 23 12" />
+                </svg>
+              ),
+              line1: 'Retailer',
+              line2: 'Growth Tools'
+            }
+          ].map((item, idx) => (
+            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '9px', paddingLeft: '14px', borderLeft: '2px solid #cbd5e1', textAlign: 'left' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
+              <div style={{ lineHeight: 1.2, textAlign: 'left' }}>
+                <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.1px' }}>{item.line1}</div>
+                <div style={{ fontSize: '13px', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.1px' }}>{item.line2}</div>
+              </div>
+            </div>
+          ))}
+
+          <a
+            href="https://wa.me/917777885526"
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '7px 16px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+              color: '#ffffff',
+              textDecoration: 'none',
+              fontSize: '12px',
+              fontWeight: '800',
+              boxShadow: '0 4px 12px rgba(234, 88, 12, 0.35)',
+              whiteSpace: 'nowrap',
+              textAlign: 'left'
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+            <div style={{ lineHeight: 1.15 }}>
+              <div>Join Our</div>
+              <div>WhatsApp Community</div>
+            </div>
+            <span style={{ fontSize: '16px', fontWeight: '900' }}>›</span>
+          </a>
+        </div>
+      )}
 
     </div>
   );
