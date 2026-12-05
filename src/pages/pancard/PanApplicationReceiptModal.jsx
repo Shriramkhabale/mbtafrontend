@@ -251,11 +251,10 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
       const updated = { ...prev, [field]: value };
       
       // Auto-recalculate Total whenever any fee component is changed
-      if (field === 'feePan' || field === 'feeSgst' || field === 'feeOthers') {
+      if (field === 'feePan' || field === 'feeOthers') {
         const panFee = field === 'feePan' ? parseFeeNumber(value) : parseFeeNumber(updated.feePan);
-        const sgstFee = field === 'feeSgst' ? parseFeeNumber(value) : parseFeeNumber(updated.feeSgst);
         const othersFee = field === 'feeOthers' ? parseFeeNumber(value) : parseFeeNumber(updated.feeOthers);
-        const sum = panFee + sgstFee + othersFee;
+        const sum = panFee + othersFee;
         updated.feeTotal = sum.toFixed(2);
       }
 
@@ -835,16 +834,14 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input pan-doc-shop-name-input text-center font-bold"
                         value={shopInfo.shopName}
-                        onChange={(e) => handleShopChange('shopName', e.target.value)}
-                        title="Click to edit Shop Name"
+                        readOnly
                         placeholder="SHOP NAME"
                       />
                       <input
                         type="text"
                         className="pan-doc-inline-input pan-doc-shop-details-input text-center"
                         value={shopInfo.shopAddress}
-                        onChange={(e) => handleShopChange('shopAddress', e.target.value)}
-                        title="Click to edit Shop Address"
+                        readOnly
                         placeholder="Shop Address"
                       />
                       <div className="pan-doc-shop-contact-line">
@@ -853,8 +850,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                           type="text"
                           className="pan-doc-inline-input pan-doc-contact-input text-center"
                           value={shopInfo.mobileNumber}
-                          onChange={(e) => handleShopChange('mobileNumber', e.target.value)}
-                          title="Click to edit Shop Mobile Number"
+                          readOnly
                           placeholder="Mobile"
                           style={{ width: '95px' }}
                         />
@@ -863,30 +859,16 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                           type="text"
                           className="pan-doc-inline-input pan-doc-contact-input text-center"
                           value={shopInfo.emailAddress}
-                          onChange={(e) => handleShopChange('emailAddress', e.target.value)}
-                          title="Click to edit Shop Email"
+                          readOnly
                           placeholder="Email"
                           style={{ width: '160px' }}
                         />
                       </div>
                     </td>
                     <td className="pan-doc-logo-right">
-                      <label className="pan-doc-agent-logo-label" title="Click to upload/change Agent Logo">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleLogoUpload}
-                          style={{ display: 'none' }}
-                        />
-                        {shopInfo.agentLogo ? (
-                          <img src={shopInfo.agentLogo} alt="Agent Logo" />
-                        ) : (
-                          <div className="pan-doc-agent-logo-placeholder">
-                            AGENT LOGO<br />
-                            <span style={{ fontSize: '7.5px', color: '#64748b' }}>+ Upload</span>
-                          </div>
-                        )}
-                      </label>
+                      {shopInfo.agentLogo ? (
+                        <img src={shopInfo.agentLogo} alt="Agent Logo" />
+                      ) : null}
                     </td>
                   </tr>
                 </tbody>
@@ -904,7 +886,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                           className="pan-doc-inline-input text-right font-italic"
                           style={{ fontStyle: 'italic', fontSize: '8.5px', color: '#334155' }}
                           value={receiptData.copyNote}
-                          onChange={(e) => handleFieldChange('copyNote', e.target.value)}
+                          readOnly
                           title="Click to edit copy note"
                         />
                       </div>
@@ -913,7 +895,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                           type="text"
                           className="pan-doc-inline-input pan-doc-title-input text-center font-bold"
                           value={receiptData.mainTitle}
-                          onChange={(e) => handleFieldChange('mainTitle', e.target.value)}
+                          readOnly
                           title="Click to edit receipt title"
                         />
                       </div>
@@ -935,7 +917,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                               type="text"
                               className="pan-doc-inline-input pan-doc-ack-input font-bold"
                               value={receiptData.ackNumber}
-                              onChange={(e) => handleFieldChange('ackNumber', e.target.value)}
+                              readOnly
                               title="Click to edit Acknowledgement Number (barcode updates automatically)"
                             />
                           </span>
@@ -945,7 +927,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                               type="text"
                               className="pan-doc-inline-input pan-doc-date-input"
                               value={receiptData.receiptDate}
-                              onChange={(e) => handleFieldChange('receiptDate', e.target.value)}
+                              readOnly
                               title="Click to edit receipt date"
                             />
                           </span>
@@ -962,7 +944,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.panType}
-                        onChange={(e) => handleFieldChange('panType', e.target.value)}
+                        readOnly
                         title="Click to edit PAN type (e.g. NEW PAN / CORRECTION PAN)"
                       />
                     </td>
@@ -976,7 +958,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.category}
-                        onChange={(e) => handleFieldChange('category', e.target.value)}
+                        readOnly
                         title="Click to edit Category"
                       />
                     </td>
@@ -990,7 +972,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.applicantName}
-                        onChange={(e) => handleFieldChange('applicantName', e.target.value)}
+                        readOnly
                         title="Click to edit Applicant's Name"
                       />
                     </td>
@@ -1004,7 +986,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.nameOnCard}
-                        onChange={(e) => handleFieldChange('nameOnCard', e.target.value)}
+                        readOnly
                         title="Click to edit Name on Card"
                       />
                     </td>
@@ -1018,7 +1000,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.fatherName}
-                        onChange={(e) => handleFieldChange('fatherName', e.target.value)}
+                        readOnly
                         title="Click to edit Father's Name"
                       />
                     </td>
@@ -1032,7 +1014,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input"
                         value={receiptData.motherName}
-                        onChange={(e) => handleFieldChange('motherName', e.target.value)}
+                        readOnly
                         title="Click to edit Mother's Name"
                       />
                     </td>
@@ -1046,7 +1028,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.dob}
-                        onChange={(e) => handleFieldChange('dob', e.target.value)}
+                        readOnly
                         title="Click to edit Date Of Birth"
                       />
                     </td>
@@ -1056,7 +1038,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.state}
-                        onChange={(e) => handleFieldChange('state', e.target.value)}
+                        readOnly
                         title="Click to edit Communication Address State"
                       />
                     </td>
@@ -1070,7 +1052,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input font-bold"
                         value={receiptData.mobile}
-                        onChange={(e) => handleFieldChange('mobile', e.target.value)}
+                        readOnly
                         title="Click to edit Telephone / Mobile"
                       />
                     </td>
@@ -1080,7 +1062,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input"
                         value={receiptData.email}
-                        onChange={(e) => handleFieldChange('email', e.target.value)}
+                        readOnly
                         title="Click to edit Email Address"
                       />
                     </td>
@@ -1088,12 +1070,12 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
 
                   {/* Rows 11-14: Left brand cell (rowspan 4) & Fee breakdown */}
                   <tr>
-                    <td colSpan="3" rowSpan="4" className="pan-doc-brand-cell">
+                    <td colSpan="3" rowSpan="3" className="pan-doc-brand-cell">
                       <input
                         type="text"
                         className="pan-doc-inline-input text-center font-bold"
                         value={receiptData.companyBrandName}
-                        onChange={(e) => handleFieldChange('companyBrandName', e.target.value)}
+                        readOnly
                         title="Click to edit company name"
                       />
                       <input
@@ -1101,7 +1083,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         className="pan-doc-inline-input text-center"
                         style={{ fontSize: '9.5px', marginTop: '1px', color: '#334155' }}
                         value={receiptData.companyBrandSub}
-                        onChange={(e) => handleFieldChange('companyBrandSub', e.target.value)}
+                        readOnly
                         title="Click to edit brand subtext"
                       />
                     </td>
@@ -1110,8 +1092,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input text-center"
                         value={receiptData.feeLabelPan}
-                        onChange={(e) => handleFieldChange('feeLabelPan', e.target.value)}
-                        title="Click to edit Fee Label"
+                        readOnly
                       />
                     </td>
                     <td colSpan="1" className="pan-doc-fee-val">
@@ -1119,28 +1100,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input text-center font-bold"
                         value={receiptData.feePan}
-                        onChange={(e) => handleFieldChange('feePan', e.target.value)}
-                        title="Click to edit PAN application fee (Total will update automatically)"
-                      />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan="3" className="pan-doc-fee-label">
-                      <input
-                        type="text"
-                        className="pan-doc-inline-input text-center"
-                        value={receiptData.feeLabelSgst}
-                        onChange={(e) => handleFieldChange('feeLabelSgst', e.target.value)}
-                        title="Click to edit SGST Label"
-                      />
-                    </td>
-                    <td colSpan="1" className="pan-doc-fee-val">
-                      <input
-                        type="text"
-                        className="pan-doc-inline-input text-center"
-                        value={receiptData.feeSgst}
-                        onChange={(e) => handleFieldChange('feeSgst', e.target.value)}
-                        title="Click to edit SGST (Total will update automatically)"
+                        readOnly
                       />
                     </td>
                   </tr>
@@ -1150,8 +1110,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input text-center"
                         value={receiptData.feeLabelOthers}
-                        onChange={(e) => handleFieldChange('feeLabelOthers', e.target.value)}
-                        title="Click to edit Others / Service Fee Label"
+                        readOnly
                       />
                     </td>
                     <td colSpan="1" className="pan-doc-fee-val">
@@ -1171,8 +1130,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         className="pan-doc-inline-input text-center font-bold"
                         style={{ fontWeight: '800' }}
                         value={receiptData.feeLabelTotal}
-                        onChange={(e) => handleFieldChange('feeLabelTotal', e.target.value)}
-                        title="Click to edit Total Label"
+                        readOnly
                       />
                     </td>
                     <td colSpan="1" className="pan-doc-fee-val" style={{ fontWeight: '800' }}>
@@ -1181,8 +1139,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         className="pan-doc-inline-input text-center font-bold"
                         style={{ fontWeight: '800', color: '#0f172a' }}
                         value={receiptData.feeTotal}
-                        onChange={(e) => handleFieldChange('feeTotal', e.target.value)}
-                        title="Total fee (updates automatically from fees above, or edit directly)"
+                        readOnly
                       />
                     </td>
                   </tr>
@@ -1194,7 +1151,7 @@ export default function PanApplicationReceiptModal({ app, onClose, currentUser, 
                         type="text"
                         className="pan-doc-inline-input text-center pan-doc-footer-input"
                         value={receiptData.footerDisclaimer}
-                        onChange={(e) => handleFieldChange('footerDisclaimer', e.target.value)}
+                        readOnly
                         title="Click to edit disclaimer"
                       />
                     </td>

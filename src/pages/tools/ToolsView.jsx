@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Swal from 'sweetalert2';
 import PhotoCropEditor from './PhotoCropEditor';
 import IDCardCropper from '../../components/tools/IDCardCropper/IDCardCropper';
+import DynamicSizeReducer from './DynamicSizeReducer';
 import PdfToolsSuite from '../../components/tools/PdfTools/PdfToolsSuite';
 import './ToolsView.css';
 import { API_URL } from '../../utils/apiClient';
@@ -739,6 +740,7 @@ const ToolsView = ({
   const [currentStep, setCurrentStep] = useState(1); // 1: Dashboard, 2: Upload, 3: Settings, 4: Process, 5: Preview, 6: Export
   const [studioFilter, setStudioFilter] = useState('all'); // 'all', 'photo', 'pdf'
   const [selectedTool, setSelectedTool] = useState(null);
+  const [showSizeReducer, setShowSizeReducer] = useState(false);
 
   // Photo Crop Editor State
   const [isCroppingActive, setIsCroppingActive] = useState(false);
@@ -1740,6 +1742,11 @@ const ToolsView = ({
             }}
             theme={currentTheme}
           />
+        ) : showSizeReducer ? (
+          <DynamicSizeReducer
+            onClose={() => setShowSizeReducer(false)}
+            theme={currentTheme}
+          />
         ) : selectedTool && isIdCardCropperTool(selectedTool) && currentStep > 1 ? (
           <IDCardCropper
             tool={selectedTool}
@@ -1864,6 +1871,38 @@ const ToolsView = ({
               </div>
             ) : (
               <div className="tools-overview-grid">
+                <div
+                  key="dynamic-size-reducer"
+                  className="tools-overview-card"
+                  onClick={() => setShowSizeReducer(true)}
+                  title="Click to open SIZE REDUCER"
+                >
+                  <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
+                    <img
+                      src="/size-reducer-banner.jpg"
+                      alt="SIZE REDUCER"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        borderRadius: '10px',
+                        display: 'block'
+                      }}
+                    />
+                  </div>
+                  <div className="tools-card-bottom-bar">
+                    <div className="tools-card-icon-badge">
+                      {getToolSvgIcon({ title: 'SIZE REDUCER', category: 'Photo Studio' })}
+                    </div>
+                    <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                        <h4 className="tools-card-title-text" title="SIZE REDUCER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          SIZE REDUCER
+                        </h4>
+                      </div>
+                    </div>
+                  </div>
+                </div>
                 {activeTools.map((tool, idx) => (
                   <div
                     key={tool._id || tool.title || idx}

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import { API_URL } from '../../utils/apiClient';
 import './StatusApiView.css';
 
@@ -21,15 +22,6 @@ export const STATUS_API_SERVICES = [
     iconType: 'advance_pan',
     theme: 'emerald',
     features: ['Official ITD Database', 'Holder & Father Name']
-  },
-  {
-    id: 'offline_aadhar_kyc',
-    label: 'Aadhaar Paperless Offline e-KYC',
-    badge: 'Paperless XML',
-    description: 'Download and inspect secure offline paperless e-KYC ZIP/XML data without physical biometric devices.',
-    iconType: 'offline_kyc',
-    theme: 'indigo',
-    features: ['Paperless XML / ZIP', 'No Biometric Required']
   },
   {
     id: 'pan_link_status',
@@ -154,12 +146,18 @@ const StatusApiView = ({
   }
 
   const [activeView, setActiveView] = useState(() => {
-    if (initialView) return initialView;
-    if (initialServiceId) return 'form';
-    return 'cards';
+    if (initialView && initialView !== 'cards') return initialView;
+    return 'form';
   });
 
-  const [serviceId, setServiceId] = useState(() => initialServiceId || STATUS_API_SERVICES[0].id);
+  const [serviceId, setServiceId] = useState(
+    () => initialServiceId || sessionStorage.getItem('statusApiServiceId') || STATUS_API_SERVICES[0].id
+  );
+  useEffect(() => {
+    if (serviceId) {
+      sessionStorage.setItem('statusApiServiceId', serviceId);
+    }
+  }, [serviceId]);
   const [parametersText, setParametersText] = useState(
     JSON.stringify(PARAMETER_EXAMPLES[initialServiceId || STATUS_API_SERVICES[0].id] || {}, null, 2)
   );
@@ -170,8 +168,27 @@ const StatusApiView = ({
   const [aadhaarOtpToken, setAadhaarOtpToken] = useState('');
   const [aadhaarUidno, setAadhaarUidno] = useState('');
   const [aadhaarOtp, setAadhaarOtp] = useState('');
+  const [aadhaarNumberInput, setAadhaarNumberInput] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [panDetails, setPanDetails] = useState(null);
+  const [panLinkDetails, setPanLinkDetails] = useState(null);
+  const [statusApiFees, setStatusApiFees] = useState({});
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/status-api/fees`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && data.fees) setStatusApiFees(data.fees);
+      })
+      .catch(() => {});
+  }, []);
   const isLightTheme = theme === 'light';
   const isAadhaarService = serviceId === 'aadhar_card_details_by_otp_api';
+  const isAdvancePanService = serviceId === 'advance_pan_verification';
+  const isPanLinkService = serviceId === 'pan_link_status';
+  const isIndiaPostService = serviceId === 'indiapost';
+  const isProPanService = serviceId === 'pro_pan_verification';
   const isAwaitingAadhaarOtp = isAadhaarService && Boolean(aadhaarOtpToken);
 
   const handleSelectService = (selectedId) => {
@@ -183,6 +200,11 @@ const StatusApiView = ({
     setAadhaarOtpToken('');
     setAadhaarUidno('');
     setAadhaarOtp('');
+    setAadhaarNumberInput('');
+    setPanNumber('');
+    setTrackingNumber('');
+    setPanDetails(null);
+    setPanLinkDetails(null);
     setActiveView('form');
   };
 
@@ -194,6 +216,11 @@ const StatusApiView = ({
     setAadhaarOtpToken('');
     setAadhaarUidno('');
     setAadhaarOtp('');
+    setAadhaarNumberInput('');
+    setPanNumber('');
+    setTrackingNumber('');
+    setPanDetails(null);
+    setPanLinkDetails(null);
   };
 
   const handleBackToPanCard = () => {
@@ -216,6 +243,11 @@ const StatusApiView = ({
     setAadhaarOtpToken('');
     setAadhaarUidno('');
     setAadhaarOtp('');
+    setAadhaarNumberInput('');
+    setPanNumber('');
+    setTrackingNumber('');
+    setPanDetails(null);
+    setPanLinkDetails(null);
   };
 
   const handleSubmit = async event => {
@@ -223,22 +255,67 @@ const StatusApiView = ({
     setError('');
     setProviderError(null);
     setResult(null);
+    setPanDetails(null);
+    setPanLinkDetails(null);
 
     let parameters;
-    try {
-      parameters = JSON.parse(parametersText);
-    } catch {
-      setError('This is not valid JSON. Check the example and include quotes around field names and text values.');
-      return;
-    }
+    if (isProPanService || isAdvancePanService) {
+      const normalizedPan = panNumber.trim().toUpperCase();
+      if (!normalizedPan) {
+        setError('Enter a PAN card number.');
+        return;
+      }
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalizedPan)) {
+        setError('Enter a valid 10-character PAN card number (e.g., ABCDE1234F).');
+        return;
+      }
+      parameters = isProPanService ? { pan_no: normalizedPan } : { panno: normalizedPan };
+    } else if (isAadhaarService) {
+      if (!isAwaitingAadhaarOtp) {
+        const normalizedAadhaar = aadhaarNumberInput.trim();
+        if (!/^\d{12}$/.test(normalizedAadhaar)) {
+          setError('Enter the 12-digit Aadhaar number to request an OTP.');
+          return;
+        }
+        parameters = { uidno: normalizedAadhaar };
+      } else {
+        parameters = { uidno: aadhaarUidno };
+      }
+    } else if (isPanLinkService) {
+      const normalizedPan = panNumber.trim().toUpperCase();
+      const normalizedAadhaar = aadhaarNumberInput.trim();
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalizedPan)) {
+        setError('Enter a valid 10-character PAN card number (e.g., ABCDE1234F).');
+        return;
+      }
+      if (!/^\d{12}$/.test(normalizedAadhaar)) {
+        setError('Enter a valid 12-digit Aadhaar number.');
+        return;
+      }
+      parameters = { pan_no: normalizedPan, aadhar_no: normalizedAadhaar, panno: normalizedPan, uidno: normalizedAadhaar };
+    } else if (isIndiaPostService) {
+      const normalizedTrack = trackingNumber.trim().toUpperCase();
+      if (!normalizedTrack) {
+        setError('Enter a consignment / tracking number.');
+        return;
+      }
+      parameters = { track_number: normalizedTrack };
+    } else {
+      try {
+        parameters = JSON.parse(parametersText);
+      } catch {
+        setError('This is not valid JSON. Check the example and include quotes around field names and text values.');
+        return;
+      }
 
-    if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) {
-      setError('Request parameters must be a JSON object, for example {"mobile_number":"9876543210"}.');
-      return;
-    }
-    if (Object.keys(parameters).some(key => key.toLowerCase() === 'apikeyfill')) {
-      setError('Do not enter an API key. The server adds it securely.');
-      return;
+      if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) {
+        setError('Request parameters must be a JSON object, for example {"mobile_number":"9876543210"}.');
+        return;
+      }
+      if (Object.keys(parameters).some(key => key.toLowerCase() === 'apikeyfill')) {
+        setError('Do not enter an API key. The server adds it securely.');
+        return;
+      }
     }
 
     if (isAadhaarService && !isAwaitingAadhaarOtp &&
@@ -267,6 +344,39 @@ const StatusApiView = ({
         }
       : parameters;
 
+    const isAadhaarSendOtp = isAadhaarService && !isAwaitingAadhaarOtp;
+    const feeAmount = isAadhaarSendOtp ? 0 : Math.max(0, Number(statusApiFees[serviceId]) || 0);
+    if (feeAmount > 0) {
+      const currentServiceLabel = STATUS_API_SERVICES.find(s => s.id === serviceId)?.label || 'Status API';
+      const confirmRes = await Swal.fire({
+        title: 'Service Fee Confirmation',
+        html: `
+          <div style="text-align: center; margin-top: 6px;">
+            <div style="font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 8px;">
+              ${currentServiceLabel}
+            </div>
+            <div style="background: #fff7ed; border: 1.5px solid #fed7aa; border-radius: 12px; padding: 12px; margin: 12px 0;">
+              <div style="font-size: 13px; color: #9a3412; font-weight: 600;">Fee to Access:</div>
+              <div style="font-size: 26px; font-weight: 900; color: #ea580c; margin-top: 4px;">
+                ₹${feeAmount.toFixed(2)}
+              </div>
+              <div style="font-size: 12px; color: #64748b; margin-top: 6px;">
+                This amount will be deducted directly from your wallet balance.
+              </div>
+            </div>
+          </div>
+        `,
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonText: `💳 Pay ₹${feeAmount.toFixed(2)} & Continue`,
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#ea580c',
+        cancelButtonColor: '#64748b',
+        reverseButtons: true
+      });
+      if (!confirmRes.isConfirmed) return;
+    }
+
     setIsSubmitting(true);
     try {
       const response = await fetch(`${API_URL}/api/status-api/run`, {
@@ -289,6 +399,17 @@ const StatusApiView = ({
         setError(getProviderMessage(data.data) || 'The provider could not complete this request.');
         setProviderError(data.data);
         return;
+      }
+
+      if (data.walletBalance !== undefined && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('walletUpdated', { detail: data.walletBalance }));
+      }
+
+      if (isProPanService || isAdvancePanService) {
+        setPanDetails(data.panDetails || null);
+      }
+      if (isPanLinkService) {
+        setPanLinkDetails(data.panLinkDetails || null);
       }
 
       if (isAadhaarService && !isAwaitingAadhaarOtp) {
@@ -468,6 +589,84 @@ const StatusApiView = ({
                   Enter the OTP sent to the mobile number registered with Aadhaar.
                 </small>
               </>
+            ) : isProPanService || isAdvancePanService ? (
+              <>
+                <label htmlFor="status-api-pan">PAN Card Number</label>
+                <input
+                  id="status-api-pan"
+                  type="text"
+                  maxLength={10}
+                  placeholder="ABCDE1234F"
+                  autoComplete="off"
+                  value={panNumber}
+                  onChange={event => setPanNumber(event.target.value.toUpperCase())}
+                  aria-describedby="status-api-pan-help"
+                />
+                <small id="status-api-pan-help">
+                  Enter the 10-character PAN number (e.g., ABCDE1234F).
+                </small>
+              </>
+            ) : isAadhaarService ? (
+              <>
+                <label htmlFor="status-api-aadhaar">Aadhaar Number</label>
+                <input
+                  id="status-api-aadhaar"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={12}
+                  placeholder="123456789012"
+                  autoComplete="off"
+                  value={aadhaarNumberInput}
+                  onChange={event => setAadhaarNumberInput(event.target.value.replace(/\D/g, ''))}
+                  aria-describedby="status-api-aadhaar-help"
+                />
+                <small id="status-api-aadhaar-help">
+                  Enter the 12-digit Aadhaar number to receive an OTP.
+                </small>
+              </>
+            ) : isPanLinkService ? (
+              <>
+                <label htmlFor="status-api-link-pan">PAN Card Number</label>
+                <input
+                  id="status-api-link-pan"
+                  type="text"
+                  maxLength={10}
+                  placeholder="ABCDE1234F"
+                  autoComplete="off"
+                  value={panNumber}
+                  onChange={event => setPanNumber(event.target.value.toUpperCase())}
+                />
+                <label htmlFor="status-api-link-aadhaar" style={{ marginTop: '10px' }}>Aadhaar Number</label>
+                <input
+                  id="status-api-link-aadhaar"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={12}
+                  placeholder="123456789012"
+                  autoComplete="off"
+                  value={aadhaarNumberInput}
+                  onChange={event => setAadhaarNumberInput(event.target.value.replace(/\D/g, ''))}
+                />
+                <small>
+                  Enter the 10-character PAN number and 12-digit Aadhaar number to check link status.
+                </small>
+              </>
+            ) : isIndiaPostService ? (
+              <>
+                <label htmlFor="status-api-track">Consignment / Tracking Number</label>
+                <input
+                  id="status-api-track"
+                  type="text"
+                  placeholder="EE123456789IN"
+                  autoComplete="off"
+                  value={trackingNumber}
+                  onChange={event => setTrackingNumber(event.target.value.toUpperCase())}
+                  aria-describedby="status-api-track-help"
+                />
+                <small id="status-api-track-help">
+                  Enter the India Post consignment / tracking number.
+                </small>
+              </>
             ) : (
               <>
                 <label htmlFor="status-api-parameters">Request parameters</label>
@@ -491,7 +690,19 @@ const StatusApiView = ({
           {error && <div className="status-api__alert" role="alert">{error}</div>}
 
           <button className="status-api__submit" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Checking…' : isAwaitingAadhaarOtp ? 'Verify OTP' : isAadhaarService ? 'Send OTP' : 'Run service'}
+            {isSubmitting
+              ? 'Checking…'
+              : `${isAwaitingAadhaarOtp
+                  ? 'Verify OTP'
+                  : isAadhaarService
+                  ? 'Send OTP'
+                  : isProPanService || isAdvancePanService
+                  ? 'Verify PAN'
+                  : isPanLinkService
+                  ? 'Check Link Status'
+                  : isIndiaPostService
+                  ? 'Track Consignment'
+                  : 'Run service'}${!(isAadhaarService && !isAwaitingAadhaarOtp) && Number(statusApiFees[serviceId]) > 0 ? ` (₹${Number(statusApiFees[serviceId])})` : ''}`}
           </button>
         </form>
 
@@ -526,7 +737,93 @@ const StatusApiView = ({
       {result !== null && (
         <section className="status-api__response" aria-label="Provider response">
           <h3>Provider response</h3>
-          <pre>{formatResponse(result)}</pre>
+          {(isProPanService || isAdvancePanService) && panDetails ? (
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', margin: '12px 0 0' }}>
+              <div><dt>PAN Number</dt><dd>{panDetails.pan_no || 'Not Available'}</dd></div>
+              <div><dt>Holder Name</dt><dd>{panDetails.holder_name || 'Not Available'}</dd></div>
+              <div><dt>Father Name</dt><dd>{panDetails.father_name || 'Not Available'}</dd></div>
+              <div><dt>First Name</dt><dd>{panDetails.first_name || 'Not Available'}</dd></div>
+              <div><dt>Middle Name</dt><dd>{panDetails.middle_name || 'Not Available'}</dd></div>
+              <div><dt>Last Name</dt><dd>{panDetails.last_name || 'Not Available'}</dd></div>
+              <div><dt>Father First Name</dt><dd>{panDetails.f_first_name || 'Not Available'}</dd></div>
+              <div><dt>Father Middle Name</dt><dd>{panDetails.f_middle_name || 'Not Available'}</dd></div>
+              <div><dt>Father Last Name</dt><dd>{panDetails.f_last_name || 'Not Available'}</dd></div>
+              <div><dt>Gender</dt><dd>{panDetails.gender || 'Not Available'}</dd></div>
+              <div><dt>DOB</dt><dd>{panDetails.dob || 'Not Available'}</dd></div>
+              <div><dt>Category</dt><dd>{panDetails.category || 'Not Available'}</dd></div>
+              <div><dt>Link Status</dt><dd>{panDetails.link_status || 'Not Available'}</dd></div>
+            </dl>
+          ) : isPanLinkService && panLinkDetails ? (
+            <>
+              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', margin: '12px 0 0' }}>
+                <div><dt>UID Number</dt><dd>{(panLinkDetails.uid_number && panLinkDetails.uid_number !== 'Not Available' ? panLinkDetails.uid_number : aadhaarNumberInput) || 'Not Available'}</dd></div>
+                <div><dt>PAN Number</dt><dd>{panLinkDetails.pan_number ?? 'Not Available'}</dd></div>
+                <div><dt>Linked</dt><dd>{panLinkDetails.linked ?? 'Not Available'}</dd></div>
+                <div><dt>Message</dt><dd>{panLinkDetails.message ?? 'Not Available'}</dd></div>
+              </dl>
+              {Object.values(panLinkDetails).every(v => v === 'Not Available') && (
+                <pre style={{ marginTop: '12px' }}>{formatResponse(result)}</pre>
+              )}
+            </>
+          ) : isAadhaarService && !isAwaitingAadhaarOtp && result && typeof result === 'object' ? (() => {
+            const payload =
+              (result.response && typeof result.response === 'object' && !Array.isArray(result.response) && result.response) ||
+              (result.data && typeof result.data === 'object' && !Array.isArray(result.data) && result.data) ||
+              (result.result && typeof result.result === 'object' && !Array.isArray(result.result) && result.result) ||
+              result;
+            const entries = Object.entries(payload).filter(([k, v]) =>
+              !['code', 'status', 'success', 'token', 'request_id', 'residentphoto'].includes(k.toLowerCase()) &&
+              v !== null && v !== undefined && String(v).trim() !== '' && typeof v !== 'object'
+            );
+            if (entries.length === 0) {
+              return <pre>{formatResponse(result)}</pre>;
+            }
+            return (
+              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', margin: '12px 0 0' }}>
+                {entries.map(([key, val]) => (
+                  <div
+                    key={key}
+                    style={{
+                      ...(key.toLowerCase() === 'eid' ? { gridColumn: 'span 2' } : {}),
+                      ...(key.toLowerCase() === 'localresname' ? { gridColumnStart: 1 } : {})
+                    }}
+                  >
+                    <dt style={{ textTransform: 'capitalize' }}>{key.replace(/_/g, ' ')}</dt>
+                    <dd style={{ wordBreak: 'break-word' }}>{String(val)}</dd>
+                  </div>
+                ))}
+              </dl>
+            );
+          })() : isIndiaPostService && result && Array.isArray(result.response) && result.response.length > 0 ? (
+            <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column' }}>
+              {result.response.map((item, idx) => {
+                const isFirst = idx === 0;
+                const isLast = idx === result.response.length - 1;
+                return (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'stretch', gap: '14px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '18px', flexShrink: 0 }}>
+                      <span style={{ fontSize: '14px', lineHeight: '20px', color: isFirst ? '#0f172a' : '#64748b' }}>
+                        {isFirst ? '◆' : '◇'}
+                      </span>
+                      {!isLast && (
+                        <div style={{ width: '2px', flex: 1, minHeight: '24px', background: '#cbd5e1', margin: '2px 0' }} />
+                      )}
+                    </div>
+                    <div style={{ paddingBottom: isLast ? '0' : '16px', color: isFirst ? '#0f172a' : '#64748b', fontSize: '14px', lineHeight: '1.45' }}>
+                      <div style={{ fontWeight: isFirst ? 600 : 400 }}>
+                        {[item.office, item.event].filter(Boolean).join(', ')}
+                      </div>
+                      <div style={{ fontSize: '13px', marginTop: '2px' }}>
+                        {[item.date, item.time].filter(Boolean).join(' ')}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <pre>{formatResponse(result)}</pre>
+          )}
         </section>
       )}
     </section>

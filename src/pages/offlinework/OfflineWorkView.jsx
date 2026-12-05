@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Swal from 'sweetalert2';
 import { API_URL } from '../../utils/apiClient';
+import { getOfflineDocumentHref, openOfflineDocument } from '../../utils/offlineDocuments';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
 import './OfflineWorkView.css';
 
-const OfflineWorkView = ({ currentUser, walletBalance, onClose, theme, userPermissions }) => {
+const offlineServiceCardImages = {
+  offline_general: '/offline-work/service-request.svg',
+  offline_certificate: '/offline-work/certificate-work.svg',
+  offline_correction: '/offline-work/correction-work.svg'
+};
+
+const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions }) => {
   const effectivePermissions = userPermissions || getStoredUserPermissions();
   const [currentTheme, setCurrentTheme] = useState(() => theme || localStorage.getItem('appTheme') || 'light');
 
@@ -50,9 +57,6 @@ const OfflineWorkView = ({ currentUser, walletBalance, onClose, theme, userPermi
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
         setTabs(data);
-        if (!activeTabId) {
-          setActiveTabId(data[0].id);
-        }
       }
     } catch (err) {
       console.error('Error fetching offline work tabs:', err);
@@ -173,7 +177,17 @@ const OfflineWorkView = ({ currentUser, walletBalance, onClose, theme, userPermi
 
     // Resolve Applicant Name & Mobile from form
     const applicantName = formData.applicantName || formData.fullName || formData.name || formData.applicant_name || 'Applicant';
-    const mobileNumber = formData.mobileNumber || formData.mobile || formData.phone || formData.contact || '';
+    const mobileField = currentFields.find(field =>
+      !field.hidden && (field.type || '').toLowerCase() === 'tel'
+    ) || currentFields.find(field =>
+      !field.hidden && /mobile|phone|contact/i.test(`${field.name || ''} ${field.label || ''}`)
+    );
+    const mobileValue = formData.mobileNumber
+      || formData.mobile
+      || formData.phone
+      || formData.contact
+      || (mobileField ? formData[mobileField.name] : '');
+    const mobileNumber = String(mobileValue || '').trim();
     const email = formData.email || formData.emailId || '';
 
     if (!mobileNumber || mobileNumber.length < 10) {
@@ -460,53 +474,25 @@ const OfflineWorkView = ({ currentUser, walletBalance, onClose, theme, userPermi
         </div>
 
         <div className="offline-header-right">
-          <div className="offline-wallet-pill">
-            <span>💼 Wallet:</span>
-            <span>₹ {Number(walletBalance || 0).toFixed(2)}</span>
-          </div>
-          {onClose && (
-            <button 
-              type="button" 
-              className="offline-back-btn" 
-              onClick={onClose}
+          {hasUserAccess(effectivePermissions, 'offlineWork.history') && activeTabId !== 'history' && (
+            <button
+              type="button"
+              className="offline-history-link-btn"
+              onClick={() => setActiveTabId('history')}
             >
-              ← Back to Dashboard
+              📋 Application History
+            </button>
+          )}
+          {activeTabId && (
+            <button
+              type="button"
+              className="offline-services-back-btn"
+              onClick={() => setActiveTabId('')}
+            >
+              ← Back to Services
             </button>
           )}
         </div>
-      </div>
-
-      {/* Tabs Navigation Bar */}
-      <div className="offline-tabs-bar">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`offline-tab-pill ${activeTabId === tab.id ? 'active' : ''}`}
-            onClick={() => setActiveTabId(tab.id)}
-          >
-            <span>{tab.icon || '📁'}</span>
-            <span>{tab.label}</span>
-            {tab.fee !== undefined && (
-              <span className="offline-tab-badge-fee">₹{tab.fee}</span>
-            )}
-          </button>
-        ))}
-
-        {/* History Tab */}
-        {hasUserAccess(effectivePermissions, 'offlineWork.history') && (
-          <button
-            type="button"
-            className={`offline-tab-pill ${activeTabId === 'history' ? 'active' : ''}`}
-            onClick={() => setActiveTabId('history')}
-          >
-            <span>📋</span>
-            <span>My Application History</span>
-            {historyList.length > 0 && (
-              <span className="offline-tab-badge-fee">{historyList.length}</span>
-            )}
-          </button>
-        )}
       </div>
 
       {/* RENDER ACTIVE VIEW */}
@@ -515,6 +501,43 @@ const OfflineWorkView = ({ currentUser, walletBalance, onClose, theme, userPermi
           <div style={{ fontSize: '32px', marginBottom: '10px' }}>⏳</div>
           <b>Loading Offline Work Services...</b>
         </div>
+      ) : !activeTabId ? (
+        tabs.length > 0 ? (
+          <div className="offline-service-cards-grid">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                className="offline-service-card"
+                onClick={() => setActiveTabId(tab.id)}
+                title={`Open ${tab.label}`}
+              >
+                <div className="offline-service-card-visual">
+                  {offlineServiceCardImages[tab.id] ? (
+                    <img
+                      className="offline-service-card-image"
+                      src={offlineServiceCardImages[tab.id]}
+                      alt=""
+                    />
+                  ) : (
+                    <span className="offline-service-card-icon">{tab.icon || '📁'}</span>
+                  )}
+                  {tab.fee !== undefined && (
+                    <span className="offline-service-card-fee">₹{tab.fee}</span>
+                  )}
+                </div>
+                <div className="offline-service-card-footer">
+                  <span className="offline-service-card-title">{tab.label}</span>
+                  <span className="offline-service-card-arrow">›</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="offline-services-empty">
+            No offline work services are available right now.
+          </div>
+        )
       ) : activeTabId === 'history' ? (
 
         /* ==================== HISTORY VIEW ==================== */
@@ -804,9 +827,15 @@ const OfflineWorkView = ({ currentUser, walletBalance, onClose, theme, userPermi
                   <div style={{ fontSize: '11.5px', color: '#047857' }}>Admin uploaded completion file for this application.</div>
                 </div>
                 <a
-                  href={selectedAppForModal.receiptUrl}
+                  href={getOfflineDocumentHref(selectedAppForModal.receiptUrl)}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (!openOfflineDocument(selectedAppForModal.receiptUrl)) {
+                      Swal.fire('Error', 'Unable to open the attached document.', 'error');
+                    }
+                  }}
                   style={{ background: '#10b981', color: '#ffffff', padding: '6px 14px', borderRadius: '8px', fontWeight: 800, textDecoration: 'none', fontSize: '12px' }}
                 >
                   Download / View →

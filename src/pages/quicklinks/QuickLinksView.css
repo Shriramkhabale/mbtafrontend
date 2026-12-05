@@ -269,6 +269,39 @@
   box-sizing: border-box;
 }
 
+.my-links-grid .quick-link-card {
+  height: 156px;
+  min-height: 0;
+  padding: 0;
+}
+
+.my-links-grid .quick-link-media {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.my-links-grid .quick-link-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.my-links-grid .quick-link-title {
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
 @media (max-width: 1100px) {
   .quick-links-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

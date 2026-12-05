@@ -18,6 +18,8 @@ import OfflineSubmissionsManager from './OfflineSubmissionsManager';
 import ServiceLogsPanel from './ServiceLogsPanel';
 import AdminCustomerManagement from './AdminCustomerManagement';
 import AdminSupportTickets from './AdminSupportTickets';
+import PdfFormManager from './PdfFormManager';
+import { StatusApiHistoryPanel, StatusApiFeePanel } from './StatusApiAdminPanels';
 
 const showCustomToast = (title, text = '', icon = 'success', duration = 5000) => {
   const existingContainer = document.getElementById('custom-app-toast-container');
@@ -1572,6 +1574,7 @@ const AdminPanel = () => {
   });
   const [panSearchQuery, setPanSearchQuery] = useState('');
   const [panStatusFilter, setPanStatusFilter] = useState('All');
+  const [panServiceTypeFilter, setPanServiceTypeFilter] = useState('All');
   const [panRetailerFilter, setPanRetailerFilter] = useState('All');
   const [panStartDate, setPanStartDate] = useState('');
   const [panEndDate, setPanEndDate] = useState('');
@@ -5015,10 +5018,12 @@ const AdminPanel = () => {
     { id: 'banners', label: 'Banners', icon: '🖼️' },
     { id: 'newsImages', label: 'Login News Images', icon: '📰' },
     { id: 'quickLinks', label: 'Quick Links', icon: '🔗' },
+    { id: 'pdfForms', label: 'PDF FORM', icon: '📄' },
     { id: 'quickLinkServiceLogs', label: 'Quick Links Service Logs', icon: '📜', adminOnly: true },
     { id: 'panSubmissions', label: 'Retailer PAN Submissions', icon: '📇' },
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
     { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
+    { id: 'statusApiFee', label: 'Status API Fee', icon: '💰' },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
     { id: 'offlineSubmissions', label: 'Retailer Offline Submissions', icon: '📁' },
     { id: 'offlineServiceLogs', label: 'Offline Work Service Logs', icon: '📜', adminOnly: true },
@@ -5076,6 +5081,7 @@ const AdminPanel = () => {
     { id: 'banners', label: 'Banners', icon: '🖼️' },
     { id: 'newsImages', label: 'Login News Images', icon: '📰' },
     { id: 'quickLinks', label: (allLinkMenusList.find(m => m.key === 'quickLinks') || {}).label || 'Quick Links', icon: '🔗' },
+    { id: 'pdfForms', label: 'PDF FORM', icon: '📄' },
     { id: 'quickLinkServiceLogs', label: 'Quick Links Service Logs', icon: '📜', adminOnly: true },
   ].filter(item => (userRole === 'admin' || !item.adminOnly) && (userRole === 'admin' || hasStaffModuleAccess(item.id)));
 
@@ -5083,6 +5089,7 @@ const AdminPanel = () => {
     { id: 'panSubmissions', label: 'Retailer PAN Submissions', icon: '📇' },
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
     { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
+    { id: 'statusApiFee', label: 'Status API Fee', icon: '💰' },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
   ].filter(item => (userRole === 'admin' || !item.adminOnly) && (userRole === 'admin' || hasStaffModuleAccess(item.id)));
 
@@ -6848,6 +6855,8 @@ const AdminPanel = () => {
             </div>
           )}
 
+          {activeTab === 'pdfForms' && <PdfFormManager apiFetch={apiFetch} />}
+
           {/* Quick Links & Dynamic Link Menus Tabs */}
           {(activeTab === 'quickLinks' || dynamicLinkMenusList.some(m => m.key === activeTab)) && (() => {
             const currentMenuKey = dynamicLinkMenusList.some(m => m.key === activeTab) ? activeTab : 'quickLinks';
@@ -7711,68 +7720,8 @@ const AdminPanel = () => {
           {/* Separate Service Logs Tabs */}
           {activeTab === 'panServiceLogs' && <ServiceLogsPanel service="pan" />}
 
-          {activeTab === 'statusApiHistory' && (
-            <div style={{ background: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>⚡</span> <span>Status API History</span>
-                  </h2>
-                  <p style={{ margin: '3px 0 0 0', fontSize: '12px', color: '#64748b' }}>
-                    All Status API verification and tracking requests.
-                  </p>
-                </div>
-              </div>
-              {(() => {
-                let items = [];
-                try {
-                  const raw = localStorage.getItem('mbmitra_status_api_history');
-                  items = raw ? JSON.parse(raw) : [];
-                } catch {
-                  items = [];
-                }
-                if (!items.length) {
-                  return (
-                    <div style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b', fontSize: '13px', fontWeight: '600' }}>
-                      No Status API history found yet.
-                    </div>
-                  );
-                }
-                return (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left', background: '#f8fafc' }}>
-                          <th style={{ padding: '10px 12px' }}>Date & Time</th>
-                          <th style={{ padding: '10px 12px' }}>Service Name</th>
-                          <th style={{ padding: '10px 12px' }}>Parameters</th>
-                          <th style={{ padding: '10px 12px' }}>Status</th>
-                          <th style={{ padding: '10px 12px' }}>Message</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item, idx) => (
-                          <tr key={item.id || idx} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
-                            <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
-                              {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
-                            </td>
-                            <td style={{ padding: '10px 12px', fontWeight: '700' }}>{item.serviceLabel || item.serviceId}</td>
-                            <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: '11.5px' }}>{item.paramsSummary || '—'}</td>
-                            <td style={{ padding: '10px 12px' }}>
-                              <span style={{ padding: '3px 9px', borderRadius: '10px', fontSize: '11px', fontWeight: '800', background: item.status === 'Success' ? '#dcfce7' : '#fee2e2', color: item.status === 'Success' ? '#15803d' : '#b91c1c' }}>
-                                {item.status || '—'}
-                              </span>
-                            </td>
-                            <td style={{ padding: '10px 12px' }}>{item.message || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
+          {activeTab === 'statusApiHistory' && <StatusApiHistoryPanel apiFetch={apiFetch} />}
+          {activeTab === 'statusApiFee' && <StatusApiFeePanel apiFetch={apiFetch} />}
           {activeTab === 'offlineServiceLogs' && <ServiceLogsPanel service="offline" />}
           {activeTab === 'quickLinkServiceLogs' && <ServiceLogsPanel service="quickLinks" />}
 
@@ -8136,7 +8085,35 @@ const AdminPanel = () => {
                             <option value="Hold">Hold</option>
                             <option value="Annexure">Annexure</option>
                             <option value="Dispatch">Dispatch</option>
-                            <option value="Rejected">Rejected</option>
+                            <option
+                    value="Rejected"
+                    disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
+                  >
+                    Rejected
+                  </option>
+                          </select>
+                        </div>
+
+                        <div className="ledger-field-group">
+                          <label>Service Type</label>
+                          <select
+                            className="ledger-filter-input"
+                            value={panServiceTypeFilter}
+                            onChange={(e) => { setPanServiceTypeFilter(e.target.value); setPanPage(1); }}
+                          >
+                            {(() => {
+                              const serviceTypes = Array.from(new Set(
+                                (panSubmissionsData.applications || []).map(app => (app.applicationType || '').trim()).filter(Boolean)
+                              )).sort();
+                              return (
+                                <>
+                                  <option value="All">All Service Types</option>
+                                  {serviceTypes.map(st => (
+                                    <option key={st} value={st}>{st}</option>
+                                  ))}
+                                </>
+                              );
+                            })()}
                           </select>
                         </div>
 
@@ -8201,6 +8178,7 @@ const AdminPanel = () => {
                           onClick={() => {
                             setPanRetailerFilter('All');
                             setPanStatusFilter('All');
+                            setPanServiceTypeFilter('All');
                             setPanStartDate('');
                             setPanEndDate('');
                             setPanMonth('');
@@ -8235,6 +8213,10 @@ const AdminPanel = () => {
                       if (pFilter === 'dispatch') return s === 'dispatch';
                       return s === pFilter;
                     });
+                  }
+
+                  if (panServiceTypeFilter !== 'All') {
+                    filtered = filtered.filter(app => (app.applicationType || '').trim().toLowerCase() === panServiceTypeFilter.toLowerCase());
                   }
 
                   // Date range filter
@@ -8432,7 +8414,6 @@ const AdminPanel = () => {
                                       <button
                                         onClick={async (e) => {
                                           e.stopPropagation();
-                                          const pdfWin = window.open('about:blank', '_blank');
                                           try {
                                             const d = app.details || {};
                                             const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
@@ -8479,7 +8460,7 @@ const AdminPanel = () => {
                                             const isPdfMagic = bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
                                             const isPngMagic = bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
                                             if (isPdfMagic) {
-                                              const rDoc = await PDFDocument.load(receiptBuf);
+                                              const rDoc = await PDFDocument.load(receiptBuf, { ignoreEncryption: true });
                                               const rPages = await mergedPdf.copyPages(rDoc, rDoc.getPageIndices());
                                               rPages.forEach(p => mergedPdf.addPage(p));
                                             } else {
@@ -8491,18 +8472,22 @@ const AdminPanel = () => {
                                               page.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
                                             }
 
+                                            if (mergedPdf.getPageCount() === 0) {
+                                              throw new Error('Acknowledgement Receipt could not be added to Approval PDF.');
+                                            }
+
                                             // 2. Second: PAN Submission PDF (from Actions -> PDF generator)
                                             const formBytes = isCorr
                                               ? await generatePanCrPdf(normalized, 'pancr-pdf-container', 'RETURN_BYTES')
                                               : await generateForm49APdf(normalized, 'form93-pdf-container', 'RETURN_BYTES');
                                             if (formBytes && (formBytes instanceof ArrayBuffer || formBytes instanceof Uint8Array)) {
-                                              const fDoc = await PDFDocument.load(formBytes);
+                                              const fDoc = await PDFDocument.load(formBytes, { ignoreEncryption: true });
                                               const fPages = await mergedPdf.copyPages(fDoc, fDoc.getPageIndices());
                                               fPages.forEach(p => mergedPdf.addPage(p));
                                             }
 
                                             let mergedBytes = await mergedPdf.save({ useObjectStreams: true });
-                                            const MAX_APPROVAL_BYTES = 6.5 * 1024 * 1024;
+                                            const MAX_APPROVAL_BYTES = 6 * 1024 * 1024;
                                             if (mergedBytes.byteLength > MAX_APPROVAL_BYTES) {
                                               const pdfjsLib = await import('pdfjs-dist/build/pdf');
                                               if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
@@ -8529,14 +8514,14 @@ const AdminPanel = () => {
                                             }
                                             const blob = new Blob([mergedBytes], { type: 'application/pdf' });
                                             const url = URL.createObjectURL(blob);
-                                            if (pdfWin) {
-                                              pdfWin.location.href = url;
-                                            } else {
-                                              window.open(url, '_blank');
-                                            }
+                                            const a = document.createElement('a');
+                                            a.href = url;
+                                            a.download = `${app.ackNumber || app._id || 'Approval'}.pdf`;
+                                            document.body.appendChild(a);
+                                            a.click();
+                                            document.body.removeChild(a);
                                           } catch (err) {
                                             console.error('Approval PDF error:', err);
-                                            if (pdfWin) pdfWin.close();
                                             Swal.fire('Error', 'Could not generate combined Approval PDF.', 'error');
                                           }
                                         }}
@@ -9576,7 +9561,12 @@ const AdminPanel = () => {
                       <option value="All">All Status</option>
                       <option value="Pending">Pending</option>
                       <option value="Approved">Approved</option>
-                      <option value="Rejected">Rejected</option>
+                      <option
+                    value="Rejected"
+                    disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
+                  >
+                    Rejected
+                  </option>
                     </select>
                     <input 
                       type="text" 
@@ -12306,7 +12296,12 @@ const AdminPanel = () => {
                   <option value="Hold">Hold</option>
                   <option value="Annexure">Annexure</option>
                   <option value="Dispatch">Dispatch</option>
-                  <option value="Rejected">Rejected</option>
+                  <option
+                    value="Rejected"
+                    disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
+                  >
+                    Rejected
+                  </option>
                 </select>
               </div>
 

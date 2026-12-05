@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Swal from 'sweetalert2';
 import { API_URL } from '../../utils/apiClient';
+import { getOfflineDocumentHref, openOfflineDocument } from '../../utils/offlineDocuments';
 
 const Toast = Swal.mixin({
   toast: true,
@@ -12,6 +13,7 @@ const Toast = Swal.mixin({
 
 const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = [] }) => {
   const [applications, setApplications] = useState([]);
+  const [offlineTabs, setOfflineTabs] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filters state
@@ -56,8 +58,22 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
     }
   };
 
+  const fetchOfflineTabs = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/offline-work/tabs`);
+      if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error('Invalid offline work services response');
+      setOfflineTabs(data);
+    } catch (err) {
+      console.error('Error fetching offline work service tabs:', err);
+      Toast.fire({ icon: 'error', title: 'Failed to load offline work services' });
+    }
+  };
+
   useEffect(() => {
     fetchSubmissions();
+    fetchOfflineTabs();
   }, []);
 
   // Distinct retailer IDs for filter dropdown
@@ -74,12 +90,16 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
 
   // Distinct service types
   const serviceTypeOptions = useMemo(() => {
-    const types = new Set();
+    const types = new Set(
+      offlineTabs
+        .map(tab => (tab.label || '').trim())
+        .filter(Boolean)
+    );
     applications.forEach(a => {
       if (a.applicationType) types.add(a.applicationType);
     });
     return Array.from(types).sort();
-  }, [applications]);
+  }, [applications, offlineTabs]);
 
   // Filtered applications list
   const filteredApps = useMemo(() => {
@@ -260,7 +280,10 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
             </div>
 
             <button
-              onClick={fetchSubmissions}
+              onClick={() => {
+                fetchSubmissions();
+                fetchOfflineTabs();
+              }}
               style={{
                 padding: '7px 14px',
                 background: '#ea580c',
@@ -555,7 +578,11 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
 
                             {app.receiptUrl && (
                               <button
-                                onClick={() => window.open(app.receiptUrl, '_blank')}
+                                onClick={() => {
+                                  if (!openOfflineDocument(app.receiptUrl)) {
+                                    Swal.fire('Error', 'Unable to open the attached receipt.', 'error');
+                                  }
+                                }}
                                 style={{ padding: '5px 10px', background: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
                                 title="Open attached receipt"
                               >
@@ -734,7 +761,18 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                   </div>
                 )}
                 {selectedAppForDetails.receiptUrl && (
-                  <a href={selectedAppForDetails.receiptUrl} target="_blank" rel="noreferrer" style={{ color: '#047857', fontWeight: 700, fontSize: '12px', textDecoration: 'underline' }}>
+                  <a
+                    href={getOfflineDocumentHref(selectedAppForDetails.receiptUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      if (!openOfflineDocument(selectedAppForDetails.receiptUrl)) {
+                        Swal.fire('Error', 'Unable to open the attached receipt.', 'error');
+                      }
+                    }}
+                    style={{ color: '#047857', fontWeight: 700, fontSize: '12px', textDecoration: 'underline' }}
+                  >
                     📄 View Sent Completion Receipt
                   </a>
                 )}
@@ -815,7 +853,7 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                 </label>
                 <input
                   type="file"
-                  accept="image/*,application/pdf"
+                  accept="application/pdf,image/jpeg,image/png,image/gif,image/webp,image/bmp"
                   onChange={handleReceiptFileUpload}
                   style={{ width: '100%', fontSize: '12px' }}
                 />
@@ -826,7 +864,17 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                 )}
                 {receiptFileUrl && !receiptFileName && (
                   <div style={{ fontSize: '11px', color: '#2563eb', marginTop: '4px' }}>
-                    <a href={receiptFileUrl} target="_blank" rel="noreferrer">
+                    <a
+                      href={getOfflineDocumentHref(receiptFileUrl)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        if (!openOfflineDocument(receiptFileUrl)) {
+                          Swal.fire('Error', 'Unable to open the attached receipt.', 'error');
+                        }
+                      }}
+                    >
                       View current attached receipt
                     </a>
                   </div>
