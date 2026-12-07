@@ -7,6 +7,7 @@ import WalletModal from '../wallet/WalletModal';
 import LedgerView from '../ledger/LedgerView';
 import PanCardView from '../pancard/PanCardView';
 import QuickLinksView from '../quicklinks/QuickLinksView';
+import PdfFormView from '../pdfforms/PdfFormView';
 import OfflineWorkView from '../offlinework/OfflineWorkView';
 import ToolsView from '../tools/ToolsView';
 import CrmView from '../crm/CrmView';
@@ -119,6 +120,7 @@ const Dashboard = () => {
   const isWalletRoute = location.pathname === '/wallet';
   const isPanCardRoute = location.pathname === '/pancard' || location.pathname === '/pan-card' || location.pathname === '/photo-pdf-reducer';
   const isQuickLinksRoute = location.pathname === '/quick-links' || location.pathname === '/view-links';
+  const isPdfFormRoute = location.pathname === '/pdf-form';
   const isOfflineWorkRoute = location.pathname === '/offline-work' || location.pathname === '/offlinework';
   const isToolsRoute = location.pathname.toLowerCase() === '/tools';
   const isCrmRoute = location.pathname.toLowerCase() === '/crm' || location.pathname.toLowerCase().startsWith('/crm');
@@ -173,7 +175,7 @@ const Dashboard = () => {
   }, [location.pathname, sidebarMenuData]);
   const isDynLinkMenuRoute = Boolean(activeDynLinkMenu);
   const isStatusApiRoute = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api';
-  const isStandaloneRoute = isLedgerRoute || isWalletRoute || isPanCardRoute || isQuickLinksRoute || isDynLinkMenuRoute || isOfflineWorkRoute || isToolsRoute || isCrmRoute || isStatusApiRoute || isSupportTicketRoute;
+  const isStandaloneRoute = isLedgerRoute || isWalletRoute || isPanCardRoute || isQuickLinksRoute || isPdfFormRoute || isDynLinkMenuRoute || isOfflineWorkRoute || isToolsRoute || isCrmRoute || isStatusApiRoute || isSupportTicketRoute;
   const [activeCardId, setActiveCardId] = useState(null);
   const [activeBannerId, setActiveBannerId] = useState(null);
 
@@ -197,6 +199,7 @@ const Dashboard = () => {
 
 
   const [walletBalance, setWalletBalance] = useState(0);
+  const [retailerShopNameState, setRetailerShopNameState] = useState('');
   const [retailerName, setRetailerName] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('user') || '{}');
@@ -285,6 +288,16 @@ const Dashboard = () => {
             menus.splice(panIdx + 1, 0, quickMenuItem);
           } else {
             menus.push(quickMenuItem);
+          }
+        }
+
+        if (!menus.some(m => (m.url || '').toLowerCase() === '/pdf-form' || (m.label || '').toLowerCase() === 'pdf form')) {
+          const quickIdx = menus.findIndex(m => (m.url || '').toLowerCase() === '/quick-links' || (m.label || '').toLowerCase().includes('quick'));
+          const pdfFormItem = { _id: 'menu_pdf_form', label: 'PDF FORM', url: '/pdf-form', isActive: true, dynamicActive: true };
+          if (quickIdx >= 0) {
+            menus.splice(quickIdx + 1, 0, pdfFormItem);
+          } else {
+            menus.push(pdfFormItem);
           }
         }
 
@@ -390,6 +403,16 @@ const Dashboard = () => {
           }
         });
 
+        if (!dedupedMenus.some(m => (m.url || '').toLowerCase() === '/pdf-form' || (m.label || '').toLowerCase() === 'pdf form')) {
+          const quickIdx = dedupedMenus.findIndex(m => (m.url || '').toLowerCase() === '/quick-links' || (m.label || '').toLowerCase().includes('quick'));
+          const pdfFormItem = { _id: 'menu_pdf_form', label: 'PDF FORM', url: '/pdf-form', isActive: true, dynamicActive: true };
+          if (quickIdx >= 0) {
+            dedupedMenus.splice(quickIdx + 1, 0, pdfFormItem);
+          } else {
+            dedupedMenus.push(pdfFormItem);
+          }
+        }
+
         setSidebarMenuData(dedupedMenus);
         const activeItem = dedupedMenus.find(m => m.isActive) || dedupedMenus[0];
         if (activeItem) {
@@ -445,6 +468,9 @@ const Dashboard = () => {
               setRetailerName(data.name);
             } else if (data.shopName) {
               setRetailerName(data.shopName);
+            }
+            if (data.shopName || data.businessName || data.agencyName) {
+              setRetailerShopNameState(data.shopName || data.businessName || data.agencyName);
             }
             if (Array.isArray(data.permissions)) {
               setUserPermissions(prev => {
@@ -629,12 +655,20 @@ const Dashboard = () => {
           >
             {isMobileMenuOpen ? '✕' : '☰'}
           </button>
-          <div className="header-brand-logo" onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard'); }} style={{ cursor: 'pointer' }}>
-            <div className="header-logo-badge-round">
-              <img src={logoImg} alt="MB MITRA" className="header-logo-img" onError={(e) => e.target.style.display = 'none'} />
-            </div>
-            <span className="brand-gold-text">MITRA</span>
-          </div>
+          {(() => {
+            let storedUser = {};
+            try { storedUser = JSON.parse(localStorage.getItem('userData') || '{}'); } catch (e) {}
+            const headerLogo = storedUser.shopLogo || storedUser.logo || storedUser.profileImage || storedUser.avatar || logoImg;
+            const headerShopName = retailerShopNameState || storedUser.shopName || storedUser.businessName || storedUser.agencyName || 'MITRA';
+            return (
+              <div className="header-brand-logo" onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard'); }} style={{ cursor: 'pointer' }}>
+                <div className="header-logo-badge-round">
+                  <img src={headerLogo} alt={headerShopName} className="header-logo-img" onError={(e) => { e.target.src = logoImg; }} />
+                </div>
+                <span className="brand-gold-text">{headerShopName}</span>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="title-marquee-wrapper">
@@ -1252,9 +1286,9 @@ const Dashboard = () => {
               <div className="sidebar-brand-section">
                 <div className="sidebar-logo-wrapper">
                   <div className="logo-glowing-ring"></div>
-                  <img src={retailerLogo} alt={retailerShopName} className="sidebar-logo-img" onError={(e) => { e.target.src = logoImg; }} />
+                  <img src={logoImg} alt="MB MITRA" className="sidebar-logo-img" onError={(e) => e.target.style.display = 'none'} />
                 </div>
-                <span className="sidebar-brand-title">{retailerShopName}</span>
+                <span className="sidebar-brand-title">MB MITRA</span>
               </div>
             );
           })()}
@@ -1536,6 +1570,12 @@ const Dashboard = () => {
                 userPermissions={userPermissions}
               />
             )
+          ) : isPdfFormRoute ? (
+            <PdfFormView
+              theme={theme}
+              currentUser={localStorage.getItem('currentUser')}
+              onBalanceUpdate={(newBal) => setWalletBalance(newBal)}
+            />
           ) : isQuickLinksRoute ? (() => {
             if (!hasUserAccess(userPermissions, 'quickLinksModule') && !hasUserAccess(userPermissions, 'quickLinks.view')) {
               return <AccessRestrictedNotice title="Quick Links" onBack={() => navigate('/dashboard')} />;
@@ -1676,7 +1716,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
+      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
         <div
           style={{
             margin: '0 14px 4px',

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
 import './QuickLinksView.css';
 import { API_URL } from '../../utils/apiClient';
+import MyLinksSection from './MyLinksSection';
 import { ALL_LINK_MENUS, DYNAMIC_LINK_MENUS, getDynamicMenuForSidebarItem, getCustomMenuIcons } from '../../utils/dynamicLinkMenus';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
 
@@ -125,7 +126,7 @@ const QuickLinksView = ({
     setMenuTabs(activeOnly);
 
     // If currently selected tab was turned OFF by admin or restricted, fall back to first active menu
-    if (activeOnly.length > 0 && selectedCategory && !activeOnly.some(m => m.key === selectedCategory)) {
+    if (activeOnly.length > 0 && selectedCategory && selectedCategory !== 'myLinks' && !activeOnly.some(m => m.key === selectedCategory)) {
       setSelectedCategory(activeOnly[0].key);
     }
   }, [selectedCategory, effectivePermissions]);
@@ -228,6 +229,10 @@ const QuickLinksView = ({
   };
 
   useEffect(() => {
+    if (selectedCategory === 'myLinks') {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const queryParam = selectedCategory ? `?menuKey=${encodeURIComponent(selectedCategory)}` : '';
     fetch(`${API_URL}/api/quick-links${queryParam}`)
@@ -373,6 +378,15 @@ const QuickLinksView = ({
 
       {/* Link Menu Tabs Bar (QUICK LINKS + All dynamic service links in top tab button format) */}
       <div className="quick-links-tabs-bar">
+        <button
+          key="myLinks"
+          type="button"
+          className={`quick-links-tab-pill ${selectedCategory === 'myLinks' ? 'active' : ''}`}
+          onClick={() => setSelectedCategory('myLinks')}
+        >
+          <span className="tab-pill-icon">⭐</span>
+          <span className="tab-pill-label">MY LINKS</span>
+        </button>
         {menuTabs.map((menuItem) => {
           const isSelected = selectedCategory === menuItem.key;
           return (
@@ -389,7 +403,9 @@ const QuickLinksView = ({
         })}
       </div>
 
-      {menuTabs.length === 0 ? (
+      {selectedCategory === 'myLinks' ? (
+        <MyLinksSection activeUser={activeUser} searchQuery={searchQuery} />
+      ) : menuTabs.length === 0 ? (
         <div style={{ padding: '60px 20px', textAlign: 'center', background: '#ffffff', borderRadius: '16px', margin: '20px auto', maxWidth: '540px', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
           <div style={{ fontSize: '48px', marginBottom: '14px' }}>🔒</div>
           <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>

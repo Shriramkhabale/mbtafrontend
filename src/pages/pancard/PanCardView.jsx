@@ -1064,14 +1064,15 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const handleManualChange = (e) => {
     const { name, value } = e.target;
 
-    // When district changes in Individual category, update district, aoCity, matching AO Code, and auto-populate commDistrict
+    // When district changes, update the matching AO code and sync office district only for non-individual applicants.
     if (name === 'district') {
       const cityToUse = (value && value !== 'SELECT' && value !== 'PLEASE SELECT') ? value : '';
       const availableAo = cityToUse ? getAoCodesForDistrict(cityToUse) : [];
       const firstAo = availableAo && availableAo.length > 0 ? availableAo[0] : null;
 
       setManualData(prev => {
-        const shouldSyncDistrict = !prev.commDistrict_customized || prev.commDistrict === prev.district || prev.commDistrict === 'SELECT' || !prev.commDistrict;
+        const isNonIndividual = prev.category && prev.category !== 'INDIVIDUAL';
+        const shouldSyncDistrict = isNonIndividual && (!prev.commDistrict_customized || prev.commDistrict === prev.district || prev.commDistrict === 'SELECT' || !prev.commDistrict);
         return {
           ...prev,
           district: value,
@@ -1086,11 +1087,12 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       return;
     }
 
-    // When state changes in Individual category, update state, reset district, and auto-populate commState
+    // Keep residence and office address state fields separate for individuals.
     if (name === 'state') {
       setManualData(prev => {
-        const shouldSyncState = !prev.commState_customized || prev.commState === prev.state || prev.commState === 'PLEASE SELECT' || !prev.commState;
-        const shouldSyncDistrict = !prev.commDistrict_customized || prev.commDistrict === prev.district || prev.commDistrict === 'SELECT' || !prev.commDistrict;
+        const isNonIndividual = prev.category && prev.category !== 'INDIVIDUAL';
+        const shouldSyncState = isNonIndividual && (!prev.commState_customized || prev.commState === prev.state || prev.commState === 'PLEASE SELECT' || !prev.commState);
+        const shouldSyncDistrict = isNonIndividual && (!prev.commDistrict_customized || prev.commDistrict === prev.district || prev.commDistrict === 'SELECT' || !prev.commDistrict);
         return {
           ...prev,
           state: value,
@@ -1113,10 +1115,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       };
       const officeField = officeMap[name];
       setManualData(prev => {
+        const isNonIndividual = prev.category && prev.category !== 'INDIVIDUAL';
         const isCustom = prev[`${officeField}_customized`];
         const prevRes = prev[name] || '';
         const prevOff = prev[officeField] || '';
-        const shouldSync = !isCustom || prevOff === prevRes || prevOff === '';
+        const shouldSync = isNonIndividual && (!isCustom || prevOff === prevRes || prevOff === '');
         return {
           ...prev,
           [name]: value,
@@ -1301,7 +1304,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         pincode: 'officePincode'
       };
 
-      if (commToOffice[name]) {
+      if (!isIndiv && commToOffice[name]) {
         const offField = commToOffice[name];
         const isCustom = prev[`${offField}_customized`];
         const prevRes = prev[name] || '';
@@ -4067,12 +4070,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 type="button"
                 onClick={() => {
                   setHistorySubTab('status_api');
-                  try {
-                    const raw = localStorage.getItem('mbmitra_status_api_history');
-                    setStatusApiHistoryList(raw ? JSON.parse(raw) : []);
-                  } catch {
-                    setStatusApiHistoryList([]);
-                  }
+                  fetch(`${API_URL}/api/status-api/history`)
+                    .then((res) => res.json())
+                    .then((data) => {
+                      if (data?.success && Array.isArray(data.items)) {
+                        const activeUid = String(currentUser || localStorage.getItem('currentUser') || '').trim().toLowerCase();
+                        const filtered = activeUid
+                          ? data.items.filter((i) => String(i.userId || '').trim().toLowerCase() === activeUid)
+                          : data.items;
+                        setStatusApiHistoryList(filtered.map((i) => ({
+                          createdAt: i.createdAt,
+                          timestamp: i.createdAt,
+                          date: i.createdAt ? new Date(i.createdAt).toLocaleString() : '—',
+                          serviceLabel: i.description || 'Status API',
+                          serviceName: i.description || 'Status API',
+                          service: i.description || 'Status API',
+                          paramsSummary: i.amount > 0 ? `Fee: ₹${i.amount}` : 'FREE',
+                          parameters: i.amount > 0 ? `Fee: ₹${i.amount}` : 'FREE',
+                          status: i.status || 'Success',
+                          message: `Ref: ${i.referenceNumber || '—'}`
+                        })));
+                      }
+                    })
+                    .catch(() => setStatusApiHistoryList([]));
                 }}
                 style={{
                   padding: '7px 16px',
@@ -4799,7 +4819,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                     </button>
 
                                     {/* Delete Submission (Disabled if Completed / Approved / Success) */}
-                                    {['completed', 'approved', 'success'].includes((app.status || '').toLowerCase()) ? (
+                                    {['completed', 'approved', 'success', 'successful'].includes((app.status || '').trim().toLowerCase()) ? (
                                       <button
                                         type="button"
                                         disabled
@@ -6359,7 +6379,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
           <PanApplicationReceiptModal
             app={receiptModalApp}
             onClose={() => setReceiptModalApp(null)}
-            currentUser={currentUser}
+            User={currentUser}
             isFreshSubmission={isFreshSubmissionReceipt}
           />
         )}

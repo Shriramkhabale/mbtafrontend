@@ -311,7 +311,9 @@ export const generateForm93Pdf = async (
   maybeWin = null
 ) => {
   let existingWin = null;
-  if (winOrElement && typeof winOrElement === 'object' && ('location' in winOrElement || 'document' in winOrElement)) {
+  if (winOrElement === 'RETURN_BYTES' || maybeWin === 'RETURN_BYTES') {
+    existingWin = 'RETURN_BYTES';
+  } else if (winOrElement && typeof winOrElement === 'object' && ('location' in winOrElement || 'document' in winOrElement)) {
     existingWin = winOrElement;
   } else if (maybeWin && typeof maybeWin === 'object' && ('location' in maybeWin || 'document' in maybeWin)) {
     existingWin = maybeWin;
