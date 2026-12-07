@@ -4,6 +4,7 @@ import PhotoCropEditor from './PhotoCropEditor';
 import IDCardCropper from '../../components/tools/IDCardCropper/IDCardCropper';
 import DynamicSizeReducer from './DynamicSizeReducer';
 import PdfToolsSuite from '../../components/tools/PdfTools/PdfToolsSuite';
+import '../quicklinks/QuickLinksView.css';
 import './ToolsView.css';
 import { API_URL } from '../../utils/apiClient';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
@@ -741,6 +742,8 @@ const ToolsView = ({
   const [studioFilter, setStudioFilter] = useState('all'); // 'all', 'photo', 'pdf'
   const [selectedTool, setSelectedTool] = useState(null);
   const [showSizeReducer, setShowSizeReducer] = useState(false);
+  const [toolSearchQuery, setToolSearchQuery] = useState('');
+  const [aadhaarViewMode, setAadhaarViewMode] = useState('portrait');
 
   // Photo Crop Editor State
   const [isCroppingActive, setIsCroppingActive] = useState(false);
@@ -1139,6 +1142,24 @@ const ToolsView = ({
   };
 
   // Step 6 Action Handlers - Bug A Fix: Download Real Processed Output
+  const filterAadhaarPdfBlob = async (blob, filename) => {
+    const t = (selectedTool?.title || '').toLowerCase();
+    if (!(t.includes('aadhar') || t.includes('aadhaar'))) return blob;
+    if (!blob || (!String(blob.type).includes('pdf') && !String(filename).toLowerCase().endsWith('.pdf'))) return blob;
+    try {
+      const { PDFDocument } = await import('pdf-lib');
+      const srcDoc = await PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true });
+      if (srcDoc.getPageCount() < 3) return blob;
+      const outDoc = await PDFDocument.create();
+      const indices = aadhaarViewMode === 'landscape' ? [0, 1] : [2];
+      const pages = await outDoc.copyPages(srcDoc, indices);
+      pages.forEach(p => outDoc.addPage(p));
+      return new Blob([await outDoc.save()], { type: 'application/pdf' });
+    } catch {
+      return blob;
+    }
+  };
+
   const handleDownloadOutput = async () => {
     const filename = outputResult?.outputFileName || 'processed_tool_output.pdf';
 
@@ -1184,7 +1205,8 @@ const ToolsView = ({
     if (rawUrl.startsWith('data:')) {
       try {
         const res = await fetch(rawUrl);
-        const blob = await res.blob();
+        const rawBlob = await res.blob();
+        const blob = await filterAadhaarPdfBlob(rawBlob, filename);
         triggerBinaryDownload(blob, filename);
         Swal.fire({
           icon: 'success',
@@ -1251,7 +1273,8 @@ const ToolsView = ({
       }
 
       Swal.close();
-      triggerBinaryDownload(blob, filename);
+      const filteredBlob = await filterAadhaarPdfBlob(blob, filename);
+      triggerBinaryDownload(filteredBlob, filename);
 
       Swal.fire({
         icon: 'success',
@@ -1771,32 +1794,31 @@ const ToolsView = ({
 
 
         {/* Workflow Stepper Header (Exact 6 Steps from Diagram) */}
-        <div className="tools-workflow-header">
-          <div className="tools-stepper-track">
-            {WORKFLOW_STEPS.map((s) => {
-              const isCurrent = currentStep === s.step;
-              const isCompleted = currentStep > s.step;
-              return (
-                <div
-                  key={s.step}
-                  className={`tools-step-pill ${isCurrent ? 'active' : ''} ${isCompleted ? 'completed' : ''}`}
-                  onClick={() => {
-                    if (s.step === 1) setCurrentStep(1);
-                    else if (s.step < currentStep) setCurrentStep(s.step);
-                  }}
-                  title={s.sub}
+        <div className="tools-workflow-header" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', minHeight: 'auto', padding: '10px 16px' }}>
+          {currentStep === 1 ? (
+            <div className="quick-links-search-bar-wrap" style={{ margin: 0, flex: '1 1 280px', maxWidth: '460px' }}>
+              <span className="quick-links-search-icon">🔍</span>
+              <input
+                type="text"
+                className="quick-links-search-input"
+                placeholder="Search in TOOLS..."
+                value={toolSearchQuery}
+                onChange={(e) => setToolSearchQuery(e.target.value)}
+              />
+              {toolSearchQuery && (
+                <button
+                  type="button"
+                  className="quick-links-search-clear"
+                  onClick={() => setToolSearchQuery('')}
+                  aria-label="Clear search"
                 >
-                  <span className="step-num-badge">
-                    {isCompleted ? '✓' : s.step}
-                  </span>
-                  <div className="step-label-group">
-                    <span className="step-title-text">{s.step}. {s.title}</span>
-                    <span className="step-sub-text">{s.sub}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  ✕
+                </button>
+              )}
+            </div>
+          ) : (
+            <div />
+          )}
 
           {/* Top Bar with Active Tool Indicator & Back Button */}
           <div className="tools-top-action-bar">
@@ -1871,6 +1893,7 @@ const ToolsView = ({
               </div>
             ) : (
               <div className="tools-overview-grid">
+                {(!toolSearchQuery.trim() || 'size reducer'.includes(toolSearchQuery.trim().toLowerCase())) && (
                 <div
                   key="dynamic-size-reducer"
                   className="tools-overview-card"
@@ -1903,7 +1926,8 @@ const ToolsView = ({
                     </div>
                   </div>
                 </div>
-                {activeTools.map((tool, idx) => (
+                )}
+                {activeTools.filter(tool => !toolSearchQuery.trim() || (tool.title || '').toLowerCase().includes(toolSearchQuery.trim().toLowerCase())).map((tool, idx) => (
                   <div
                     key={tool._id || tool.title || idx}
                     className="tools-overview-card"
@@ -2009,7 +2033,6 @@ const ToolsView = ({
             <div className="workflow-card-box">
               <div className="workflow-box-header">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-                  <span className="workflow-step-tag">Step 2 of 6</span>
                   {selectedTool?.fee > 0 ? (
                     <span style={{ background: '#fef3c7', color: '#b45309', fontWeight: 800, fontSize: '12px', padding: '3px 10px', borderRadius: '8px', border: '1px solid #fde68a', display: 'flex', alignItems: 'center', gap: '4px' }}>
                       ⚡ Service Fee: <strong>₹{selectedTool.fee.toFixed(2)}</strong>
@@ -2111,9 +2134,18 @@ const ToolsView = ({
                   type="button"
                   className={`workflow-primary-btn ${!uploadedFile ? 'disabled' : ''}`}
                   disabled={!uploadedFile}
-                  onClick={() => setCurrentStep(3)}
+                  onClick={() => {
+                    const t = (selectedTool?.title || '').toLowerCase();
+                    if (t.includes('aadhar') || t.includes('aadhaar')) {
+                      runProcessingPipeline();
+                    } else {
+                      setCurrentStep(3);
+                    }
+                  }}
                 >
-                  Continue to Settings (Step 3) →
+                  {((selectedTool?.title || '').toLowerCase().includes('aadhar') || (selectedTool?.title || '').toLowerCase().includes('aadhaar'))
+                    ? 'Cut Aadhaar PDF →'
+                    : 'Continue to Settings (Step 3) →'}
                 </button>
               </div>
             </div>
@@ -2127,7 +2159,6 @@ const ToolsView = ({
           <div className="workflow-step-view">
             <div className="workflow-card-box">
               <div className="workflow-box-header">
-                <span className="workflow-step-tag">Step 3 of 6</span>
                 <h2 className="workflow-box-title">Choose Output Settings & Presets</h2>
                 <p className="workflow-box-desc">
                   Select a standardized government card preset or define custom dimensions and resolution.
@@ -2523,7 +2554,6 @@ const ToolsView = ({
           <div className="workflow-step-view">
             <div className="workflow-card-box">
               <div className="workflow-box-header">
-                <span className="workflow-step-tag">Step 4 of 6</span>
                 <h2 className="workflow-box-title">Processing Document with AI</h2>
                 <p className="workflow-box-desc">
                   Executing automated cropping, edge detection, and DPI formatting pipeline.
@@ -2588,12 +2618,46 @@ const ToolsView = ({
           <div className="workflow-step-view">
             <div className="workflow-card-box">
               <div className="workflow-box-header">
-                <span className="workflow-step-tag">Step 5 of 6</span>
                 <h2 className="workflow-box-title">Output Preview & Dimensions Verification</h2>
                 <p className="workflow-box-desc">
                   Inspect the processed document output, boundary lines, and verified print dimensions.
                 </p>
               </div>
+
+              {((selectedTool?.title || '').toLowerCase().includes('aadhar') || (selectedTool?.title || '').toLowerCase().includes('aadhaar')) && (
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => setAadhaarViewMode('portrait')}
+                    style={{
+                      padding: '8px 18px',
+                      borderRadius: '8px',
+                      border: aadhaarViewMode === 'portrait' ? '2px solid #ea580c' : '1px solid #cbd5e1',
+                      background: aadhaarViewMode === 'portrait' ? '#ea580c' : '#ffffff',
+                      color: aadhaarViewMode === 'portrait' ? '#ffffff' : '#0f172a',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Portrait (Combined)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAadhaarViewMode('landscape')}
+                    style={{
+                      padding: '8px 18px',
+                      borderRadius: '8px',
+                      border: aadhaarViewMode === 'landscape' ? '2px solid #ea580c' : '1px solid #cbd5e1',
+                      background: aadhaarViewMode === 'landscape' ? '#ea580c' : '#ffffff',
+                      color: aadhaarViewMode === 'landscape' ? '#ffffff' : '#0f172a',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Landscape (Front &amp; Back)
+                  </button>
+                </div>
+              )}
 
               {/* Interactive Preview Canvas */}
               <div className="preview-canvas-card">
@@ -2724,7 +2788,7 @@ const ToolsView = ({
                   className="workflow-primary-btn"
                   onClick={() => setCurrentStep(6)}
                 >
-                  Proceed to Export (Step 6) →
+                  Proceed to Export →
                 </button>
               </div>
             </div>
@@ -2738,7 +2802,6 @@ const ToolsView = ({
           <div className="workflow-step-view">
             <div className="workflow-card-box">
               <div className="workflow-box-header" style={{ textAlign: 'center' }}>
-                <span className="workflow-step-tag">Step 6 of 6</span>
                 <h2 className="workflow-box-title" style={{ color: '#22c55e' }}>
                   🎉 Ready for Export!
                 </h2>

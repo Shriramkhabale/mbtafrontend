@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 import { API_URL } from '../../utils/apiClient';
 import { getOfflineDocumentHref, openOfflineDocument } from '../../utils/offlineDocuments';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
+import '../quicklinks/QuickLinksView.css';
 import './OfflineWorkView.css';
 
 const offlineServiceCardImages = {
@@ -34,6 +35,12 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
 
   const [tabs, setTabs] = useState([]);
   const [activeTabId, setActiveTabId] = useState('');
+  const [serviceSearchQuery, setServiceSearchQuery] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyFromDate, setHistoryFromDate] = useState('');
+  const [historyToDate, setHistoryToDate] = useState('');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState('All');
+  const [historyPageSize, setHistoryPageSize] = useState(10);
   const [loadingTabs, setLoadingTabs] = useState(true);
 
   // Form State for dynamic fields: { [fieldName]: value }
@@ -495,6 +502,29 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
         </div>
       </div>
 
+      {!activeTabId && !loadingTabs && tabs.length > 0 && (
+        <div className="quick-links-search-bar-wrap" style={{ margin: '0 auto 18px' }}>
+          <span className="quick-links-search-icon">🔍</span>
+          <input
+            type="text"
+            className="quick-links-search-input"
+            placeholder="Search in OFFLINE WORK..."
+            value={serviceSearchQuery}
+            onChange={(e) => setServiceSearchQuery(e.target.value)}
+          />
+          {serviceSearchQuery && (
+            <button
+              type="button"
+              className="quick-links-search-clear"
+              onClick={() => setServiceSearchQuery('')}
+              aria-label="Clear search"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      )}
+
       {/* RENDER ACTIVE VIEW */}
       {loadingTabs ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b' }}>
@@ -504,7 +534,7 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
       ) : !activeTabId ? (
         tabs.length > 0 ? (
           <div className="offline-service-cards-grid">
-            {tabs.map(tab => (
+            {tabs.filter(tab => !serviceSearchQuery.trim() || (tab.title || tab.label || '').toLowerCase().includes(serviceSearchQuery.trim().toLowerCase())).map(tab => (
               <button
                 key={tab.id}
                 type="button"
@@ -560,6 +590,69 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
             </button>
           </div>
 
+          <div style={{
+            display: 'flex',
+            gap: '10px',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            marginBottom: '16px',
+            padding: '10px 12px',
+            borderRadius: '12px',
+            border: '1px solid #fed7aa',
+            background: '#ffffff'
+          }}>
+            <div style={{ flex: '1 1 240px', display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fdba74', background: '#ffffff' }}>
+              <span>🔍</span>
+              <input
+                type="text"
+                placeholder="Search by Ack No, Applicant Name, Mobile, Service Type or User ID..."
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                style={{ border: 'none', outline: 'none', width: '100%', fontSize: '13px', background: 'transparent' }}
+              />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '10px', border: '1.5px solid #fdba74', background: '#ffffff', fontSize: '12.5px' }}>
+              <span style={{ color: '#64748b', fontWeight: 600 }}>From:</span>
+              <input
+                type="date"
+                value={historyFromDate}
+                onChange={(e) => setHistoryFromDate(e.target.value)}
+                style={{ border: 'none', outline: 'none', fontSize: '12.5px', background: 'transparent' }}
+              />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '10px', border: '1.5px solid #fdba74', background: '#ffffff', fontSize: '12.5px' }}>
+              <span style={{ color: '#64748b', fontWeight: 600 }}>To:</span>
+              <input
+                type="date"
+                value={historyToDate}
+                onChange={(e) => setHistoryToDate(e.target.value)}
+                style={{ border: 'none', outline: 'none', fontSize: '12.5px', background: 'transparent' }}
+              />
+            </div>
+            <select
+              value={historyStatusFilter}
+              onChange={(e) => setHistoryStatusFilter(e.target.value)}
+              style={{ padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fdba74', background: '#ffffff', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}
+            >
+              <option value="All">All Statuses</option>
+              <option value="Submitted">Submitted</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Approved">Approved</option>
+              <option value="Completed">Completed</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+            <select
+              value={historyPageSize}
+              onChange={(e) => setHistoryPageSize(Number(e.target.value))}
+              style={{ padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fdba74', background: '#ffffff', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}
+            >
+              <option value={10}>10 per page</option>
+              <option value={25}>25 per page</option>
+              <option value={50}>50 per page</option>
+              <option value={100}>100 per page</option>
+            </select>
+          </div>
+
           {loadingHistory ? (
             <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b' }}>
               ⏳ Loading applications...
@@ -588,7 +681,34 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
                   </tr>
                 </thead>
                 <tbody>
-                  {historyList.map(app => {
+                  {historyList.filter(app => {
+                    if (historySearch.trim()) {
+                      const q = historySearch.trim().toLowerCase();
+                      const match =
+                        (app.ackNumber || '').toLowerCase().includes(q) ||
+                        (app.applicantName || '').toLowerCase().includes(q) ||
+                        (app.mobileNumber || app.mobile || '').toLowerCase().includes(q) ||
+                        (app.serviceType || app.tabTitle || '').toLowerCase().includes(q) ||
+                        (app.userId || '').toLowerCase().includes(q);
+                      if (!match) return false;
+                    }
+                    if (historyStatusFilter !== 'All') {
+                      const s = (app.status || 'Submitted').toLowerCase();
+                      const f = historyStatusFilter.toLowerCase();
+                      if (s !== f) return false;
+                    }
+                    if (historyFromDate) {
+                      const start = new Date(historyFromDate);
+                      start.setHours(0, 0, 0, 0);
+                      if (new Date(app.createdAt || 0) < start) return false;
+                    }
+                    if (historyToDate) {
+                      const end = new Date(historyToDate);
+                      end.setHours(23, 59, 59, 999);
+                      if (new Date(app.createdAt || 0) > end) return false;
+                    }
+                    return true;
+                  }).slice(0, historyPageSize).map(app => {
                     const st = (app.status || 'Submitted').toLowerCase().replace(' ', '_');
                     return (
                       <tr key={app._id}>

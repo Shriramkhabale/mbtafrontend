@@ -407,7 +407,7 @@ const PdfFormManager = ({ apiFetch }) => {
                 <span style={{ cursor: 'grab', color: '#64748b', fontSize: '16px' }}>☰</span>
                 {item.img ? (
                   <img
-                    src={item.img.startsWith('http') ? item.img : `${API_URL}${item.img}`}
+                    src={item.img.startsWith('http') ? item.img : `${API_URL}${item.img.startsWith('/uploads/pdf-forms/') ? `/api/pdf-forms/file/${item.img.split('/').pop()}` : item.img}`}
                     alt={item.title}
                     style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #e2e8f0' }}
                   />

@@ -553,13 +553,6 @@ export default function MoneyTransactionView({
           >
             <span>📉</span> Record Expense
           </button>
-          <button
-            type="button"
-            className="crm-money-btn crm-money-btn-primary"
-            onClick={handleOpenAddTxn}
-          >
-            <span>➕</span> New Money Transaction
-          </button>
           {hasUserAccess(effectivePermissions, 'crm.money.add') && (
             <button
               type="button"
