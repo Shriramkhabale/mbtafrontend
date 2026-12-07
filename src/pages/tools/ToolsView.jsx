@@ -1,8 +1,10 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import Swal from 'sweetalert2';
 import PhotoCropEditor from './PhotoCropEditor';
 import IDCardCropper from '../../components/tools/IDCardCropper/IDCardCropper';
 import DynamicSizeReducer from './DynamicSizeReducer';
+import PassportPhotoMaker from './PassportPhotoMaker';
 import PdfToolsSuite from '../../components/tools/PdfTools/PdfToolsSuite';
 import '../quicklinks/QuickLinksView.css';
 import './ToolsView.css';
@@ -742,6 +744,7 @@ const ToolsView = ({
   const [studioFilter, setStudioFilter] = useState('all'); // 'all', 'photo', 'pdf'
   const [selectedTool, setSelectedTool] = useState(null);
   const [showSizeReducer, setShowSizeReducer] = useState(false);
+  const [showPassportMaker, setShowPassportMaker] = useState(false);
   const [toolSearchQuery, setToolSearchQuery] = useState('');
   const [aadhaarViewMode, setAadhaarViewMode] = useState('portrait');
 
@@ -1258,7 +1261,7 @@ const ToolsView = ({
         try {
           const parsed = JSON.parse(errBody);
           if (parsed.message) errMsg = parsed.message;
-        } catch {}
+        } catch { }
         throw new Error(errMsg);
       }
 
@@ -1770,6 +1773,11 @@ const ToolsView = ({
             onClose={() => setShowSizeReducer(false)}
             theme={currentTheme}
           />
+        ) : showPassportMaker ? (
+          <PassportPhotoMaker
+            onClose={() => setShowPassportMaker(false)}
+            theme={currentTheme}
+          />
         ) : selectedTool && isIdCardCropperTool(selectedTool) && currentStep > 1 ? (
           <IDCardCropper
             tool={selectedTool}
@@ -1781,1119 +1789,1155 @@ const ToolsView = ({
           />
         ) : (
           <>
-        {/* Candidate Photo Crop & Adjust Modal */}
-        {isCroppingActive && originalPreviewUrl && (
-          <PhotoCropEditor
-            imageSrc={originalPreviewUrl}
-            onConfirm={handleCropConfirm}
-            onCancel={() => setIsCroppingActive(false)}
-            onRetakePhoto={(newFile) => handleFileUpload(newFile)}
-            theme={currentTheme}
-          />
-        )}
-
-
-        {/* Workflow Stepper Header (Exact 6 Steps from Diagram) */}
-        <div className="tools-workflow-header" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', minHeight: 'auto', padding: '10px 16px' }}>
-          {currentStep === 1 ? (
-            <div className="quick-links-search-bar-wrap" style={{ margin: 0, flex: '1 1 280px', maxWidth: '460px' }}>
-              <span className="quick-links-search-icon">🔍</span>
-              <input
-                type="text"
-                className="quick-links-search-input"
-                placeholder="Search in TOOLS..."
-                value={toolSearchQuery}
-                onChange={(e) => setToolSearchQuery(e.target.value)}
+            {/* Candidate Photo Crop & Adjust Modal */}
+            {isCroppingActive && originalPreviewUrl && (
+              <PhotoCropEditor
+                imageSrc={originalPreviewUrl}
+                onConfirm={handleCropConfirm}
+                onCancel={() => setIsCroppingActive(false)}
+                onRetakePhoto={(newFile) => handleFileUpload(newFile)}
+                theme={currentTheme}
               />
-              {toolSearchQuery && (
-                <button
-                  type="button"
-                  className="quick-links-search-clear"
-                  onClick={() => setToolSearchQuery('')}
-                  aria-label="Clear search"
-                >
-                  ✕
-                </button>
+            )}
+
+
+            {/* Workflow Stepper Header (Exact 6 Steps from Diagram) */}
+            <div className="tools-workflow-header" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', minHeight: 'auto', padding: '10px 16px' }}>
+              {currentStep === 1 ? (
+                <div className="quick-links-search-bar-wrap" style={{ margin: 0, flex: '1 1 280px', maxWidth: '460px' }}>
+                  <span className="quick-links-search-icon">🔍</span>
+                  <input
+                    type="text"
+                    className="quick-links-search-input"
+                    placeholder="Search in TOOLS..."
+                    value={toolSearchQuery}
+                    onChange={(e) => setToolSearchQuery(e.target.value)}
+                  />
+                  {toolSearchQuery && (
+                    <button
+                      type="button"
+                      className="quick-links-search-clear"
+                      onClick={() => setToolSearchQuery('')}
+                      aria-label="Clear search"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div />
               )}
-            </div>
-          ) : (
-            <div />
-          )}
 
-          {/* Top Bar with Active Tool Indicator & Back Button */}
-          <div className="tools-top-action-bar">
-            {selectedTool && currentStep > 1 && (
-              <div className="tools-selected-badge">
-                <span className="tool-selected-icon">{getToolSvgIcon(selectedTool)}</span>
-                <span className="tool-selected-title">{selectedTool.title}</span>
+              {/* Top Bar with Active Tool Indicator & Back Button */}
+              <div className="tools-top-action-bar">
+                {selectedTool && currentStep > 1 && (
+                  <div className="tools-selected-badge">
+                    <span className="tool-selected-icon">{getToolSvgIcon(selectedTool)}</span>
+                    <span className="tool-selected-title">{selectedTool.title}</span>
+                  </div>
+                )}
+                {onClose && (
+                  <button
+                    type="button"
+                    className="tools-back-btn"
+                    onClick={onClose}
+                    title="Back to Dashboard"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <line x1="19" y1="12" x2="5" y2="12"></line>
+                      <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    <span>Back to Dashboard</span>
+                  </button>
+                )}
               </div>
-            )}
-            {onClose && (
-              <button
-                type="button"
-                className="tools-back-btn"
-                onClick={onClose}
-                title="Back to Dashboard"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="19" y1="12" x2="5" y2="12"></line>
-                  <polyline points="12 19 5 12 12 5"></polyline>
-                </svg>
-                <span>Back to Dashboard</span>
-              </button>
-            )}
-          </div>
-        </div>
+            </div>
 
-        {/* =========================================================================
+            {/* =========================================================================
             STEP 1: DASHBOARD (Choose Photo / PDF Studio)
             Preserves the EXACT box card layout and 135px size from reference photo 2
             ========================================================================= */}
-        {currentStep === 1 && (
-          <div className="tools-landing-main-view">
-            {/* Studio Filter Chips */}
-            <div className="tools-studio-filter-bar">
-              <button
-                type="button"
-                className={`studio-filter-btn ${studioFilter === 'all' ? 'active' : ''}`}
-                onClick={() => setStudioFilter('all')}
-              >
-                <span>All Tools ({tools.filter(t => t.isActive !== false && !(t.title || '').toLowerCase().includes('ayushman') && !(t.title || '').toLowerCase().includes('pmjay') && (!getToolPermissionKey(t) || hasUserAccess(effectivePermissions, getToolPermissionKey(t)))).length})</span>
-              </button>
-              <button
-                type="button"
-                className={`studio-filter-btn ${studioFilter === 'photo' ? 'active' : ''}`}
-                onClick={() => setStudioFilter('photo')}
-              >
-                <span>📷 Photo Studio</span>
-              </button>
-              <button
-                type="button"
-                className={`studio-filter-btn ${studioFilter === 'pdf' ? 'active' : ''}`}
-                onClick={() => setStudioFilter('pdf')}
-              >
-                <span>📄 PDF Studio</span>
-              </button>
-            </div>
+            {currentStep === 1 && (
+              <div className="tools-landing-main-view">
+                {/* Studio Filter Chips */}
+                <div className="tools-studio-filter-bar">
+                  <button
+                    type="button"
+                    className={`studio-filter-btn ${studioFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setStudioFilter('all')}
+                  >
+                    <span>All Tools ({tools.filter(t => t.isActive !== false && !(t.title || '').toLowerCase().includes('ayushman') && !(t.title || '').toLowerCase().includes('pmjay') && (!getToolPermissionKey(t) || hasUserAccess(effectivePermissions, getToolPermissionKey(t)))).length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`studio-filter-btn ${studioFilter === 'photo' ? 'active' : ''}`}
+                    onClick={() => setStudioFilter('photo')}
+                  >
+                    <span>📷 Photo Studio</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`studio-filter-btn ${studioFilter === 'pdf' ? 'active' : ''}`}
+                    onClick={() => setStudioFilter('pdf')}
+                  >
+                    <span>📄 PDF Studio</span>
+                  </button>
+                </div>
 
-            {loading ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', color: '#94a3b8' }}>
-                <div style={{ fontSize: '32px', marginBottom: '10px' }}>⏳</div>
-                <p>Loading Tools & AI Services...</p>
-              </div>
-            ) : activeTools.length === 0 ? (
-              <div className="tools-empty-state">
-                <div style={{ fontSize: '36px', marginBottom: '8px' }}>⚡</div>
-                <h3 className="tools-empty-title" style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 6px 0' }}>
-                  No Active Tools Available
-                </h3>
-                <p className="tools-empty-desc" style={{ fontSize: '13px', margin: 0 }}>
-                  Tools configured in the Admin Panel will appear here.
-                </p>
-              </div>
-            ) : (
-              <div className="tools-overview-grid">
-                {(!toolSearchQuery.trim() || 'size reducer'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                {loading ? (
+                  <div style={{ textAlign: 'center', padding: '60px 20px', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '32px', marginBottom: '10px' }}>⏳</div>
+                    <p>Loading Tools & AI Services...</p>
+                  </div>
+                ) : activeTools.length === 0 ? (
+                  <div className="tools-empty-state">
+                    <div style={{ fontSize: '36px', marginBottom: '8px' }}>⚡</div>
+                    <h3 className="tools-empty-title" style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 6px 0' }}>
+                      No Active Tools Available
+                    </h3>
+                    <p className="tools-empty-desc" style={{ fontSize: '13px', margin: 0 }}>
+                      Tools configured in the Admin Panel will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="tools-overview-grid">
+                    {(!toolSearchQuery.trim() || 'passport size photo maker'.includes(toolSearchQuery.trim().toLowerCase())) && (
                 <div
-                  key="dynamic-size-reducer"
+                  key="passport-size-photo-maker"
                   className="tools-overview-card"
-                  onClick={() => setShowSizeReducer(true)}
-                  title="Click to open SIZE REDUCER"
+                  onClick={() => setShowPassportMaker(true)}
+                  title="Click to open PASSPORT SIZE PHOTO MAKER"
                 >
                   <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
-                    <img
-                      src="/size-reducer-banner.jpg"
-                      alt="SIZE REDUCER"
+                    <div
                       style={{
                         width: '100%',
                         height: '100%',
-                        objectFit: 'cover',
+                        minHeight: '120px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                        color: '#ffffff',
                         borderRadius: '10px',
-                        display: 'block'
+                        fontWeight: 800,
+                        fontSize: '14px',
+                        gap: '6px'
                       }}
-                    />
+                    >
+                      <span style={{ fontSize: '28px' }}>🪪</span>
+                      <span>PASSPORT PHOTO</span>
+                    </div>
                   </div>
                   <div className="tools-card-bottom-bar">
                     <div className="tools-card-icon-badge">
-                      {getToolSvgIcon({ title: 'SIZE REDUCER', category: 'Photo Studio' })}
+                      {getToolSvgIcon({ title: 'PASSPORT SIZE PHOTO MAKER', category: 'Photo Studio' })}
                     </div>
                     <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                        <h4 className="tools-card-title-text" title="SIZE REDUCER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          SIZE REDUCER
+                        <h4 className="tools-card-title-text" title="PASSPORT SIZE PHOTO MAKER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          PASSPORT SIZE PHOTO MAKER
                         </h4>
                       </div>
                     </div>
                   </div>
                 </div>
                 )}
-                {activeTools.filter(tool => !toolSearchQuery.trim() || (tool.title || '').toLowerCase().includes(toolSearchQuery.trim().toLowerCase())).map((tool, idx) => (
-                  <div
-                    key={tool._id || tool.title || idx}
-                    className="tools-overview-card"
-                    onClick={() => handleSelectTool(tool)}
-                    title={`Click to open ${tool.title} workflow`}
-                  >
-                    <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
-                      {renderToolBanner(tool, idx, currentTheme === 'dark')}
-                      {tool.fee > 0 ? (
-                        <div style={{
-                          position: 'absolute',
-                          top: '10px',
-                          right: '10px',
-                          background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                          color: '#ffffff',
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          padding: '3px 9px',
-                          borderRadius: '12px',
-                          boxShadow: '0 3px 10px rgba(217, 119, 6, 0.45)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          zIndex: 3,
-                          letterSpacing: '0.3px',
-                          border: '1px solid rgba(255,255,255,0.3)'
-                        }}>
-                          <span>₹{tool.fee}</span>
+                {(!toolSearchQuery.trim() || 'size reducer'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                      <div
+                        key="dynamic-size-reducer"
+                        className="tools-overview-card"
+                        onClick={() => setShowSizeReducer(true)}
+                        title="Click to open SIZE REDUCER"
+                      >
+                        <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
+                          <img
+                            src="/size-reducer-banner.jpg"
+                            alt="SIZE REDUCER"
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              borderRadius: '10px',
+                              display: 'block'
+                            }}
+                          />
                         </div>
-                      ) : (
-                        <div style={{
-                          position: 'absolute',
-                          top: '10px',
-                          right: '10px',
-                          background: 'rgba(16, 185, 129, 0.92)',
-                          color: '#ffffff',
-                          fontSize: '10px',
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: '10px',
-                          zIndex: 3,
-                          letterSpacing: '0.4px',
-                          border: '1px solid rgba(255,255,255,0.3)'
-                        }}>
-                          FREE
+                        <div className="tools-card-bottom-bar">
+                          <div className="tools-card-icon-badge">
+                            {getToolSvgIcon({ title: 'SIZE REDUCER', category: 'Photo Studio' })}
+                          </div>
+                          <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                              <h4 className="tools-card-title-text" title="SIZE REDUCER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                SIZE REDUCER
+                              </h4>
+                            </div>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                    <div className="tools-card-bottom-bar">
-                      <div className="tools-card-icon-badge">
-                        {getToolSvgIcon(tool)}
                       </div>
-                      <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                          <h4 className="tools-card-title-text" title={tool.title} style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {tool.title}
-                          </h4>
+                    )}
+                    {activeTools.filter(tool => !toolSearchQuery.trim() || (tool.title || '').toLowerCase().includes(toolSearchQuery.trim().toLowerCase())).map((tool, idx) => (
+                      <div
+                        key={tool._id || tool.title || idx}
+                        className="tools-overview-card"
+                        onClick={() => handleSelectTool(tool)}
+                        title={`Click to open ${tool.title} workflow`}
+                      >
+                        <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
+                          {renderToolBanner(tool, idx, currentTheme === 'dark')}
                           {tool.fee > 0 ? (
-                            <span style={{
+                            <div style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                              color: '#ffffff',
                               fontSize: '11px',
                               fontWeight: 800,
-                              background: '#fef3c7',
-                              color: '#b45309',
-                              border: '1px solid #fde68a',
-                              padding: '2px 7px',
-                              borderRadius: '6px',
-                              whiteSpace: 'nowrap',
-                              flexShrink: 0
+                              padding: '3px 9px',
+                              borderRadius: '12px',
+                              boxShadow: '0 3px 10px rgba(217, 119, 6, 0.45)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              zIndex: 3,
+                              letterSpacing: '0.3px',
+                              border: '1px solid rgba(255,255,255,0.3)'
                             }}>
-                              ₹{tool.fee}
-                            </span>
+                              <span>₹{tool.fee}</span>
+                            </div>
                           ) : (
-                            <span style={{
+                            <div style={{
+                              position: 'absolute',
+                              top: '10px',
+                              right: '10px',
+                              background: 'rgba(16, 185, 129, 0.92)',
+                              color: '#ffffff',
                               fontSize: '10px',
-                              fontWeight: 700,
-                              background: '#ecfdf5',
-                              color: '#059669',
-                              border: '1px solid #a7f3d0',
-                              padding: '1px 6px',
-                              borderRadius: '6px',
-                              whiteSpace: 'nowrap',
-                              flexShrink: 0
+                              fontWeight: 800,
+                              padding: '2px 8px',
+                              borderRadius: '10px',
+                              zIndex: 3,
+                              letterSpacing: '0.4px',
+                              border: '1px solid rgba(255,255,255,0.3)'
                             }}>
                               FREE
-                            </span>
+                            </div>
                           )}
                         </div>
-                        <span className="tools-card-accent-line" />
+                        <div className="tools-card-bottom-bar">
+                          <div className="tools-card-icon-badge">
+                            {getToolSvgIcon(tool)}
+                          </div>
+                          <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                              <h4 className="tools-card-title-text" title={tool.title} style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {tool.title}
+                              </h4>
+                              {tool.fee > 0 ? (
+                                <span style={{
+                                  fontSize: '11px',
+                                  fontWeight: 800,
+                                  background: '#fef3c7',
+                                  color: '#b45309',
+                                  border: '1px solid #fde68a',
+                                  padding: '2px 7px',
+                                  borderRadius: '6px',
+                                  whiteSpace: 'nowrap',
+                                  flexShrink: 0
+                                }}>
+                                  ₹{tool.fee}
+                                </span>
+                              ) : (
+                                <span style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  background: '#ecfdf5',
+                                  color: '#059669',
+                                  border: '1px solid #a7f3d0',
+                                  padding: '1px 6px',
+                                  borderRadius: '6px',
+                                  whiteSpace: 'nowrap',
+                                  flexShrink: 0
+                                }}>
+                                  FREE
+                                </span>
+                              )}
+                            </div>
+                            <span className="tools-card-accent-line" />
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             )}
-          </div>
-        )}
 
-        {/* =========================================================================
+            {/* =========================================================================
             STEP 2: UPLOAD (Validate file type and size)
             ========================================================================= */}
-        {currentStep === 2 && (
-          <div className="workflow-step-view">
-            <div className="workflow-card-box">
-              <div className="workflow-box-header">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-                  {selectedTool?.fee > 0 ? (
-                    <span style={{ background: '#fef3c7', color: '#b45309', fontWeight: 800, fontSize: '12px', padding: '3px 10px', borderRadius: '8px', border: '1px solid #fde68a', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      ⚡ Service Fee: <strong>₹{selectedTool.fee.toFixed(2)}</strong>
-                    </span>
-                  ) : (
-                    <span style={{ background: '#ecfdf5', color: '#059669', fontWeight: 700, fontSize: '11.5px', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
-                      Free Tool
-                    </span>
-                  )}
-                </div>
-                <h2 className="workflow-box-title">Upload Input Document / Photo</h2>
-                <p className="workflow-box-desc">
-                  Select your original PDF document or image file. The system will automatically validate file type and size.
-                </p>
-              </div>
-
-              {/* Upload Dropzone */}
-              <div
-                className={`workflow-dropzone ${fileError ? 'has-error' : ''} ${uploadedFile ? 'has-file' : ''}`}
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                    handleFileUpload(e.dataTransfer.files[0]);
-                  }
-                }}
-              >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  style={{ display: 'none' }}
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      handleFileUpload(e.target.files[0]);
-                    }
-                  }}
-                />
-
-                {!uploadedFile ? (
-                  <div className="dropzone-content-empty">
-                    <div className="dropzone-cloud-icon">☁️</div>
-                    <h3 className="dropzone-main-text">Drag & Drop file here, or <span className="browse-link">browse</span></h3>
-                    <p className="dropzone-hint-text">
-                      Supported formats: <strong>PDF, JPG, PNG, WEBP</strong> • Maximum size: <strong>20 MB</strong>
-                    </p>
-                  </div>
-                ) : (
-                  <div className="dropzone-content-selected">
-                    <div className="file-preview-pill">
-                      {filePreviewUrl && !uploadedFile?.name?.toLowerCase().endsWith('.pdf') ? (
-                        <img src={filePreviewUrl} alt="Preview" className="uploaded-thumb-img" />
+            {currentStep === 2 && (
+              <div className="workflow-step-view">
+                <div className="workflow-card-box">
+                  <div className="workflow-box-header">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                      {selectedTool?.fee > 0 ? (
+                        <span style={{ background: '#fef3c7', color: '#b45309', fontWeight: 800, fontSize: '12px', padding: '3px 10px', borderRadius: '8px', border: '1px solid #fde68a', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          ⚡ Service Fee: <strong>₹{selectedTool.fee.toFixed(2)}</strong>
+                        </span>
                       ) : (
-                        <div className="uploaded-pdf-icon">📄</div>
-                      )}
-                      <div className="uploaded-meta-info">
-                        <div className="uploaded-file-name">{uploadedFile.name}</div>
-                        <div className="uploaded-file-size">
-                          {(uploadedFile.size / 1024).toFixed(1)} KB • Validated
-                        </div>
-                      </div>
-                      <span className="file-valid-badge">✅ Valid</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="replace-file-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setUploadedFile(null);
-                        setFilePreviewUrl('');
-                      }}
-                    >
-                      Change File
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Error Notice */}
-              {fileError && (
-                <div className="workflow-error-alert">
-                  <span className="error-icon">⚠️</span>
-                  <span>{fileError}</span>
-                </div>
-              )}
-
-              {/* Navigation buttons */}
-              <div className="workflow-actions-row">
-                <button
-                  type="button"
-                  className="workflow-secondary-btn"
-                  onClick={() => setCurrentStep(1)}
-                >
-                  ← Back to Dashboard
-                </button>
-                <button
-                  type="button"
-                  className={`workflow-primary-btn ${!uploadedFile ? 'disabled' : ''}`}
-                  disabled={!uploadedFile}
-                  onClick={() => {
-                    const t = (selectedTool?.title || '').toLowerCase();
-                    if (t.includes('aadhar') || t.includes('aadhaar')) {
-                      runProcessingPipeline();
-                    } else {
-                      setCurrentStep(3);
-                    }
-                  }}
-                >
-                  {((selectedTool?.title || '').toLowerCase().includes('aadhar') || (selectedTool?.title || '').toLowerCase().includes('aadhaar'))
-                    ? 'Cut Aadhaar PDF →'
-                    : 'Continue to Settings (Step 3) →'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* =========================================================================
-            STEP 3: SETTINGS (Choose preset or custom values)
-            ========================================================================= */}
-        {currentStep === 3 && (
-          <div className="workflow-step-view">
-            <div className="workflow-card-box">
-              <div className="workflow-box-header">
-                <h2 className="workflow-box-title">Choose Output Settings & Presets</h2>
-                <p className="workflow-box-desc">
-                  Select a standardized government card preset or define custom dimensions and resolution.
-                </p>
-              </div>
-
-              {/* Loaded / Transferred Document Badge */}
-              {uploadedFile && (
-                <div className="settings-active-file-pill" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '10px', background: 'rgba(234,88,12,0.12)', border: '1px solid rgba(234,88,12,0.3)', marginBottom: '16px', fontSize: '13px' }}>
-                  <span style={{ fontSize: '18px' }}>{uploadedFile.name.toLowerCase().endsWith('.pdf') ? '📄' : '🖼️'}</span>
-                    {originalPreviewUrl && ((selectedTool?.title || '').toLowerCase().includes('background') || (selectedTool?.title || '').toLowerCase().includes('passport') || (selectedTool?.title || '').toLowerCase().includes('photo')) && (
-                      <button
-                        type="button"
-                        style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid #ea580c', color: '#ea580c', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-                        onClick={() => {
-                          setCurrentStep(2);
-                          setIsCroppingActive(true);
-                        }}
-                      >
-                        ✂️ Crop & Adjust Candidate Photo
-                      </button>
-                    )}
-                  <div>
-                    <span style={{ fontWeight: 700, color: '#f97316', marginRight: '6px' }}>Active Document:</span>
-                    <strong style={{ color: '#f8fafc' }}>{uploadedFile.name}</strong>
-                    <span style={{ color: '#94a3b8', fontSize: '11px', marginLeft: '8px' }}>({(uploadedFile.size / 1024).toFixed(1)} KB)</span>
-                  </div>
-                  <span style={{ marginLeft: 'auto', background: 'rgba(34,197,94,0.2)', color: '#22c55e', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, border: '1px solid rgba(34,197,94,0.4)' }}>
-                    ✅ Ready for Processing
-                  </span>
-                </div>
-              )}
-
-                            {/* Dynamic Tool Settings Panel */}
-              {(() => {
-                const sTitle = (selectedTool?.title || '').toLowerCase();
-                const isBgRemover = sTitle.includes('background') || sTitle.includes('remove bg');
-                const isEnhancer = sTitle.includes('enhancer') || sTitle.includes('improve image');
-                const isOcr = sTitle.includes('image to text') || sTitle.includes('ocr');
-                const isPdfToHtml = sTitle.includes('html');
-                const isSignature = sTitle.includes('signature');
-
-                if (isBgRemover) {
-                  return (
-                    <div className="custom-settings-form">
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>🎨 Background Remover Settings</h4>
-                      <div className="form-grid-row">
-                        <div className="form-field-group">
-                          <label className="field-label">Replacement Background:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.bgColor || 'transparent'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, bgColor: e.target.value })}
-                          >
-                            <option value="transparent">Transparent (Alpha Channel PNG)</option>
-                            <option value="white">Pure White (#ffffff - Passport / ID Standard)</option>
-                            <option value="blue">Gov Passport Sky Blue (#2563eb)</option>
-                            <option value="red">Official Red (#dc2626)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">AI Segmentation Model:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.model || 'u2net_human_seg'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, model: e.target.value })}
-                          >
-                            <option value="u2net_human_seg">🌟 Portrait & Human AI (Ultra Fast & Studio Clean - Recommended)</option>
-                            <option value="u2net">⚡ General Precision AI (u2net - Products & Objects)</option>
-                            <option value="bria-rmbg">💎 Ultra High-Res AI (BRIA RMBG - Heavy CPU / Multi-Core)</option>
-                            <option value="u2netp">🚀 Fast Draft AI (u2netp - Super Quick)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Output DPI / Resolution:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.dpi}
-                            onChange={(e) => setCustomSettings({ ...customSettings, dpi: e.target.value })}
-                          >
-                            <option value="150">150 DPI (Web & Screen)</option>
-                            <option value="300">300 DPI (High Quality Print)</option>
-                            <option value="600">600 DPI (Ultra HD Master)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Output Format:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.format}
-                            onChange={(e) => setCustomSettings({ ...customSettings, format: e.target.value })}
-                          >
-                            <option value="png">Lossless PNG (.png)</option>
-                            <option value="jpg">Standard JPEG (.jpg)</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (isEnhancer) {
-                  const isAdv = sTitle.includes('advanced');
-                  return (
-                    <div className="custom-settings-form">
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>✨ AI Image Enhancement Settings</h4>
-                      <div className="form-grid-row">
-                        <div className="form-field-group">
-                          <label className="field-label">Enhancement Engine Level:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.enhanceLevel || (isAdv ? 'advanced' : 'standard')}
-                            onChange={(e) => setCustomSettings({ ...customSettings, enhanceLevel: e.target.value })}
-                          >
-                            <option value="standard">Standard Contrast Enhancement (Fast)</option>
-                            <option value="advanced">Advanced AI Neural Clarity (CLAHE + Sharpness)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Super Resolution / Upscale:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.upscaleFactor || '1'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, upscaleFactor: e.target.value })}
-                          >
-                            <option value="1">1x (Original Pixel Dimensions)</option>
-                            <option value="2">2x Super-Resolution (Double HD Dimensions)</option>
-                            <option value="4">4x Ultra-HD 4K (Quadruple Dimensions)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Brightness Factor:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.brightness || '1.0'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, brightness: e.target.value })}
-                          >
-                            <option value="0.8">0.8x (Dim / Anti-Glare)</option>
-                            <option value="1.0">1.0x (Original Lighting)</option>
-                            <option value="1.2">1.2x (Brighten Dark Photo)</option>
-                            <option value="1.4">1.4x (High Brightness Boost)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Contrast & Sharpness:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.contrast || '1.0'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, contrast: e.target.value })}
-                          >
-                            <option value="1.0">1.0x (Standard Contrast)</option>
-                            <option value="1.3">1.3x (Vivid & Clear Text)</option>
-                            <option value="1.6">1.6x (Deep Shadow & Sharp Highlights)</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (isOcr) {
-                  return (
-                    <div className="custom-settings-form">
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>🔍 OCR Language & Scan Extraction Settings</h4>
-                      <div className="form-grid-row">
-                        <div className="form-field-group">
-                          <label className="field-label">Document Language:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.languages || 'en,hi'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, languages: e.target.value })}
-                          >
-                            <option value="en,hi">English + Hindi (Official Indian IDs)</option>
-                            <option value="en">English Only</option>
-                            <option value="en,ta">English + Tamil (தமிழ்)</option>
-                            <option value="en,te">English + Telugu (తెలుగు)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Image Preprocessing Filter:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.preprocess || 'standard'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, preprocess: e.target.value })}
-                          >
-                            <option value="standard">Standard (Original Quality)</option>
-                            <option value="high_contrast">High Contrast (Enhance Faint Stamp/Ink)</option>
-                            <option value="grayscale">Grayscale Normalized (Remove Color Glare)</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (isPdfToHtml) {
-                  return (
-                    <div className="custom-settings-form">
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>🌐 PDF to HTML Formatting & Layout</h4>
-                      <div className="form-grid-row">
-                        <div className="form-field-group">
-                          <label className="field-label">Page Selection:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.pageRange || 'all'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, pageRange: e.target.value })}
-                          >
-                            <option value="all">All Document Pages</option>
-                            <option value="1">First Page Only (Card Summary)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">HTML Theme / Styling:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.theme || 'clean'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, theme: e.target.value })}
-                          >
-                            <option value="clean">Clean Modern (Responsive Slate/Orange)</option>
-                            <option value="compact">Compact Dense (Direct Print Optimized)</option>
-                            <option value="dark">Dark Mode (High Contrast Dark Slate)</option>
-                          </select>
-                        </div>
-                        <div className="form-field-group">
-                          <label className="field-label">Base Font Size:</label>
-                          <select
-                            className="field-select-input"
-                            value={customSettings.fontSize || 'medium'}
-                            onChange={(e) => setCustomSettings({ ...customSettings, fontSize: e.target.value })}
-                          >
-                            <option value="small">Small (12px / Compact)</option>
-                            <option value="medium">Medium (14px / Standard)</option>
-                            <option value="large">Large (16px / High Readability)</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                if (isSignature) {
-                  return (
-                    <div className="custom-settings-form">
-                      <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', color: '#f97316' }}>🔏 Digital Signature Validation Settings</h4>
-                      <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#94a3b8' }}>
-                        Verifies cryptographically signed PKI structures, byte ranges, certificates, signers, timestamps, and integrity status directly inside your PDF.
-                      </p>
-                      <div className="form-field-group">
-                        <label className="field-label">Validation Scope:</label>
-                        <select className="field-select-input" disabled value="full">
-                          <option value="full">Full Cryptographic PKCS#7 / Adobe PPKMS Validation</option>
-                        </select>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <>
-                    {/* Mode Toggle */}
-                    <div className="settings-mode-toggle">
-                      <button
-                        type="button"
-                        className={`settings-toggle-btn ${!isCustomMode ? 'active' : ''}`}
-                        onClick={() => setIsCustomMode(false)}
-                      >
-                        ⚡ Standard Presets (Recommended)
-                      </button>
-                      <button
-                        type="button"
-                        className={`settings-toggle-btn ${isCustomMode ? 'active' : ''}`}
-                        onClick={() => setIsCustomMode(true)}
-                      >
-                        🛠️ Custom Dimensions & Layout
-                      </button>
-                    </div>
-
-                    {/* Presets Grid */}
-                    {!isCustomMode ? (
-                      <div className="presets-select-grid">
-                        {PRESETS.map((p) => {
-                          const isSelected = selectedPreset === p.id;
-                          return (
-                            <div
-                              key={p.id}
-                              className={`preset-card ${isSelected ? 'selected' : ''}`}
-                              onClick={() => setSelectedPreset(p.id)}
-                            >
-                              <div className="preset-radio-indicator">
-                                <span className={`radio-dot ${isSelected ? 'checked' : ''}`} />
-                              </div>
-                              <div className="preset-card-body">
-                                <h4 className="preset-card-title">{p.name}</h4>
-                                <p className="preset-card-desc">{p.desc}</p>
-                                <span className="preset-card-tag">{p.widthMm} × {p.heightMm} mm @ {p.dpi} DPI</span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      /* Custom Dimensions Panel */
-                      <div className="custom-settings-form">
-                        <div className="form-grid-row">
-                          <div className="form-field-group">
-                            <label className="field-label">Width (mm):</label>
-                            <input
-                              type="number"
-                              className="field-text-input"
-                              value={customSettings.widthMm}
-                              onChange={(e) => setCustomSettings({ ...customSettings, widthMm: e.target.value })}
-                              step="0.1"
-                            />
-                          </div>
-                          <div className="form-field-group">
-                            <label className="field-label">Height (mm):</label>
-                            <input
-                              type="number"
-                              className="field-text-input"
-                              value={customSettings.heightMm}
-                              onChange={(e) => setCustomSettings({ ...customSettings, heightMm: e.target.value })}
-                              step="0.1"
-                            />
-                          </div>
-                          <div className="form-field-group">
-                            <label className="field-label">Resolution / DPI:</label>
-                            <select
-                              className="field-select-input"
-                              value={customSettings.dpi}
-                              onChange={(e) => setCustomSettings({ ...customSettings, dpi: e.target.value })}
-                            >
-                              <option value="150">150 DPI (Fast / Web)</option>
-                              <option value="200">200 DPI (Gov Portals)</option>
-                              <option value="300">300 DPI (High Quality Print)</option>
-                              <option value="600">600 DPI (Ultra HD Master)</option>
-                            </select>
-                          </div>
-                          <div className="form-field-group">
-                            <label className="field-label">Layout Arrangement:</label>
-                            <select
-                              className="field-select-input"
-                              value={customSettings.layoutMode || 'single'}
-                              onChange={(e) => setCustomSettings({ ...customSettings, layoutMode: e.target.value })}
-                            >
-                              <option value="single">Single Card Page (Standard)</option>
-                              <option value="a4_multi_4">A4 Sheet (4 Cards Printable Grid with Alignment Marks)</option>
-                            </select>
-                          </div>
-                          <div className="form-field-group">
-                            <label className="field-label">Output Format:</label>
-                            <select
-                              className="field-select-input"
-                              value={customSettings.format}
-                              onChange={(e) => setCustomSettings({ ...customSettings, format: e.target.value })}
-                            >
-                              <option value="pdf">PDF Document (.pdf)</option>
-                              <option value="png">Lossless PNG (.png)</option>
-                              <option value="jpg">Standard JPEG (.jpg)</option>
-                            </select>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-
-              {/* Navigation buttons */}
-              <div className="workflow-actions-row">
-                <button
-                  type="button"
-                  className="workflow-secondary-btn"
-                  onClick={() => setCurrentStep(2)}
-                >
-                  ← Back to Upload
-                </button>
-                <button
-                  type="button"
-                  className="workflow-primary-btn"
-                  onClick={runProcessingPipeline}
-                >
-                  {selectedTool?.fee > 0 ? `Proceed to Process (Fee: ₹${selectedTool.fee}) →` : 'Proceed to Process (Step 4) →'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* =========================================================================
-            STEP 4: PROCESS (Show progress and errors)
-            ========================================================================= */}
-        {currentStep === 4 && (
-          <div className="workflow-step-view">
-            <div className="workflow-card-box">
-              <div className="workflow-box-header">
-                <h2 className="workflow-box-title">Processing Document with AI</h2>
-                <p className="workflow-box-desc">
-                  Executing automated cropping, edge detection, and DPI formatting pipeline.
-                </p>
-              </div>
-
-              {/* Live Progress Card */}
-              <div className="workflow-process-card">
-                <div className="process-radar-orb">
-                  <div className="radar-circle" />
-                  <div className="radar-sweep" />
-                  <span className="radar-icon">⚡</span>
-                </div>
-
-                <div className="process-stage-status">{processStage}</div>
-
-                {/* Progress Bar */}
-                <div className="process-progress-bar-wrap">
-                  <div
-                    className="process-progress-bar-fill"
-                    style={{ width: `${processProgress}%` }}
-                  />
-                </div>
-                <div className="process-percent-text">{processProgress}% Completed</div>
-
-                {/* Error handling if failed */}
-                {processError && (
-                  <div className="workflow-error-alert" style={{ marginTop: '20px' }}>
-                    <span className="error-icon">❌</span>
-                    <span>{processError}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Actions */}
-              <div className="workflow-actions-row">
-                {processError && (
-                  <button
-                    type="button"
-                    className="workflow-primary-btn"
-                    onClick={runProcessingPipeline}
-                  >
-                    🔄 Retry Processing
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="workflow-secondary-btn"
-                  onClick={() => setCurrentStep(3)}
-                >
-                  ← Back to Settings
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* =========================================================================
-            STEP 5: PREVIEW (Check output size/dimensions)
-            ========================================================================= */}
-        {currentStep === 5 && (
-          <div className="workflow-step-view">
-            <div className="workflow-card-box">
-              <div className="workflow-box-header">
-                <h2 className="workflow-box-title">Output Preview & Dimensions Verification</h2>
-                <p className="workflow-box-desc">
-                  Inspect the processed document output, boundary lines, and verified print dimensions.
-                </p>
-              </div>
-
-              {((selectedTool?.title || '').toLowerCase().includes('aadhar') || (selectedTool?.title || '').toLowerCase().includes('aadhaar')) && (
-                <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', justifyContent: 'center' }}>
-                  <button
-                    type="button"
-                    onClick={() => setAadhaarViewMode('portrait')}
-                    style={{
-                      padding: '8px 18px',
-                      borderRadius: '8px',
-                      border: aadhaarViewMode === 'portrait' ? '2px solid #ea580c' : '1px solid #cbd5e1',
-                      background: aadhaarViewMode === 'portrait' ? '#ea580c' : '#ffffff',
-                      color: aadhaarViewMode === 'portrait' ? '#ffffff' : '#0f172a',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Portrait (Combined)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAadhaarViewMode('landscape')}
-                    style={{
-                      padding: '8px 18px',
-                      borderRadius: '8px',
-                      border: aadhaarViewMode === 'landscape' ? '2px solid #ea580c' : '1px solid #cbd5e1',
-                      background: aadhaarViewMode === 'landscape' ? '#ea580c' : '#ffffff',
-                      color: aadhaarViewMode === 'landscape' ? '#ffffff' : '#0f172a',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Landscape (Front &amp; Back)
-                  </button>
-                </div>
-              )}
-
-              {/* Interactive Preview Canvas */}
-              <div className="preview-canvas-card">
-                <div className="preview-canvas-box">
-                  <div className={`preview-crop-overlay ${(outputResult?.dimensions?.heightMm && outputResult?.dimensions?.widthMm && outputResult.dimensions.heightMm > outputResult.dimensions.widthMm) || (selectedPreset && (selectedPreset.includes('passport') || selectedPreset.includes('photo'))) ? 'is-portrait' : ''}`}>
-                    <span className="crop-corner top-left" />
-                    <span className="crop-corner top-right" />
-                    <span className="crop-corner bottom-left" />
-                    <span className="crop-corner bottom-right" />
-                    {outputResult?.signatureValidation ? (
-                      /* Digital Signature Validation Result */
-                      <div style={{ padding: '16px', textAlign: 'left', overflowY: 'auto', maxHeight: '260px' }}>
-                        <div style={{
-                          display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px',
-                          padding: '10px 14px', borderRadius: '10px',
-                          background: outputResult.signatureValidation.isDigitallySigned ? 'rgba(34,197,94,0.1)' : 'rgba(234,88,12,0.1)',
-                          border: `1px solid ${outputResult.signatureValidation.isDigitallySigned ? 'rgba(34,197,94,0.4)' : 'rgba(234,88,12,0.4)'}`,
-                        }}>
-                          <span style={{ fontSize: '24px' }}>{outputResult.signatureValidation.isDigitallySigned ? '✅' : '❌'}</span>
-                          <div>
-                            <div style={{ fontWeight: 800, fontSize: '14px', color: outputResult.signatureValidation.isDigitallySigned ? '#22c55e' : '#ea580c' }}>
-                              {outputResult.signatureValidation.validationStatus}
-                            </div>
-                            <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
-                              {outputResult.signatureValidation.statusMessage}
-                            </div>
-                          </div>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px', marginBottom: '12px' }}>
-                          {[
-                            ['File', outputResult.signatureValidation.fileName],
-                            ['Size', outputResult.signatureValidation.fileSize],
-                            ['Pages', outputResult.signatureValidation.pageCount],
-                            ['Signatures', outputResult.signatureValidation.signatureCount],
-                            ['Encrypted', outputResult.signatureValidation.isEncrypted ? 'Yes' : 'No'],
-                            ['Trust Level', outputResult.signatureValidation.trustLevel],
-                          ].map(([label, val]) => (
-                            <div key={label} style={{ background: 'rgba(0,0,0,0.04)', padding: '6px 10px', borderRadius: '6px' }}>
-                              <span style={{ color: '#94a3b8', display: 'block', fontSize: '10px', textTransform: 'uppercase', fontWeight: 700 }}>{label}</span>
-                              <span style={{ fontWeight: 600, fontSize: '12px' }}>{String(val ?? '—')}</span>
-                            </div>
-                          ))}
-                        </div>
-                        {outputResult.signatureValidation.signatures?.map((sig, i) => (
-                          <div key={i} style={{ marginBottom: '10px', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.3)', fontSize: '12px' }}>
-                            <div style={{ fontWeight: 700, marginBottom: '6px', color: '#f97316' }}>Signature #{sig.index} — {sig.certLevel}</div>
-                            {[['Signer', sig.signerName], ['Reason', sig.reason], ['Location', sig.location], ['Signed On', sig.signingTime], ['Valid Structure', sig.structureValid ? '✅ Yes' : '⚠️ Incomplete']].map(([l, v]) => (
-                              <div key={l} style={{ display: 'flex', gap: '6px', marginBottom: '3px' }}>
-                                <span style={{ color: '#94a3b8', minWidth: '80px' }}>{l}:</span>
-                                <span style={{ fontWeight: 600 }}>{v || '—'}</span>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                        <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '10px', fontStyle: 'italic', lineHeight: 1.5 }}>
-                          SHA-256: {outputResult.signatureValidation.fingerprint?.slice(0, 32)}...
-                        </div>
-                      </div>
-                    ) : outputResult?.extractedText ? (
-                      <div className="preview-ocr-text-box" style={{ padding: '16px', background: 'rgba(0,0,0,0.03)', borderRadius: '8px', maxHeight: '220px', overflowY: 'auto', fontFamily: 'monospace', fontSize: '13px', textAlign: 'left', whiteSpace: 'pre-wrap', color: 'inherit' }}>
-                        <div style={{ fontWeight: 'bold', marginBottom: '8px', color: '#ea580c' }}>Extracted Text:</div>
-                        {outputResult.extractedText}
-                      </div>
-                    ) : outputResult?.htmlContent ? (
-                      <div style={{ padding: '16px', background: '#fff', borderRadius: '8px', maxHeight: '220px', overflowY: 'auto', textAlign: 'left' }} dangerouslySetInnerHTML={{ __html: outputResult.htmlContent }} />
-                    ) : (outputResult?.outputUrl && (
-                        outputResult.outputUrl.endsWith('.png') ||
-                        outputResult.outputUrl.endsWith('.jpg') ||
-                        outputResult.outputUrl.endsWith('.jpeg') ||
-                        outputResult.outputUrl.startsWith('data:image')
-                      )) ? (
-                      <img
-                        src={outputResult.outputUrl.startsWith('http') || outputResult.outputUrl.startsWith('/api')
-                          ? `${API_URL.replace('/api', '')}${outputResult.outputUrl.startsWith('/') ? '' : '/'}${outputResult.outputUrl}`
-                          : outputResult.outputUrl}
-                        alt="Output Preview"
-                        className="preview-document-img"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                      />
-                    ) : (filePreviewUrl && !uploadedFile?.name?.toLowerCase().endsWith('.pdf')) ? (
-                      <img src={filePreviewUrl} alt="Output Preview" className="preview-document-img" />
-                    ) : (
-                      <div className="preview-placeholder-doc">
-                        <div className="placeholder-header-strip" />
-                        <div className="placeholder-photo-box" />
-                        <div className="placeholder-text-lines">
-                          <div className="pl-line" style={{ width: '80%' }} />
-                          <div className="pl-line" style={{ width: '60%' }} />
-                          <div className="pl-line" style={{ width: '90%' }} />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Dimensions Metadata Bar */}
-                <div className="dimensions-meta-grid">
-                  <div className="dim-meta-item">
-                    <span className="dim-label">Physical Size</span>
-                    <span className="dim-val">{outputResult?.dimensions?.widthMm || '85.6'} × {outputResult?.dimensions?.heightMm || '54.0'} mm</span>
-                  </div>
-                  <div className="dim-meta-item">
-                    <span className="dim-label">Pixel Dimension</span>
-                    <span className="dim-val">{outputResult?.dimensions?.widthPx || '1011'} × {outputResult?.dimensions?.heightPx || '638'} px</span>
-                  </div>
-                  <div className="dim-meta-item">
-                    <span className="dim-label">Resolution</span>
-                    <span className="dim-val">{outputResult?.dimensions?.dpi || '300'} DPI Print Ready</span>
-                  </div>
-                  <div className="dim-meta-item">
-                    <span className="dim-label">Status</span>
-                    <span className="dim-val" style={{ color: '#22c55e' }}>✅ Verified</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Navigation buttons */}
-              <div className="workflow-actions-row">
-                <button
-                  type="button"
-                  className="workflow-secondary-btn"
-                  onClick={() => setCurrentStep(3)}
-                >
-                  ← Adjust Settings
-                </button>
-                <button
-                  type="button"
-                  className="workflow-primary-btn"
-                  onClick={() => setCurrentStep(6)}
-                >
-                  Proceed to Export →
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* =========================================================================
-            STEP 6: EXPORT (Download, print or next tool)
-            ========================================================================= */}
-        {currentStep === 6 && (
-          <div className="workflow-step-view">
-            <div className="workflow-card-box">
-              <div className="workflow-box-header" style={{ textAlign: 'center' }}>
-                <h2 className="workflow-box-title" style={{ color: '#22c55e' }}>
-                  🎉 Ready for Export!
-                </h2>
-                <p className="workflow-box-desc">
-                  Your document has been successfully processed, cropped, and verified.
-                </p>
-                {outputResult?.feeDeducted > 0 && (
-                  <div style={{
-                    margin: '14px auto 0',
-                    maxWidth: '480px',
-                    padding: '8px 16px',
-                    background: 'rgba(234, 88, 12, 0.08)',
-                    border: '1px solid rgba(234, 88, 12, 0.25)',
-                    borderRadius: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    color: '#c2410c',
-                    fontSize: '13px',
-                    fontWeight: '600'
-                  }}>
-                    <span>💳</span>
-                    <span>
-                      Fee of ₹{Number(outputResult.feeDeducted).toFixed(2)} deducted from wallet
-                      {typeof outputResult.newBalance === 'number' && (
-                        <span style={{ fontWeight: 'normal', marginLeft: '6px', opacity: 0.9 }}>
-                          (New Balance: ₹{Number(outputResult.newBalance).toFixed(2)})
+                        <span style={{ background: '#ecfdf5', color: '#059669', fontWeight: 700, fontSize: '11.5px', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
+                          Free Tool
                         </span>
                       )}
-                    </span>
+                    </div>
+                    <h2 className="workflow-box-title">Upload Input Document / Photo</h2>
+                    <p className="workflow-box-desc">
+                      Select your original PDF document or image file. The system will automatically validate file type and size.
+                    </p>
                   </div>
-                )}
-              </div>
 
-              {/* Export Actions Grid */}
-              <div className="export-action-grid">
-                {/* 1. Download */}
-                <div className="export-action-card" onClick={handleDownloadOutput}>
-                  <div className="export-card-icon-wrap" style={{ background: 'rgba(34,197,94,0.15)', borderColor: '#22c55e' }}>
-                    <span style={{ fontSize: '24px' }}>📥</span>
+                  {/* Upload Dropzone */}
+                  <div
+                    className={`workflow-dropzone ${fileError ? 'has-error' : ''} ${uploadedFile ? 'has-file' : ''}`}
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                        handleFileUpload(e.dataTransfer.files[0]);
+                      }
+                    }}
+                  >
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      style={{ display: 'none' }}
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          handleFileUpload(e.target.files[0]);
+                        }
+                      }}
+                    />
+
+                    {!uploadedFile ? (
+                      <div className="dropzone-content-empty">
+                        <div className="dropzone-cloud-icon">☁️</div>
+                        <h3 className="dropzone-main-text">Drag & Drop file here, or <span className="browse-link">browse</span></h3>
+                        <p className="dropzone-hint-text">
+                          Supported formats: <strong>PDF, JPG, PNG, WEBP</strong> • Maximum size: <strong>20 MB</strong>
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="dropzone-content-selected">
+                        <div className="file-preview-pill">
+                          {filePreviewUrl && !uploadedFile?.name?.toLowerCase().endsWith('.pdf') ? (
+                            <img src={filePreviewUrl} alt="Preview" className="uploaded-thumb-img" />
+                          ) : (
+                            <div className="uploaded-pdf-icon">📄</div>
+                          )}
+                          <div className="uploaded-meta-info">
+                            <div className="uploaded-file-name">{uploadedFile.name}</div>
+                            <div className="uploaded-file-size">
+                              {(uploadedFile.size / 1024).toFixed(1)} KB • Validated
+                            </div>
+                          </div>
+                          <span className="file-valid-badge">✅ Valid</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="replace-file-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setUploadedFile(null);
+                            setFilePreviewUrl('');
+                          }}
+                        >
+                          Change File
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <h3 className="export-card-title">Download Output</h3>
-                  <p className="export-card-desc">Download high-resolution print-ready file (.PDF / .PNG)</p>
-                  <button type="button" className="export-card-btn green">Download File</button>
+
+                  {/* Error Notice */}
+                  {fileError && (
+                    <div className="workflow-error-alert">
+                      <span className="error-icon">⚠️</span>
+                      <span>{fileError}</span>
+                    </div>
+                  )}
+
+                  {/* Navigation buttons */}
+                  <div className="workflow-actions-row">
+                    <button
+                      type="button"
+                      className="workflow-secondary-btn"
+                      onClick={() => setCurrentStep(1)}
+                    >
+                      ← Back to Dashboard
+                    </button>
+                    <button
+                      type="button"
+                      className={`workflow-primary-btn ${!uploadedFile ? 'disabled' : ''}`}
+                      disabled={!uploadedFile}
+                      onClick={() => runProcessingPipeline()}
+                    >
+                      {((selectedTool?.title || '').toLowerCase().includes('aadhar') || (selectedTool?.title || '').toLowerCase().includes('aadhaar'))
+                        ? 'Cut Aadhaar PDF →'
+                        : 'Process & Preview →'}
+                    </button>
+                  </div>
                 </div>
+              </div>
+            )}
 
-                {/* 2. Print */}
-                <div className="export-action-card" onClick={handlePrintOutput}>
-                  <div className="export-card-icon-wrap" style={{ background: 'rgba(56,189,248,0.15)', borderColor: '#38bdf8' }}>
-                    <span style={{ fontSize: '24px' }}>🖨️</span>
+            {/* =========================================================================
+            STEP 3: SETTINGS (Choose preset or custom values)
+            ========================================================================= */}
+            {currentStep === 3 && (
+              <div className="workflow-step-view">
+                <div className="workflow-card-box">
+                  <div className="workflow-box-header">
+                    <h2 className="workflow-box-title">Choose Output Settings & Presets</h2>
+                    <p className="workflow-box-desc">
+                      Select a standardized government card preset or define custom dimensions and resolution.
+                    </p>
                   </div>
-                  <h3 className="export-card-title">Direct Print</h3>
-                  <p className="export-card-desc">Send directly to your connected printer with 1:1 scale</p>
-                  <button type="button" className="export-card-btn blue">Print Now</button>
-                </div>
 
-                {/* 3. Send to Next Tool */}
-                <div className="export-action-card" onClick={handleSendToTool}>
-                  <div className="export-card-icon-wrap" style={{ background: 'rgba(168,85,247,0.15)', borderColor: '#a855f7' }}>
-                    <span style={{ fontSize: '24px' }}>🔄</span>
+                  {/* Loaded / Transferred Document Badge */}
+                  {uploadedFile && (
+                    <div className="settings-active-file-pill" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '10px', background: 'rgba(234,88,12,0.12)', border: '1px solid rgba(234,88,12,0.3)', marginBottom: '16px', fontSize: '13px' }}>
+                      <span style={{ fontSize: '18px' }}>{uploadedFile.name.toLowerCase().endsWith('.pdf') ? '📄' : '🖼️'}</span>
+                      {originalPreviewUrl && ((selectedTool?.title || '').toLowerCase().includes('background') || (selectedTool?.title || '').toLowerCase().includes('passport') || (selectedTool?.title || '').toLowerCase().includes('photo')) && (
+                        <button
+                          type="button"
+                          style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid #ea580c', color: '#ea580c', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                          onClick={() => {
+                            setCurrentStep(2);
+                            setIsCroppingActive(true);
+                          }}
+                        >
+                          ✂️ Crop & Adjust Candidate Photo
+                        </button>
+                      )}
+                      <div>
+                        <span style={{ fontWeight: 700, color: '#f97316', marginRight: '6px' }}>Active Document:</span>
+                        <strong style={{ color: '#f8fafc' }}>{uploadedFile.name}</strong>
+                        <span style={{ color: '#94a3b8', fontSize: '11px', marginLeft: '8px' }}>({(uploadedFile.size / 1024).toFixed(1)} KB)</span>
+                      </div>
+                      <span style={{ marginLeft: 'auto', background: 'rgba(34,197,94,0.2)', color: '#22c55e', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, border: '1px solid rgba(34,197,94,0.4)' }}>
+                        ✅ Ready for Processing
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Dynamic Tool Settings Panel */}
+                  {(() => {
+                    const sTitle = (selectedTool?.title || '').toLowerCase();
+                    const isBgRemover = sTitle.includes('background') || sTitle.includes('remove bg');
+                    const isEnhancer = sTitle.includes('enhancer') || sTitle.includes('improve image');
+                    const isOcr = sTitle.includes('image to text') || sTitle.includes('ocr');
+                    const isPdfToHtml = sTitle.includes('html');
+                    const isSignature = sTitle.includes('signature');
+
+                    if (isBgRemover) {
+                      return (
+                        <div className="custom-settings-form">
+                          <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>🎨 Background Remover Settings</h4>
+                          <div className="form-grid-row">
+                            <div className="form-field-group">
+                              <label className="field-label">Replacement Background:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.bgColor || 'transparent'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, bgColor: e.target.value })}
+                              >
+                                <option value="transparent">Transparent (Alpha Channel PNG)</option>
+                                <option value="white">Pure White (#ffffff - Passport / ID Standard)</option>
+                                <option value="blue">Gov Passport Sky Blue (#2563eb)</option>
+                                <option value="red">Official Red (#dc2626)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">AI Segmentation Model:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.model || 'u2net_human_seg'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, model: e.target.value })}
+                              >
+                                <option value="u2net_human_seg">🌟 Portrait & Human AI (Ultra Fast & Studio Clean - Recommended)</option>
+                                <option value="u2net">⚡ General Precision AI (u2net - Products & Objects)</option>
+                                <option value="bria-rmbg">💎 Ultra High-Res AI (BRIA RMBG - Heavy CPU / Multi-Core)</option>
+                                <option value="u2netp">🚀 Fast Draft AI (u2netp - Super Quick)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Output DPI / Resolution:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.dpi}
+                                onChange={(e) => setCustomSettings({ ...customSettings, dpi: e.target.value })}
+                              >
+                                <option value="150">150 DPI (Web & Screen)</option>
+                                <option value="300">300 DPI (High Quality Print)</option>
+                                <option value="600">600 DPI (Ultra HD Master)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Output Format:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.format}
+                                onChange={(e) => setCustomSettings({ ...customSettings, format: e.target.value })}
+                              >
+                                <option value="png">Lossless PNG (.png)</option>
+                                <option value="jpg">Standard JPEG (.jpg)</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    if (isEnhancer) {
+                      const isAdv = sTitle.includes('advanced');
+                      return (
+                        <div className="custom-settings-form">
+                          <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>✨ AI Image Enhancement Settings</h4>
+                          <div className="form-grid-row">
+                            <div className="form-field-group">
+                              <label className="field-label">Enhancement Engine Level:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.enhanceLevel || (isAdv ? 'advanced' : 'standard')}
+                                onChange={(e) => setCustomSettings({ ...customSettings, enhanceLevel: e.target.value })}
+                              >
+                                <option value="standard">Standard Contrast Enhancement (Fast)</option>
+                                <option value="advanced">Advanced AI Neural Clarity (CLAHE + Sharpness)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Super Resolution / Upscale:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.upscaleFactor || '1'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, upscaleFactor: e.target.value })}
+                              >
+                                <option value="1">1x (Original Pixel Dimensions)</option>
+                                <option value="2">2x Super-Resolution (Double HD Dimensions)</option>
+                                <option value="4">4x Ultra-HD 4K (Quadruple Dimensions)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Brightness Factor:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.brightness || '1.0'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, brightness: e.target.value })}
+                              >
+                                <option value="0.8">0.8x (Dim / Anti-Glare)</option>
+                                <option value="1.0">1.0x (Original Lighting)</option>
+                                <option value="1.2">1.2x (Brighten Dark Photo)</option>
+                                <option value="1.4">1.4x (High Brightness Boost)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Contrast & Sharpness:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.contrast || '1.0'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, contrast: e.target.value })}
+                              >
+                                <option value="1.0">1.0x (Standard Contrast)</option>
+                                <option value="1.3">1.3x (Vivid & Clear Text)</option>
+                                <option value="1.6">1.6x (Deep Shadow & Sharp Highlights)</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    if (isOcr) {
+                      return (
+                        <div className="custom-settings-form">
+                          <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>🔍 OCR Language & Scan Extraction Settings</h4>
+                          <div className="form-grid-row">
+                            <div className="form-field-group">
+                              <label className="field-label">Document Language:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.languages || 'en,hi'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, languages: e.target.value })}
+                              >
+                                <option value="en,hi">English + Hindi (Official Indian IDs)</option>
+                                <option value="en">English Only</option>
+                                <option value="en,ta">English + Tamil (தமிழ்)</option>
+                                <option value="en,te">English + Telugu (తెలుగు)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Image Preprocessing Filter:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.preprocess || 'standard'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, preprocess: e.target.value })}
+                              >
+                                <option value="standard">Standard (Original Quality)</option>
+                                <option value="high_contrast">High Contrast (Enhance Faint Stamp/Ink)</option>
+                                <option value="grayscale">Grayscale Normalized (Remove Color Glare)</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    if (isPdfToHtml) {
+                      return (
+                        <div className="custom-settings-form">
+                          <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#f97316' }}>🌐 PDF to HTML Formatting & Layout</h4>
+                          <div className="form-grid-row">
+                            <div className="form-field-group">
+                              <label className="field-label">Page Selection:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.pageRange || 'all'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, pageRange: e.target.value })}
+                              >
+                                <option value="all">All Document Pages</option>
+                                <option value="1">First Page Only (Card Summary)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">HTML Theme / Styling:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.theme || 'clean'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, theme: e.target.value })}
+                              >
+                                <option value="clean">Clean Modern (Responsive Slate/Orange)</option>
+                                <option value="compact">Compact Dense (Direct Print Optimized)</option>
+                                <option value="dark">Dark Mode (High Contrast Dark Slate)</option>
+                              </select>
+                            </div>
+                            <div className="form-field-group">
+                              <label className="field-label">Base Font Size:</label>
+                              <select
+                                className="field-select-input"
+                                value={customSettings.fontSize || 'medium'}
+                                onChange={(e) => setCustomSettings({ ...customSettings, fontSize: e.target.value })}
+                              >
+                                <option value="small">Small (12px / Compact)</option>
+                                <option value="medium">Medium (14px / Standard)</option>
+                                <option value="large">Large (16px / High Readability)</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    if (isSignature) {
+                      return (
+                        <div className="custom-settings-form">
+                          <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', color: '#f97316' }}>🔏 Digital Signature Validation Settings</h4>
+                          <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#94a3b8' }}>
+                            Verifies cryptographically signed PKI structures, byte ranges, certificates, signers, timestamps, and integrity status directly inside your PDF.
+                          </p>
+                          <div className="form-field-group">
+                            <label className="field-label">Validation Scope:</label>
+                            <select className="field-select-input" disabled value="full">
+                              <option value="full">Full Cryptographic PKCS#7 / Adobe PPKMS Validation</option>
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <>
+                        {/* Mode Toggle */}
+                        <div className="settings-mode-toggle">
+                          <button
+                            type="button"
+                            className={`settings-toggle-btn ${!isCustomMode ? 'active' : ''}`}
+                            onClick={() => setIsCustomMode(false)}
+                          >
+                            ⚡ Standard Presets (Recommended)
+                          </button>
+                          <button
+                            type="button"
+                            className={`settings-toggle-btn ${isCustomMode ? 'active' : ''}`}
+                            onClick={() => setIsCustomMode(true)}
+                          >
+                            🛠️ Custom Dimensions & Layout
+                          </button>
+                        </div>
+
+                        {/* Presets Grid */}
+                        {!isCustomMode ? (
+                          <div className="presets-select-grid">
+                            {PRESETS.map((p) => {
+                              const isSelected = selectedPreset === p.id;
+                              return (
+                                <div
+                                  key={p.id}
+                                  className={`preset-card ${isSelected ? 'selected' : ''}`}
+                                  onClick={() => setSelectedPreset(p.id)}
+                                >
+                                  <div className="preset-radio-indicator">
+                                    <span className={`radio-dot ${isSelected ? 'checked' : ''}`} />
+                                  </div>
+                                  <div className="preset-card-body">
+                                    <h4 className="preset-card-title">{p.name}</h4>
+                                    <p className="preset-card-desc">{p.desc}</p>
+                                    <span className="preset-card-tag">{p.widthMm} × {p.heightMm} mm @ {p.dpi} DPI</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          /* Custom Dimensions Panel */
+                          <div className="custom-settings-form">
+                            <div className="form-grid-row">
+                              <div className="form-field-group">
+                                <label className="field-label">Width (mm):</label>
+                                <input
+                                  type="number"
+                                  className="field-text-input"
+                                  value={customSettings.widthMm}
+                                  onChange={(e) => setCustomSettings({ ...customSettings, widthMm: e.target.value })}
+                                  step="0.1"
+                                />
+                              </div>
+                              <div className="form-field-group">
+                                <label className="field-label">Height (mm):</label>
+                                <input
+                                  type="number"
+                                  className="field-text-input"
+                                  value={customSettings.heightMm}
+                                  onChange={(e) => setCustomSettings({ ...customSettings, heightMm: e.target.value })}
+                                  step="0.1"
+                                />
+                              </div>
+                              <div className="form-field-group">
+                                <label className="field-label">Resolution / DPI:</label>
+                                <select
+                                  className="field-select-input"
+                                  value={customSettings.dpi}
+                                  onChange={(e) => setCustomSettings({ ...customSettings, dpi: e.target.value })}
+                                >
+                                  <option value="150">150 DPI (Fast / Web)</option>
+                                  <option value="200">200 DPI (Gov Portals)</option>
+                                  <option value="300">300 DPI (High Quality Print)</option>
+                                  <option value="600">600 DPI (Ultra HD Master)</option>
+                                </select>
+                              </div>
+                              <div className="form-field-group">
+                                <label className="field-label">Layout Arrangement:</label>
+                                <select
+                                  className="field-select-input"
+                                  value={customSettings.layoutMode || 'single'}
+                                  onChange={(e) => setCustomSettings({ ...customSettings, layoutMode: e.target.value })}
+                                >
+                                  <option value="single">Single Card Page (Standard)</option>
+                                  <option value="a4_multi_4">A4 Sheet (4 Cards Printable Grid with Alignment Marks)</option>
+                                </select>
+                              </div>
+                              <div className="form-field-group">
+                                <label className="field-label">Output Format:</label>
+                                <select
+                                  className="field-select-input"
+                                  value={customSettings.format}
+                                  onChange={(e) => setCustomSettings({ ...customSettings, format: e.target.value })}
+                                >
+                                  <option value="pdf">PDF Document (.pdf)</option>
+                                  <option value="png">Lossless PNG (.png)</option>
+                                  <option value="jpg">Standard JPEG (.jpg)</option>
+                                </select>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+
+                  {/* Navigation buttons */}
+                  <div className="workflow-actions-row">
+                    <button
+                      type="button"
+                      className="workflow-secondary-btn"
+                      onClick={() => setCurrentStep(2)}
+                    >
+                      ← Back to Upload
+                    </button>
+                    <button
+                      type="button"
+                      className="workflow-primary-btn"
+                      onClick={runProcessingPipeline}
+                    >
+                      {selectedTool?.fee > 0 ? `Proceed to Process (Fee: ₹${selectedTool.fee}) →` : 'Proceed to Process (Step 4) →'}
+                    </button>
                   </div>
-                  <h3 className="export-card-title">Next Tool</h3>
-                  <p className="export-card-desc">Transfer processed output directly into another tool</p>
-                  <button type="button" className="export-card-btn purple">Send to Tool</button>
                 </div>
               </div>
+            )}
 
-              {/* Bottom Footer Actions */}
-              <div className="workflow-actions-row" style={{ marginTop: '24px' }}>
-                <button
-                  type="button"
-                  className="workflow-secondary-btn"
-                  onClick={() => {
-                    setUploadedFile(null);
-                    setFilePreviewUrl('');
-                    setCurrentStep(2);
-                  }}
-                >
-                  ➕ Process Another File
-                </button>
-                <button
-                  type="button"
-                  className="workflow-primary-btn"
-                  onClick={() => setCurrentStep(1)}
-                >
-                  🏠 Return to Tools Dashboard
-                </button>
+            {/* =========================================================================
+            STEP 4: PROCESS (Show progress and errors)
+            ========================================================================= */}
+            {currentStep === 4 && (
+              <div className="workflow-step-view">
+                <div className="workflow-card-box">
+                  <div className="workflow-box-header">
+                    <h2 className="workflow-box-title">Processing Document with AI</h2>
+                    <p className="workflow-box-desc">
+                      Executing automated cropping, edge detection, and DPI formatting pipeline.
+                    </p>
+                  </div>
+
+                  {/* Live Progress Card */}
+                  <div className="workflow-process-card">
+                    <div className="process-radar-orb">
+                      <div className="radar-circle" />
+                      <div className="radar-sweep" />
+                      <span className="radar-icon">⚡</span>
+                    </div>
+
+                    <div className="process-stage-status">{processStage}</div>
+
+                    {/* Progress Bar */}
+                    <div className="process-progress-bar-wrap">
+                      <div
+                        className="process-progress-bar-fill"
+                        style={{ width: `${processProgress}%` }}
+                      />
+                    </div>
+                    <div className="process-percent-text">{processProgress}% Completed</div>
+
+                    {/* Error handling if failed */}
+                    {processError && (
+                      <div className="workflow-error-alert" style={{ marginTop: '20px' }}>
+                        <span className="error-icon">❌</span>
+                        <span>{processError}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="workflow-actions-row">
+                    {processError && (
+                      <button
+                        type="button"
+                        className="workflow-primary-btn"
+                        onClick={runProcessingPipeline}
+                      >
+                        🔄 Retry Processing
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="workflow-secondary-btn"
+                      onClick={() => setCurrentStep(3)}
+                    >
+                      ← Back to Settings
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
+            )}
+
+            {/* =========================================================================
+            STEP 5: PREVIEW (Check output size/dimensions)
+            ========================================================================= */}
+            {currentStep === 5 && (
+              <div className="workflow-step-view">
+                <div className="workflow-card-box">
+                  <div className="workflow-box-header">
+                    <h2 className="workflow-box-title">Output Preview & Dimensions Verification</h2>
+                    <p className="workflow-box-desc">
+                      Inspect the processed document output, boundary lines, and verified print dimensions.
+                    </p>
+                  </div>
+
+                  {((selectedTool?.title || '').toLowerCase().includes('aadhar') || (selectedTool?.title || '').toLowerCase().includes('aadhaar')) && (
+                    <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', justifyContent: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => setAadhaarViewMode('portrait')}
+                        style={{
+                          padding: '8px 18px',
+                          borderRadius: '8px',
+                          border: aadhaarViewMode === 'portrait' ? '2px solid #ea580c' : '1px solid #cbd5e1',
+                          background: aadhaarViewMode === 'portrait' ? '#ea580c' : '#ffffff',
+                          color: aadhaarViewMode === 'portrait' ? '#ffffff' : '#0f172a',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Portrait (Combined)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAadhaarViewMode('landscape')}
+                        style={{
+                          padding: '8px 18px',
+                          borderRadius: '8px',
+                          border: aadhaarViewMode === 'landscape' ? '2px solid #ea580c' : '1px solid #cbd5e1',
+                          background: aadhaarViewMode === 'landscape' ? '#ea580c' : '#ffffff',
+                          color: aadhaarViewMode === 'landscape' ? '#ffffff' : '#0f172a',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Landscape (Front &amp; Back)
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Interactive Preview Canvas */}
+                  <div className="preview-canvas-card">
+                    <div className="preview-canvas-box">
+                      <div className={`preview-crop-overlay ${(outputResult?.dimensions?.heightMm && outputResult?.dimensions?.widthMm && outputResult.dimensions.heightMm > outputResult.dimensions.widthMm) || (selectedPreset && (selectedPreset.includes('passport') || selectedPreset.includes('photo'))) ? 'is-portrait' : ''}`}>
+                        <span className="crop-corner top-left" />
+                        <span className="crop-corner top-right" />
+                        <span className="crop-corner bottom-left" />
+                        <span className="crop-corner bottom-right" />
+                        {outputResult?.signatureValidation ? (
+                          /* Digital Signature Validation Result */
+                          <div style={{ padding: '16px', textAlign: 'left', overflowY: 'auto', maxHeight: '260px' }}>
+                            <div style={{
+                              display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px',
+                              padding: '10px 14px', borderRadius: '10px',
+                              background: outputResult.signatureValidation.isDigitallySigned ? 'rgba(34,197,94,0.1)' : 'rgba(234,88,12,0.1)',
+                              border: `1px solid ${outputResult.signatureValidation.isDigitallySigned ? 'rgba(34,197,94,0.4)' : 'rgba(234,88,12,0.4)'}`,
+                            }}>
+                              <span style={{ fontSize: '24px' }}>{outputResult.signatureValidation.isDigitallySigned ? '✅' : '❌'}</span>
+                              <div>
+                                <div style={{ fontWeight: 800, fontSize: '14px', color: outputResult.signatureValidation.isDigitallySigned ? '#22c55e' : '#ea580c' }}>
+                                  {outputResult.signatureValidation.validationStatus}
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
+                                  {outputResult.signatureValidation.statusMessage}
+                                </div>
+                              </div>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px', marginBottom: '12px' }}>
+                              {[
+                                ['File', outputResult.signatureValidation.fileName],
+                                ['Size', outputResult.signatureValidation.fileSize],
+                                ['Pages', outputResult.signatureValidation.pageCount],
+                                ['Signatures', outputResult.signatureValidation.signatureCount],
+                                ['Encrypted', outputResult.signatureValidation.isEncrypted ? 'Yes' : 'No'],
+                                ['Trust Level', outputResult.signatureValidation.trustLevel],
+                              ].map(([label, val]) => (
+                                <div key={label} style={{ background: 'rgba(0,0,0,0.04)', padding: '6px 10px', borderRadius: '6px' }}>
+                                  <span style={{ color: '#94a3b8', display: 'block', fontSize: '10px', textTransform: 'uppercase', fontWeight: 700 }}>{label}</span>
+                                  <span style={{ fontWeight: 600, fontSize: '12px' }}>{String(val ?? '—')}</span>
+                                </div>
+                              ))}
+                            </div>
+                            {outputResult.signatureValidation.signatures?.map((sig, i) => (
+                              <div key={i} style={{ marginBottom: '10px', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.3)', fontSize: '12px' }}>
+                                <div style={{ fontWeight: 700, marginBottom: '6px', color: '#f97316' }}>Signature #{sig.index} — {sig.certLevel}</div>
+                                {[['Signer', sig.signerName], ['Reason', sig.reason], ['Location', sig.location], ['Signed On', sig.signingTime], ['Valid Structure', sig.structureValid ? '✅ Yes' : '⚠️ Incomplete']].map(([l, v]) => (
+                                  <div key={l} style={{ display: 'flex', gap: '6px', marginBottom: '3px' }}>
+                                    <span style={{ color: '#94a3b8', minWidth: '80px' }}>{l}:</span>
+                                    <span style={{ fontWeight: 600 }}>{v || '—'}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ))}
+                            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '10px', fontStyle: 'italic', lineHeight: 1.5 }}>
+                              SHA-256: {outputResult.signatureValidation.fingerprint?.slice(0, 32)}...
+                            </div>
+                          </div>
+                        ) : outputResult?.extractedText ? (
+                          <div className="preview-ocr-text-box" style={{ padding: '16px', background: 'rgba(0,0,0,0.03)', borderRadius: '8px', maxHeight: '220px', overflowY: 'auto', fontFamily: 'monospace', fontSize: '13px', textAlign: 'left', whiteSpace: 'pre-wrap', color: 'inherit' }}>
+                            <div style={{ fontWeight: 'bold', marginBottom: '8px', color: '#ea580c' }}>Extracted Text:</div>
+                            {outputResult.extractedText}
+                          </div>
+                        ) : outputResult?.htmlContent ? (
+                          <div style={{ padding: '16px', background: '#fff', borderRadius: '8px', maxHeight: '220px', overflowY: 'auto', textAlign: 'left' }} dangerouslySetInnerHTML={{ __html: outputResult.htmlContent }} />
+                        ) : (outputResult?.outputUrl && (
+                          outputResult.outputUrl.endsWith('.png') ||
+                          outputResult.outputUrl.endsWith('.jpg') ||
+                          outputResult.outputUrl.endsWith('.jpeg') ||
+                          outputResult.outputUrl.startsWith('data:image')
+                        )) ? (
+                          <img
+                            src={outputResult.outputUrl.startsWith('http') || outputResult.outputUrl.startsWith('/api')
+                              ? `${API_URL.replace('/api', '')}${outputResult.outputUrl.startsWith('/') ? '' : '/'}${outputResult.outputUrl}`
+                              : outputResult.outputUrl}
+                            alt="Output Preview"
+                            className="preview-document-img"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                        ) : (filePreviewUrl && !uploadedFile?.name?.toLowerCase().endsWith('.pdf')) ? (
+                          <img src={filePreviewUrl} alt="Output Preview" className="preview-document-img" />
+                        ) : (
+                          <div className="preview-placeholder-doc">
+                            <div className="placeholder-header-strip" />
+                            <div className="placeholder-photo-box" />
+                            <div className="placeholder-text-lines">
+                              <div className="pl-line" style={{ width: '80%' }} />
+                              <div className="pl-line" style={{ width: '60%' }} />
+                              <div className="pl-line" style={{ width: '90%' }} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Dimensions Metadata Bar */}
+                    <div className="dimensions-meta-grid">
+                      <div className="dim-meta-item">
+                        <span className="dim-label">Physical Size</span>
+                        <span className="dim-val">{outputResult?.dimensions?.widthMm || '85.6'} × {outputResult?.dimensions?.heightMm || '54.0'} mm</span>
+                      </div>
+                      <div className="dim-meta-item">
+                        <span className="dim-label">Pixel Dimension</span>
+                        <span className="dim-val">{outputResult?.dimensions?.widthPx || '1011'} × {outputResult?.dimensions?.heightPx || '638'} px</span>
+                      </div>
+                      <div className="dim-meta-item">
+                        <span className="dim-label">Resolution</span>
+                        <span className="dim-val">{outputResult?.dimensions?.dpi || '300'} DPI Print Ready</span>
+                      </div>
+                      <div className="dim-meta-item">
+                        <span className="dim-label">Status</span>
+                        <span className="dim-val" style={{ color: '#22c55e' }}>✅ Verified</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Navigation buttons */}
+                  <div className="workflow-actions-row">
+                    <button
+                      type="button"
+                      className="workflow-secondary-btn"
+                      onClick={() => setCurrentStep(3)}
+                    >
+                      ← Adjust Settings
+                    </button>
+                    <button
+                      type="button"
+                      className="workflow-primary-btn"
+                      onClick={() => setCurrentStep(6)}
+                    >
+                      Proceed to Export →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* =========================================================================
+            STEP 6: EXPORT (Download, print or next tool)
+            ========================================================================= */}
+            {currentStep === 6 && (
+              <div className="workflow-step-view">
+                <div className="workflow-card-box">
+                  <div className="workflow-box-header" style={{ textAlign: 'center' }}>
+                    <h2 className="workflow-box-title" style={{ color: '#22c55e' }}>
+                      🎉 Ready for Export!
+                    </h2>
+                    <p className="workflow-box-desc">
+                      Your document has been successfully processed, cropped, and verified.
+                    </p>
+                    {outputResult?.feeDeducted > 0 && (
+                      <div style={{
+                        margin: '14px auto 0',
+                        maxWidth: '480px',
+                        padding: '8px 16px',
+                        background: 'rgba(234, 88, 12, 0.08)',
+                        border: '1px solid rgba(234, 88, 12, 0.25)',
+                        borderRadius: '8px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        color: '#c2410c',
+                        fontSize: '13px',
+                        fontWeight: '600'
+                      }}>
+                        <span>💳</span>
+                        <span>
+                          Fee of ₹{Number(outputResult.feeDeducted).toFixed(2)} deducted from wallet
+                          {typeof outputResult.newBalance === 'number' && (
+                            <span style={{ fontWeight: 'normal', marginLeft: '6px', opacity: 0.9 }}>
+                              (New Balance: ₹{Number(outputResult.newBalance).toFixed(2)})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Export Actions Grid */}
+                  <div className="export-action-grid">
+                    {/* 1. Download */}
+                    <div className="export-action-card" onClick={handleDownloadOutput}>
+                      <div className="export-card-icon-wrap" style={{ background: 'rgba(34,197,94,0.15)', borderColor: '#22c55e' }}>
+                        <span style={{ fontSize: '24px' }}>📥</span>
+                      </div>
+                      <h3 className="export-card-title">Download Output</h3>
+                      <p className="export-card-desc">Download high-resolution print-ready file (.PDF / .PNG)</p>
+                      <button type="button" className="export-card-btn green">Download File</button>
+                    </div>
+
+                    {/* 2. Print */}
+                    <div className="export-action-card" onClick={handlePrintOutput}>
+                      <div className="export-card-icon-wrap" style={{ background: 'rgba(56,189,248,0.15)', borderColor: '#38bdf8' }}>
+                        <span style={{ fontSize: '24px' }}>🖨️</span>
+                      </div>
+                      <h3 className="export-card-title">Direct Print</h3>
+                      <p className="export-card-desc">Send directly to your connected printer with 1:1 scale</p>
+                      <button type="button" className="export-card-btn blue">Print Now</button>
+                    </div>
+
+                    {/* 3. Send to Next Tool */}
+                    <div className="export-action-card" onClick={handleSendToTool}>
+                      <div className="export-card-icon-wrap" style={{ background: 'rgba(168,85,247,0.15)', borderColor: '#a855f7' }}>
+                        <span style={{ fontSize: '24px' }}>🔄</span>
+                      </div>
+                      <h3 className="export-card-title">Next Tool</h3>
+                      <p className="export-card-desc">Transfer processed output directly into another tool</p>
+                      <button type="button" className="export-card-btn purple">Send to Tool</button>
+                    </div>
+                  </div>
+
+                  {/* Bottom Footer Actions */}
+                  <div className="workflow-actions-row" style={{ marginTop: '24px' }}>
+                    <button
+                      type="button"
+                      className="workflow-secondary-btn"
+                      onClick={() => {
+                        setUploadedFile(null);
+                        setFilePreviewUrl('');
+                        setCurrentStep(2);
+                      }}
+                    >
+                      ➕ Process Another File
+                    </button>
+                    <button
+                      type="button"
+                      className="workflow-primary-btn"
+                      onClick={() => setCurrentStep(1)}
+                    >
+                      🏠 Return to Tools Dashboard
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         )}
 
