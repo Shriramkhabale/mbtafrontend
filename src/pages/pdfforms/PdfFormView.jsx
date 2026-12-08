@@ -38,11 +38,19 @@ const PdfFormView = ({ theme = 'light', currentUser, userId, onBalanceUpdate }) 
     );
   });
 
+  const resolvePdfFormUrl = (rawPath) => {
+    if (!rawPath) return '';
+    if (rawPath.startsWith('http')) return rawPath;
+    const mapped = rawPath.startsWith('/uploads/pdf-forms/')
+      ? `/api/pdf-forms/file/${rawPath.split('/').pop()}`
+      : rawPath;
+    return `${API_URL}${mapped}`;
+  };
+
   const openPdfUrl = (form, dataOverride) => {
     const pdfPath = dataOverride?.pdfFile || form?.pdfFile;
     if (!pdfPath) return;
-    const url = pdfPath.startsWith('http') ? pdfPath : `${API_URL}${pdfPath}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    window.open(resolvePdfFormUrl(pdfPath), '_blank', 'noopener,noreferrer');
   };
 
   const handleOpenPdf = async (form) => {
@@ -171,9 +179,7 @@ const PdfFormView = ({ theme = 'light', currentUser, userId, onBalanceUpdate }) 
       ) : (
         <div className="quick-links-grid">
           {filteredForms.map((form) => {
-            const imgSrc = form.img
-              ? (form.img.startsWith('http') ? form.img : `${API_URL}${form.img}`)
-              : '';
+            const imgSrc = resolvePdfFormUrl(form.img);
             return (
               <div
                 key={form._id}

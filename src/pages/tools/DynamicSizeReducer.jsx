@@ -110,60 +110,102 @@ const recompressJpegBytes = async (jpegBytes, quality, scale) => {
   }
 };
 
+const buildCompressedPdfBlob = async (arrayBuffer, quality, scale) => {
+  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+  pdfDoc.setTitle('');
+  pdfDoc.setAuthor('');
+  pdfDoc.setSubject('');
+  pdfDoc.setKeywords([]);
+  pdfDoc.setProducer('');
+  pdfDoc.setCreator('');
+
+  for (const [ref, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const subtype = obj.dict.get(PDFName.of('Subtype'));
+    const filter = obj.dict.get(PDFName.of('Filter'));
+    if (subtype === PDFName.of('Image') && filter === PDFName.of('DCTDecode')) {
+      try {
+        const recompressed = await recompressJpegBytes(obj.contents, quality, scale);
+        if (recompressed && recompressed.bytes.length < obj.contents.length) {
+          obj.dict.set(PDFName.of('Width'), PDFNumber.of(recompressed.width));
+          obj.dict.set(PDFName.of('Height'), PDFNumber.of(recompressed.height));
+          obj.dict.set(PDFName.of('Length'), PDFNumber.of(recompressed.bytes.length));
+          pdfDoc.context.assign(ref, PDFRawStream.of(obj.dict, recompressed.bytes));
+        }
+      } catch {
+        // Skip uncompressible image stream
+      }
+    }
+  }
+
+  const compressedBytes = await pdfDoc.save({
+    useObjectStreams: true,
+    addDefaultPage: false,
+    objectsPerTick: 50
+  });
+  return new Blob([compressedBytes], { type: 'application/pdf' });
+};
+
 const compressPdfToTarget = async (file, targetBytes) => {
   const arrayBuffer = await file.arrayBuffer();
   const baseName = file.name.replace(/\.pdf$/i, '');
 
-  const attempts = [
-    { quality: 0.75, scale: 1.0 },
-    { quality: 0.55, scale: 0.85 },
-    { quality: 0.4, scale: 0.7 },
-    { quality: 0.28, scale: 0.55 }
-  ];
+  let bestUnderTarget = null;
+  let smallestBlob = null;
 
-  let bestBlob = null;
-
-  for (const attempt of attempts) {
-    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-    pdfDoc.setTitle('');
-    pdfDoc.setAuthor('');
-    pdfDoc.setSubject('');
-    pdfDoc.setKeywords([]);
-    pdfDoc.setProducer('');
-    pdfDoc.setCreator('');
-
-    for (const [ref, obj] of pdfDoc.context.enumerateIndirectObjects()) {
-      if (!(obj instanceof PDFRawStream)) continue;
-      const subtype = obj.dict.get(PDFName.of('Subtype'));
-      const filter = obj.dict.get(PDFName.of('Filter'));
-      if (subtype === PDFName.of('Image') && filter === PDFName.of('DCTDecode')) {
-        try {
-          const recompressed = await recompressJpegBytes(obj.contents, attempt.quality, attempt.scale);
-          if (recompressed && recompressed.bytes.length < obj.contents.length) {
-            obj.dict.set(PDFName.of('Width'), PDFNumber.of(recompressed.width));
-            obj.dict.set(PDFName.of('Height'), PDFNumber.of(recompressed.height));
-            obj.dict.set(PDFName.of('Length'), PDFNumber.of(recompressed.bytes.length));
-            pdfDoc.context.assign(ref, PDFRawStream.of(obj.dict, recompressed.bytes));
-          }
-        } catch {
-          // Skip uncompressible image stream
-        }
-      }
+  const recordBlob = (blob) => {
+    if (!smallestBlob || blob.size < smallestBlob.size) {
+      smallestBlob = blob;
     }
-
-    const compressedBytes = await pdfDoc.save({
-      useObjectStreams: true,
-      addDefaultPage: false,
-      objectsPerTick: 50
-    });
-    const blob = new Blob([compressedBytes], { type: 'application/pdf' });
-    if (!bestBlob || blob.size < bestBlob.size) {
-      bestBlob = blob;
+    if (blob.size <= targetBytes && (!bestUnderTarget || blob.size > bestUnderTarget.size)) {
+      bestUnderTarget = blob;
     }
+  };
+
+  // Binary search quality at full scale to get as close to targetBytes as possible without exceeding it
+  let low = 0.2;
+  let high = 0.98;
+  for (let i = 0; i < 8; i++) {
+    const mid = (low + high) / 2;
+    const blob = await buildCompressedPdfBlob(arrayBuffer, mid, 1.0);
+    recordBlob(blob);
+
     if (blob.size <= targetBytes) {
-      break;
+      low = mid;
+      if (targetBytes - blob.size <= targetBytes * 0.02) {
+        break;
+      }
+    } else {
+      high = mid;
     }
   }
+
+  // If full scale couldn't reach targetBytes, step down scale and binary-search quality
+  if (!bestUnderTarget) {
+    for (const scale of [0.85, 0.7, 0.55]) {
+      let sLow = 0.2;
+      let sHigh = 0.85;
+      for (let i = 0; i < 6; i++) {
+        const mid = (sLow + sHigh) / 2;
+        const blob = await buildCompressedPdfBlob(arrayBuffer, mid, scale);
+        recordBlob(blob);
+
+        if (blob.size <= targetBytes) {
+          sLow = mid;
+          if (targetBytes - blob.size <= targetBytes * 0.02) {
+            break;
+          }
+        } else {
+          sHigh = mid;
+        }
+      }
+      if (bestUnderTarget) {
+        break;
+      }
+    }
+  }
+
+  let bestBlob = bestUnderTarget || smallestBlob;
 
   if (bestBlob && bestBlob.size > targetBytes) {
     try {
