@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/login/Login';
 import Dashboard from './pages/dashboard/Dashboard';
+import PublicFeedbackPage from './pages/feedback/PublicFeedbackPage';
 import AdminPanel from './pages/admin/AdminPanel';
 import AdminLogin from './pages/admin/AdminLogin';
 import ETDSResultPage from './pages/pancard/ETDSResultPage';
@@ -43,6 +44,10 @@ function App() {
             <Route path="/crm/*" element={<Dashboard />} />
             <Route path="/support-ticket" element={<Dashboard />} />
             <Route path="/raise-support-ticket" element={<Dashboard />} />
+            <Route path="/ideas-feedback" element={<Dashboard />} />
+            <Route path="/video-training" element={<Dashboard />} />
+            <Route path="/slides-banners" element={<Dashboard />} />
+            <Route path="/feedback/:token" element={<PublicFeedbackPage />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />
             <Route path="/etds-result" element={<ETDSResultPage />} />

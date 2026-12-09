@@ -1425,17 +1425,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       fetchHistory('user');
       window.scrollTo(0, 0);
       document.querySelector('.pancard-inline-container')?.scrollTo({ top: 0, behavior: 'instant' });
-      setIsFreshSubmissionReceipt(true);
-      setReceiptModalApp(result.application || {
-        ackNumber: result.ackNumber || 'Generated',
-        applicantName: appDisplayName,
-        applicationType: 'E-PAN Correction',
-        mobileNumber: correctionData.mobileNumber,
-        email: correctionData.email,
-        dob: correctionData.dob,
-        fatherName: correctionData.fatherLastName ? `${correctionData.fatherFirstName || ''} ${correctionData.fatherLastName}`.trim() : '',
-        createdAt: new Date().toISOString(),
-        details: { ...correctionData }
+      Swal.fire({
+        icon: 'success',
+        title: 'Submitted Successfully',
+        text: 'Your PAN application has been submitted successfully.',
+        confirmButtonColor: '#ea580c'
       });
     } catch (error) {
       setIsSubmitting(false);
@@ -2514,17 +2508,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         fetchHistory('user');
         window.scrollTo(0, 0);
         document.querySelector('.pancard-inline-container')?.scrollTo({ top: 0, behavior: 'instant' });
-        setIsFreshSubmissionReceipt(true);
-        setReceiptModalApp(data.application || {
-          ackNumber: data.ackNumber || data.application?.ackNumber || 'Generated',
-          applicantName: applicantDisplayName,
-          applicationType: 'Manual New PAN',
-          mobileNumber: manualData.mobileNumber,
-          email: manualData.email,
-          fatherName: manualData.category === 'INDIVIDUAL' ? `${manualData.fatherFirstName} ${manualData.fatherLastName}`.trim() : (manualData.verifierName || 'Representative Assessee'),
-          dob: manualData.category === 'INDIVIDUAL' ? manualData.dob : (manualData.dateOfIncorporation || manualData.dob),
-          createdAt: new Date().toISOString(),
-          details: { ...manualData }
+        Swal.fire({
+          icon: 'success',
+          title: 'Submitted Successfully',
+          text: 'Your PAN application has been submitted successfully.',
+          confirmButtonColor: '#ea580c'
         });
       } else {
         Toast.fire({ icon: 'error', title: data.message || 'Submission failed.' });

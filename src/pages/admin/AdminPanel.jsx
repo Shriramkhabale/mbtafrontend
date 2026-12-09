@@ -18,6 +18,9 @@ import OfflineSubmissionsManager from './OfflineSubmissionsManager';
 import ServiceLogsPanel from './ServiceLogsPanel';
 import AdminCustomerManagement from './AdminCustomerManagement';
 import AdminSupportTickets from './AdminSupportTickets';
+import AdminFeedbackManager from './AdminFeedbackManager';
+import AdminTrainingManager from './AdminTrainingManager';
+import AdminSlidesBannersManager from './AdminSlidesBannersManager';
 import PdfFormManager from './PdfFormManager';
 import { StatusApiHistoryPanel, StatusApiFeePanel } from './StatusApiAdminPanels';
 
@@ -87,7 +90,7 @@ const showCustomToast = (title, text = '', icon = 'success', duration = 5000) =>
         } else if (toastContainer && typeof toastContainer.remove === 'function') {
           toastContainer.remove();
         }
-      } catch (e) {}
+      } catch (e) { }
     }, 250);
   };
 
@@ -107,7 +110,7 @@ const showCustomToast = (title, text = '', icon = 'success', duration = 5000) =>
     try {
       const el = document.getElementById('custom-app-toast-container');
       if (el) el.remove();
-    } catch (e) {}
+    } catch (e) { }
   }, toastDuration + 300);
 };
 
@@ -1026,6 +1029,14 @@ const AdminPanel = () => {
       ]
     },
     {
+      id: 'ideasFeedback',
+      label: 'Ideas & Feedback',
+      icon: '💡',
+      subPermissions: [
+        { id: 'ideasFeedback.view', label: 'View & Respond', icon: '👁️' },
+      ]
+    },
+    {
       id: 'ledgerHistory',
       label: 'Ledger History',
       icon: '📒',
@@ -1363,8 +1374,8 @@ const AdminPanel = () => {
     }
 
     try {
-      const url = editingStaffId 
-        ? `${API_URL}/api/staff/${editingStaffId}` 
+      const url = editingStaffId
+        ? `${API_URL}/api/staff/${editingStaffId}`
         : `${API_URL}/api/staff`;
       const method = editingStaffId ? 'PUT' : 'POST';
 
@@ -1597,7 +1608,7 @@ const AdminPanel = () => {
   const handleDownloadPdf = (app) => {
     if (!app) return;
     const d = app.details || {};
-    
+
     const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
     const fName = (app.firstName !== undefined && app.firstName !== '') ? app.firstName : (d.firstName || (nameParts.length > 1 ? nameParts[0] : nameParts[0] || ''));
     const rawLName = (app.lastName !== undefined && app.lastName !== '') ? app.lastName : (d.lastName || (nameParts.length > 1 ? nameParts[nameParts.length - 1] : '') || '');
@@ -1668,7 +1679,7 @@ const AdminPanel = () => {
     if (pdfWin) {
       try {
         pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF is prepared for viewing.</p></div></body></html>');
-      } catch (err) {}
+      } catch (err) { }
     }
 
     setTimeout(() => {
@@ -2183,19 +2194,19 @@ const AdminPanel = () => {
 
   const [cardForm, setCardForm] = useState({ title: '', imgFile: null, icon: '', isAeps: false, url: '' });
   const [tabForm, setTabForm] = useState({ label: '', order: 0, url: '' });
-  
+
   const [editingCardId, setEditingCardId] = useState(null);
   const [editingTabId, setEditingTabId] = useState(null);
   const [editingMenuId, setEditingMenuId] = useState(null);
   const [menuForm, setMenuForm] = useState({ label: '', url: '', isActive: false, order: 0 });
   const [bannerForm, setBannerForm] = useState({ imgFile: null, fallbackIcon: '', fallbackPerson: '' });
   const [newsImageForm, setNewsImageForm] = useState({ imgFile: null, imgFiles: null });
-  const [quickLinkForm, setQuickLinkForm] = useState({ 
-    title: '', 
-    url: '', 
-    category: 'link', 
-    icon: '🔗', 
-    fee: '', 
+  const [quickLinkForm, setQuickLinkForm] = useState({
+    title: '',
+    url: '',
+    category: 'link',
+    icon: '🔗',
+    fee: '',
     imgFile: null,
     videoSource: 'url',
     videoFile: null,
@@ -2296,6 +2307,7 @@ const AdminPanel = () => {
   const [isToolsServiceActive, setIsToolsServiceActive] = useState(true);
   const [isSavingTool, setIsSavingTool] = useState(false);
   const [editingToolId, setEditingToolId] = useState(null);
+  const [draggedToolId, setDraggedToolId] = useState(null);
   const [toolSearch, setToolSearch] = useState('');
   const [toolForm, setToolForm] = useState({
     title: '',
@@ -2316,7 +2328,7 @@ const AdminPanel = () => {
   const [pdfSubToolFilterCategory, setPdfSubToolFilterCategory] = useState('all');
   const [pdfSubToolSearch, setPdfSubToolSearch] = useState('');
   const [isSavingPdfSubTools, setIsSavingPdfSubTools] = useState(false);
-  
+
   const [draggedIndex, setDraggedIndex] = useState(null);
 
   const handleDragStart = (index) => setDraggedIndex(index);
@@ -2357,7 +2369,7 @@ const AdminPanel = () => {
     e.dataTransfer.effectAllowed = 'move';
     try {
       e.dataTransfer.setData('text/plain', String(index));
-    } catch (err) {}
+    } catch (err) { }
   };
 
   const handleMenuTabDragEnter = (e, targetIdx) => {
@@ -2414,7 +2426,7 @@ const AdminPanel = () => {
     e.dataTransfer.effectAllowed = 'move';
     try {
       e.dataTransfer.setData('text/plain', String(index));
-    } catch (err) {}
+    } catch (err) { }
   };
 
   const handlePanFieldDragOver = (e, index) => {
@@ -2691,7 +2703,7 @@ const AdminPanel = () => {
             setOpenSupportTicketsCount(activeCount);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     fetchSupportTicketBadge();
@@ -2716,7 +2728,7 @@ const AdminPanel = () => {
         const qs = params.toString();
         if (qs) url += `?${qs}`;
       }
-      
+
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -2772,7 +2784,7 @@ const AdminPanel = () => {
       t.referenceNumber,
       t.status
     ]);
-    
+
     const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -2911,11 +2923,11 @@ const AdminPanel = () => {
     const lines = [];
     let row = [""];
     let insideQuote = false;
-    
+
     for (let i = 0; i < text.length; i++) {
       const char = text[i];
       const nextChar = text[i + 1];
-      
+
       if (char === '"') {
         if (insideQuote && nextChar === '"') {
           row[row.length - 1] += '"';
@@ -2944,7 +2956,7 @@ const AdminPanel = () => {
   const handleCsvImport = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     const reader = new FileReader();
     reader.onload = async (evt) => {
       try {
@@ -2953,9 +2965,9 @@ const AdminPanel = () => {
         if (rows.length < 2) {
           return Swal.fire({ icon: 'error', text: 'The CSV file is empty or only contains headers.' });
         }
-        
+
         const headers = rows[0].map(h => h.trim().toLowerCase());
-        
+
         // Required fields index
         const userIdIdx = headers.indexOf('userid');
         const typeIdx = headers.indexOf('transactiontype');
@@ -2964,7 +2976,7 @@ const AdminPanel = () => {
         const refIdx = headers.indexOf('referencenumber');
         const statusIdx = headers.indexOf('status');
         const dateIdx = headers.indexOf('createdat');
-        
+
         if (userIdIdx === -1 || typeIdx === -1 || amountIdx === -1) {
           return Swal.fire({
             icon: 'error',
@@ -2972,12 +2984,12 @@ const AdminPanel = () => {
             text: 'CSV must contain at least "userId", "transactionType", and "amount" columns.'
           });
         }
-        
+
         const transactions = [];
         for (let i = 1; i < rows.length; i++) {
           const row = rows[i];
           if (row.length <= 1 && row[0] === '') continue; // skip empty rows
-          
+
           const userId = row[userIdIdx] ? row[userIdIdx].trim() : '';
           const transactionType = row[typeIdx] ? row[typeIdx].trim() : '';
           const amount = row[amountIdx] ? parseFloat(row[amountIdx].trim()) : 0;
@@ -2985,11 +2997,11 @@ const AdminPanel = () => {
           const referenceNumber = refIdx !== -1 && row[refIdx] ? row[refIdx].trim() : '';
           const status = statusIdx !== -1 && row[statusIdx] ? row[statusIdx].trim() : 'Success';
           const createdAt = dateIdx !== -1 && row[dateIdx] ? row[dateIdx].trim() : undefined;
-          
+
           if (!userId || !transactionType || isNaN(amount)) {
             continue; // skip rows with missing essential fields
           }
-          
+
           transactions.push({
             userId,
             transactionType,
@@ -3000,11 +3012,11 @@ const AdminPanel = () => {
             createdAt
           });
         }
-        
+
         if (transactions.length === 0) {
           return Swal.fire({ icon: 'warning', text: 'No valid transaction records found in the CSV.' });
         }
-        
+
         // Prompt confirmation
         const confirm = await Swal.fire({
           title: 'Confirm Import',
@@ -3014,9 +3026,9 @@ const AdminPanel = () => {
           confirmButtonText: 'Yes, Import',
           cancelButtonText: 'Cancel'
         });
-        
+
         if (!confirm.isConfirmed) return;
-        
+
         // Send to server
         Swal.showLoading();
         const res = await fetch(`${API_URL}/api/wallet-transactions/import`, {
@@ -3024,10 +3036,10 @@ const AdminPanel = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ transactions })
         });
-        
+
         const result = await res.json();
         Swal.close();
-        
+
         if (res.ok) {
           let msg = `Successfully imported ${result.successCount} transactions.`;
           if (result.failedCount > 0) {
@@ -3043,7 +3055,7 @@ const AdminPanel = () => {
               htmlContainer: 'swal-pre-wrap'
             }
           });
-          
+
           fetchLedgerTransactions();
         } else {
           Swal.fire({ icon: 'error', title: 'Import Failed', text: result.message || 'Server error during import.' });
@@ -3203,7 +3215,7 @@ const AdminPanel = () => {
           if (tab.id === 'epan_correction' && (!tab.fields || tab.fields.length <= 5)) {
             fields = defaultTabObj ? defaultTabObj.fields : [];
           }
-          
+
           // Ensure state and district fields have upper case labels, clean office labels, and complete option lists
           fields = fields.map(f => {
             if (f.name && (f.name.startsWith('comm') || f.name.startsWith('office'))) {
@@ -3242,7 +3254,7 @@ const AdminPanel = () => {
     });
     load('/api/upi-config', data => {
       setUpiConfig(data);
-      if(data) setUpiForm({ upiId: data.upiId || '', qrCodeImgFile: null });
+      if (data) setUpiForm({ upiId: data.upiId || '', qrCodeImgFile: null });
     });
     load('/api/site-settings/dashboard_marquee', data => {
       if (data && data.success && data.value) {
@@ -3756,14 +3768,14 @@ const AdminPanel = () => {
     formData.append('isAeps', cardForm.isAeps);
     formData.append('url', cardForm.url);
     if (cardForm.imgFile) formData.append('image', cardForm.imgFile);
-    
+
     if (editingCardId) {
       await fetch(`${API_URL}/api/action-cards/${editingCardId}`, { method: 'PUT', body: formData });
       setEditingCardId(null);
     } else {
       await fetch(`${API_URL}/api/action-cards`, { method: 'POST', body: formData });
     }
-    
+
     setCardForm({ title: '', imgFile: null, icon: '', isAeps: false, url: '' });
     fetchAll();
   };
@@ -3826,9 +3838,9 @@ const AdminPanel = () => {
     const formData = new FormData();
     formData.append('title', quickLinkForm.title.trim());
     formData.append(
-      'url', 
-      (isVideoMenu && quickLinkForm.videoSource === 'device' && !quickLinkForm.url.trim()) 
-        ? (quickLinkForm.existingVideoUrl || 'device-video') 
+      'url',
+      (isVideoMenu && quickLinkForm.videoSource === 'device' && !quickLinkForm.url.trim())
+        ? (quickLinkForm.existingVideoUrl || 'device-video')
         : quickLinkForm.url.trim()
     );
     formData.append('category', quickLinkForm.category || (isVideoMenu ? 'video' : 'link'));
@@ -3879,12 +3891,12 @@ const AdminPanel = () => {
         showConfirmButton: false
       });
 
-      setQuickLinkForm({ 
-        title: '', 
-        url: '', 
-        category: isVideoMenu ? 'video' : 'link', 
-        icon: isVideoMenu ? '🎥' : '🔗', 
-        fee: '', 
+      setQuickLinkForm({
+        title: '',
+        url: '',
+        category: isVideoMenu ? 'video' : 'link',
+        icon: isVideoMenu ? '🎥' : '🔗',
+        fee: '',
         imgFile: null,
         videoSource: 'url',
         videoFile: null,
@@ -4110,7 +4122,7 @@ const AdminPanel = () => {
     try {
       const response = await fetch(`${API_URL}/api/users/${editUserForm._id}`, {
         method: 'PUT',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           'x-user-role': userRole
         },
@@ -4297,9 +4309,9 @@ const AdminPanel = () => {
           title: `Service Access Updated for ${selectedUserForPerms.name || selectedUserForPerms.userId || 'User'}!`,
           timer: 5000
         });
-        setUsers(prev => prev.map(u => 
-          (u._id === targetId || u.userId === targetId || u._id === selectedUserForPerms._id || u.userId === selectedUserForPerms.userId) 
-            ? { ...u, permissions: finalPermsToSave } 
+        setUsers(prev => prev.map(u =>
+          (u._id === targetId || u.userId === targetId || u._id === selectedUserForPerms._id || u.userId === selectedUserForPerms.userId)
+            ? { ...u, permissions: finalPermsToSave }
             : u
         ));
         setIsUserPermsModalOpen(false);
@@ -4401,12 +4413,12 @@ const AdminPanel = () => {
   const addUser = async () => {
     if (!userForm.userId) return Swal.fire({ icon: 'warning', text: 'User ID is required', confirmButtonText: 'OK' });
     const response = await fetch(`${API_URL}/api/users`, {
-      method: 'POST', 
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(userForm) 
+      body: JSON.stringify(userForm)
     });
-    
-    if(response.ok) {
+
+    if (response.ok) {
       Toast.fire({ icon: 'success', title: 'User Created Successfully!' });
       setUserForm({ userId: '', email: '', mobile: '', role: 'customer' });
       fetchAll();
@@ -4508,7 +4520,7 @@ const AdminPanel = () => {
           }
         });
         if (!amountStr) return; // cancelled
-        
+
         approvedAmount = Number(amountStr);
         if (approvedAmount > maxAllowed) {
           return Swal.fire({
@@ -4539,15 +4551,15 @@ const AdminPanel = () => {
       finalStatus = 'Rejected';
       approvedAmount = 0;
     }
-    
+
     try {
       const res = await fetch(`${API_URL}/api/payment-requisitions/${id}`, {
-        method: 'PUT', 
-        headers: { 
+        method: 'PUT',
+        headers: {
           'Content-Type': 'application/json',
           'x-user-role': userRole
         },
-        body: JSON.stringify({ status: finalStatus, approvedAmount }) 
+        body: JSON.stringify({ status: finalStatus, approvedAmount })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -5030,6 +5042,9 @@ const AdminPanel = () => {
     { id: 'offlineForms', label: 'Offline Form Manager', icon: '📑' },
     { id: 'walletRequests', label: 'Wallet Requests', icon: '💼' },
     { id: 'supportTickets', label: 'Support Tickets', icon: '🎧' },
+    { id: 'ideasFeedback', label: 'Ideas & Feedback', icon: '💡' },
+    { id: 'videoTraining', label: 'Video & Training', icon: '🎬' },
+    { id: 'slidesBanners', label: 'Slides & Banners', icon: '🎨' },
     { id: 'payInHistory', label: 'Pay-In History', icon: '📥' },
     { id: 'payOutHistory', label: 'Pay-Out History', icon: '📤' },
     { id: 'ledgerHistory', label: 'Ledger History', icon: '📒' },
@@ -5102,6 +5117,9 @@ const AdminPanel = () => {
   const standaloneItems = [
     { id: 'walletRequests', label: 'Wallet Requests', icon: '💼' },
     { id: 'supportTickets', label: 'Support Tickets', icon: '🎧' },
+    { id: 'ideasFeedback', label: 'Ideas & Feedback', icon: '💡' },
+    { id: 'videoTraining', label: 'Video & Training', icon: '🎬' },
+    { id: 'slidesBanners', label: 'Slides & Banners', icon: '🎨' },
     { id: 'users', label: 'User Management', icon: '👥' },
     { id: 'customerManagement', label: 'Customer Management', icon: '📇', adminOnly: true },
     { id: 'staffMembers', label: 'Staff Management', icon: '👔', adminOnly: true },
@@ -5476,16 +5494,16 @@ const AdminPanel = () => {
 
           {/* Standalone Items */}
           {standaloneItems.map(item => {
-            const pendingCount = item.id === 'users' 
-              ? users.filter(u => u.status === 'Pending').length 
+            const pendingCount = item.id === 'users'
+              ? users.filter(u => u.status === 'Pending').length
               : item.id === 'supportTickets'
                 ? openSupportTicketsCount
                 : 0;
             return (
-              <button 
-                key={item.id} 
+              <button
+                key={item.id}
                 type="button"
-                className={`admin-nav-btn ${activeTab === item.id ? 'active' : ''}`} 
+                className={`admin-nav-btn ${activeTab === item.id ? 'active' : ''}`}
                 onClick={() => handleTabChange(item.id)}
               >
                 <span className="nav-icon">{item.icon}</span>
@@ -5522,7 +5540,7 @@ const AdminPanel = () => {
               <span style={{ fontSize: '16px' }}>{userRole === 'staff' ? '👔' : '👨‍💼'}</span>
               <span>{userRole === 'staff' ? `Staff: ${staffName || 'Member'}` : 'Admin Profile'}</span>
             </div>
-            <button 
+            <button
               onClick={() => {
                 sessionStorage.removeItem('adminAuth');
                 sessionStorage.removeItem('adminEmail');
@@ -5542,16 +5560,16 @@ const AdminPanel = () => {
                 localStorage.removeItem('adminSessionToken');
 
                 navigate('/admin-login');
-              }} 
+              }}
               style={{ padding: '7px 14px', background: 'rgba(239, 68, 68, 0.08)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '9px', cursor: 'pointer', fontWeight: '700', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.18s ease' }}
             >
               <span>🚪</span> Logout
             </button>
           </div>
         </header>
-        
+
         <div className="admin-content-wrapper">
-          
+
           {/* Action Cards Tab */}
           {activeTab === 'actionCards' && (
             <div className="admin-panel-grid" style={{ gridTemplateColumns: hasStaffActionAccess('actionCards.add') ? undefined : '1fr' }}>
@@ -5559,13 +5577,13 @@ const AdminPanel = () => {
                 <div className="admin-card form-card">
                   <h3>Add New Card</h3>
                   <div className="modern-form">
-                    <input type="text" placeholder="Title" value={cardForm.title} onChange={e => setCardForm({...cardForm, title: e.target.value})} />
+                    <input type="text" placeholder="Title" value={cardForm.title} onChange={e => setCardForm({ ...cardForm, title: e.target.value })} />
                     <div className="file-upload-wrapper">
-                      <input type="file" accept="image/*" onChange={e => setCardForm({...cardForm, imgFile: e.target.files[0]})} />
+                      <input type="file" accept="image/*" onChange={e => setCardForm({ ...cardForm, imgFile: e.target.files[0] })} />
                     </div>
-                    <input type="text" placeholder="Redirect URL (e.g. https://google.com)" value={cardForm.url} onChange={e => setCardForm({...cardForm, url: e.target.value})} />
+                    <input type="text" placeholder="Redirect URL (e.g. https://google.com)" value={cardForm.url} onChange={e => setCardForm({ ...cardForm, url: e.target.value })} />
                     <label className="modern-checkbox">
-                      <input type="checkbox" checked={cardForm.isAeps} onChange={e => setCardForm({...cardForm, isAeps: e.target.checked})} /> 
+                      <input type="checkbox" checked={cardForm.isAeps} onChange={e => setCardForm({ ...cardForm, isAeps: e.target.checked })} />
                       <span>Is AEPS?</span>
                     </label>
                     <button className="modern-submit-btn" onClick={addActionCard}>
@@ -5581,8 +5599,8 @@ const AdminPanel = () => {
                 <h3>Existing Cards</h3>
                 <div className="modern-list">
                   {cards.map((c, index) => (
-                    <div 
-                      className="list-item" 
+                    <div
+                      className="list-item"
                       key={c._id}
                       draggable
                       onDragStart={() => handleDragStart(index)}
@@ -5592,7 +5610,7 @@ const AdminPanel = () => {
                       style={{ cursor: 'grab' }}
                     >
                       <div style={{ marginRight: '10px', color: '#9ca3af', fontSize: '20px' }}>☰</div>
-                      <img src={c.img} alt="" className="item-thumb"/>
+                      <img src={c.img} alt="" className="item-thumb" />
                       <span className="item-name">{c.title}</span>
                       <div className="item-actions">
                         {hasStaffActionAccess('actionCards.edit') && (
@@ -5616,9 +5634,9 @@ const AdminPanel = () => {
                 <div className="admin-card form-card">
                   <h3>Add Top Tab</h3>
                   <div className="modern-form">
-                    <input type="text" placeholder="Label" value={tabForm.label} onChange={e => setTabForm({...tabForm, label: e.target.value})} />
-                    <input type="text" placeholder="Redirect URL (e.g. https://google.com)" value={tabForm.url} onChange={e => setTabForm({...tabForm, url: e.target.value})} />
-                    <input type="number" placeholder="Order" value={tabForm.order} onChange={e => setTabForm({...tabForm, order: e.target.value})} />
+                    <input type="text" placeholder="Label" value={tabForm.label} onChange={e => setTabForm({ ...tabForm, label: e.target.value })} />
+                    <input type="text" placeholder="Redirect URL (e.g. https://google.com)" value={tabForm.url} onChange={e => setTabForm({ ...tabForm, url: e.target.value })} />
+                    <input type="number" placeholder="Order" value={tabForm.order} onChange={e => setTabForm({ ...tabForm, order: e.target.value })} />
                     <button className="modern-submit-btn" onClick={() => addItem(`${API_URL}/api/top-tabs`, tabForm, setTabForm, { label: '', order: 0, url: '' }, editingTabId, setEditingTabId)}>
                       {editingTabId ? 'Update Tab' : 'Add Tab'}
                     </button>
@@ -5632,8 +5650,8 @@ const AdminPanel = () => {
                 <h3>Existing Tabs</h3>
                 <div className="modern-list">
                   {topTabs.map((t, index) => (
-                    <div 
-                      className="list-item" 
+                    <div
+                      className="list-item"
                       key={t._id}
                       draggable
                       onDragStart={() => handleDragStart(index)}
@@ -5665,11 +5683,11 @@ const AdminPanel = () => {
                 <div className="admin-card form-card">
                   <h3>{editingMenuId ? 'Edit Sidebar Menu' : 'Add Sidebar Menu'}</h3>
                   <div className="modern-form">
-                    <input type="text" placeholder="Label (e.g. Wallet, PAN Card)" value={menuForm.label} onChange={e => setMenuForm({...menuForm, label: e.target.value})} />
-                    <input type="text" placeholder="Routing URL (e.g. /pan-card, /wallet)" value={menuForm.url} onChange={e => setMenuForm({...menuForm, url: e.target.value})} />
-                    <input type="number" placeholder="Order" value={menuForm.order} onChange={e => setMenuForm({...menuForm, order: e.target.value})} />
+                    <input type="text" placeholder="Label (e.g. Wallet, PAN Card)" value={menuForm.label} onChange={e => setMenuForm({ ...menuForm, label: e.target.value })} />
+                    <input type="text" placeholder="Routing URL (e.g. /pan-card, /wallet)" value={menuForm.url} onChange={e => setMenuForm({ ...menuForm, url: e.target.value })} />
+                    <input type="number" placeholder="Order" value={menuForm.order} onChange={e => setMenuForm({ ...menuForm, order: e.target.value })} />
                     <label className="modern-checkbox" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', margin: '8px 0' }}>
-                      <input type="checkbox" checked={menuForm.isActive} onChange={e => setMenuForm({...menuForm, isActive: e.target.checked})} /> 
+                      <input type="checkbox" checked={menuForm.isActive} onChange={e => setMenuForm({ ...menuForm, isActive: e.target.checked })} />
                       <span style={{ fontWeight: 700, fontSize: '13px' }}>
                         User Panel Visibility: {menuForm.isActive ? <span style={{ color: '#10b981' }}>🟢 ON (Visible)</span> : <span style={{ color: '#ef4444' }}>⚪ OFF (Hidden)</span>}
                       </span>
@@ -5687,8 +5705,8 @@ const AdminPanel = () => {
                 <h3>Existing Menus</h3>
                 <div className="modern-list">
                   {sidebarMenus.map((m, index) => (
-                    <div 
-                      className="list-item" 
+                    <div
+                      className="list-item"
                       key={m._id}
                       draggable
                       onDragStart={() => handleDragStart(index)}
@@ -6084,10 +6102,10 @@ const AdminPanel = () => {
                   <h3>Add Banner</h3>
                   <div className="modern-form">
                     <div className="file-upload-wrapper">
-                      <input type="file" accept="image/*" onChange={e => setBannerForm({...bannerForm, imgFile: e.target.files[0]})} />
+                      <input type="file" accept="image/*" onChange={e => setBannerForm({ ...bannerForm, imgFile: e.target.files[0] })} />
                     </div>
-                    <input type="text" placeholder="Fallback Icon (e.g. ✈️)" value={bannerForm.fallbackIcon} onChange={e => setBannerForm({...bannerForm, fallbackIcon: e.target.value})} />
-                    <input type="text" placeholder="Fallback Person (e.g. 🧍)" value={bannerForm.fallbackPerson} onChange={e => setBannerForm({...bannerForm, fallbackPerson: e.target.value})} />
+                    <input type="text" placeholder="Fallback Icon (e.g. ✈️)" value={bannerForm.fallbackIcon} onChange={e => setBannerForm({ ...bannerForm, fallbackIcon: e.target.value })} />
+                    <input type="text" placeholder="Fallback Person (e.g. 🧍)" value={bannerForm.fallbackPerson} onChange={e => setBannerForm({ ...bannerForm, fallbackPerson: e.target.value })} />
                     <button className="modern-submit-btn" onClick={addBanner}>Add Banner</button>
                   </div>
                 </div>
@@ -6097,7 +6115,7 @@ const AdminPanel = () => {
                 <div className="modern-list">
                   {banners.map(b => (
                     <div className="list-item" key={b._id}>
-                      <img src={b.img} alt="" className="item-thumb large"/>
+                      <img src={b.img} alt="" className="item-thumb large" />
                       {hasStaffActionAccess('banners.delete') && (
                         <button className="modern-delete-btn" onClick={() => deleteItem(`${API_URL}/api/banners`, b._id)}>Delete</button>
                       )}
@@ -6173,7 +6191,7 @@ const AdminPanel = () => {
                 <div className="modern-list">
                   {newsImages.map(n => (
                     <div className="list-item" key={n._id}>
-                      <img src={n.img} alt="" className="item-thumb portrait"/>
+                      <img src={n.img} alt="" className="item-thumb portrait" />
                       {hasStaffActionAccess('newsImages.delete') && (
                         <button className="modern-delete-btn" onClick={() => deleteItem(`${API_URL}/api/news-images`, n._id)}>Delete</button>
                       )}
@@ -6189,8 +6207,8 @@ const AdminPanel = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {/* Top Master Service Control Card */}
               <div className="admin-card" style={{
-                background: isToolsServiceActive 
-                  ? 'linear-gradient(135deg, rgba(240, 253, 244, 0.9) 0%, rgba(220, 252, 231, 0.6) 100%)' 
+                background: isToolsServiceActive
+                  ? 'linear-gradient(135deg, rgba(240, 253, 244, 0.9) 0%, rgba(220, 252, 231, 0.6) 100%)'
                   : 'linear-gradient(135deg, rgba(254, 242, 242, 0.9) 0%, rgba(254, 226, 226, 0.6) 100%)',
                 border: isToolsServiceActive ? '1.5px solid #86efac' : '1.5px solid #fca5a5',
                 borderRadius: '16px',
@@ -6746,8 +6764,51 @@ const AdminPanel = () => {
                         <div
                           className="list-item"
                           key={t._id || index}
-                          style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '12px' }}
+                          draggable={!toolSearch.trim()}
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('text/plain', t._id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDraggedToolId(t._id);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                          }}
+                          onDrop={async () => {
+                            if (!draggedToolId || draggedToolId === t._id) return;
+                            const fromIdx = adminTools.findIndex((item) => item._id === draggedToolId);
+                            const toIdx = adminTools.findIndex((item) => item._id === t._id);
+                            if (fromIdx === -1 || toIdx === -1) return;
+                            const reordered = [...adminTools];
+                            const [moved] = reordered.splice(fromIdx, 1);
+                            reordered.splice(toIdx, 0, moved);
+                            setAdminTools(reordered);
+                            setDraggedToolId(null);
+                            try {
+                              await fetch(`${API_URL}/api/tools/reorder`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ orderedIds: reordered.map((item) => item._id) })
+                              });
+                            } catch (err) {
+                              console.error('Failed to reorder tools:', err);
+                            }
+                          }}
+                          onDragEnd={() => setDraggedToolId(null)}
+                          style={{
+                            padding: '12px 14px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                            cursor: !toolSearch.trim() ? 'grab' : 'default',
+                            opacity: draggedToolId === t._id ? 0.5 : 1
+                          }}
                         >
+                          {!toolSearch.trim() && (
+                            <span title="Drag to reorder" style={{ fontSize: '14px', color: '#94a3b8', cursor: 'grab', userSelect: 'none' }}>
+                              ⋮⋮
+                            </span>
+                          )}
                           <div style={{ fontSize: '22px', width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(234, 88, 12, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {t.icon || '⚡'}
                           </div>
@@ -6960,8 +7021,8 @@ const AdminPanel = () => {
                     const d = getDynamicMenuForSidebarItem(sm, dynamicLinkMenusList);
                     return d && d.key === currentMenuKey;
                   }) || currentLinkMenu;
-                  const isMenuOn = (matchingSm && matchingSm.isActive !== undefined) 
-                    ? Boolean(matchingSm.isActive) 
+                  const isMenuOn = (matchingSm && matchingSm.isActive !== undefined)
+                    ? Boolean(matchingSm.isActive)
                     : (currentLinkMenu && currentLinkMenu.isActive !== undefined ? Boolean(currentLinkMenu.isActive) : true);
 
                   return (
@@ -6971,8 +7032,8 @@ const AdminPanel = () => {
                       justifyContent: 'space-between',
                       padding: '12px 18px',
                       borderRadius: '12px',
-                      background: isMenuOn 
-                        ? 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)' 
+                      background: isMenuOn
+                        ? 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)'
                         : 'linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%)',
                       border: `1.5px solid ${isMenuOn ? '#a7f3d0' : '#fecaca'}`,
                       flexWrap: 'wrap',
@@ -7009,7 +7070,7 @@ const AdminPanel = () => {
                             </span>
                           </div>
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                            {isMenuOn 
+                            {isMenuOn
                               ? `"${currentLinkMenu.label}" is currently visible to users in their sidebar.`
                               : `"${currentLinkMenu.label}" is currently hidden from users in their sidebar.`}
                           </div>
@@ -7121,18 +7182,18 @@ const AdminPanel = () => {
                       <div className="modern-form">
                         <div>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>Title / Display Name *</label>
-                          <input 
-                            type="text" 
-                            placeholder="e.g. NEW PANCARD FORM 93 or Video Guide" 
-                            value={quickLinkForm.title} 
-                            onChange={e => setQuickLinkForm({ ...quickLinkForm, title: e.target.value })} 
+                          <input
+                            type="text"
+                            placeholder="e.g. NEW PANCARD FORM 93 or Video Guide"
+                            value={quickLinkForm.title}
+                            onChange={e => setQuickLinkForm({ ...quickLinkForm, title: e.target.value })}
                           />
                         </div>
 
                         <div>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>Category / Type</label>
-                          <select 
-                            value={quickLinkForm.category} 
+                          <select
+                            value={quickLinkForm.category}
                             onChange={e => setQuickLinkForm({ ...quickLinkForm, category: e.target.value })}
                             style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1.5px solid #e2e8f0', background: '#f8fafc', fontWeight: 600, fontSize: '13px' }}
                           >
@@ -7147,7 +7208,7 @@ const AdminPanel = () => {
                             <label style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '8px' }}>
                               Video Source Option *
                             </label>
-                            
+
                             {/* Toggle / Segmented Buttons */}
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
                               <button
@@ -7203,10 +7264,10 @@ const AdminPanel = () => {
                                   Choose Video File from Device * (.mp4, .webm, .mov, .mkv)
                                 </label>
                                 <div className="file-upload-wrapper">
-                                  <input 
+                                  <input
                                     ref={quickLinkVideoFileInputRef}
-                                    type="file" 
-                                    accept="video/*, .mp4, .webm, .mov, .mkv, .avi, .m4v" 
+                                    type="file"
+                                    accept="video/*, .mp4, .webm, .mov, .mkv, .avi, .m4v"
                                     onChange={e => {
                                       const file = e.target.files && e.target.files[0];
                                       setQuickLinkForm({ ...quickLinkForm, videoFile: file || null });
@@ -7215,7 +7276,7 @@ const AdminPanel = () => {
                                       } else {
                                         setQuickLinkVideoPreview(null);
                                       }
-                                    }} 
+                                    }}
                                   />
                                 </div>
                                 <small style={{ color: '#64748b', fontSize: '11px', marginTop: '4px', display: 'block' }}>
@@ -7235,13 +7296,13 @@ const AdminPanel = () => {
                                         </span>
                                       )}
                                     </div>
-                                    <video 
-                                      src={quickLinkVideoPreview || (quickLinkForm.existingVideoUrl ? (quickLinkForm.existingVideoUrl.startsWith('http') ? quickLinkForm.existingVideoUrl : `${API_URL}${quickLinkForm.existingVideoUrl}`) : '')} 
-                                      controls 
-                                      style={{ width: '100%', maxHeight: '180px', borderRadius: '6px', background: '#000' }} 
+                                    <video
+                                      src={quickLinkVideoPreview || (quickLinkForm.existingVideoUrl ? (quickLinkForm.existingVideoUrl.startsWith('http') ? quickLinkForm.existingVideoUrl : `${API_URL}${quickLinkForm.existingVideoUrl}`) : '')}
+                                      controls
+                                      style={{ width: '100%', maxHeight: '180px', borderRadius: '6px', background: '#000' }}
                                     />
-                                    <button 
-                                      type="button" 
+                                    <button
+                                      type="button"
                                       onClick={() => {
                                         setQuickLinkForm({ ...quickLinkForm, videoFile: null, existingVideoUrl: '' });
                                         setQuickLinkVideoPreview(null);
@@ -7259,11 +7320,11 @@ const AdminPanel = () => {
                                 <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
                                   Video URL *
                                 </label>
-                                <input 
-                                  type="text" 
-                                  placeholder="e.g. https://youtube.com/watch?v=... or https://..." 
-                                  value={quickLinkForm.url} 
-                                  onChange={e => setQuickLinkForm({ ...quickLinkForm, url: e.target.value })} 
+                                <input
+                                  type="text"
+                                  placeholder="e.g. https://youtube.com/watch?v=... or https://..."
+                                  value={quickLinkForm.url}
+                                  onChange={e => setQuickLinkForm({ ...quickLinkForm, url: e.target.value })}
                                 />
                                 <small style={{ color: '#64748b', fontSize: '11px', marginTop: '2px', display: 'block' }}>
                                   Enter YouTube, Vimeo, or web hosted video link.
@@ -7274,34 +7335,34 @@ const AdminPanel = () => {
                         ) : (
                           <div>
                             <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>Link / Video URL *</label>
-                            <input 
-                              type="text" 
-                              placeholder="e.g. https://tin.tin.nsdl.com or https://youtube.com/..." 
-                              value={quickLinkForm.url} 
-                              onChange={e => setQuickLinkForm({ ...quickLinkForm, url: e.target.value })} 
+                            <input
+                              type="text"
+                              placeholder="e.g. https://tin.tin.nsdl.com or https://youtube.com/..."
+                              value={quickLinkForm.url}
+                              onChange={e => setQuickLinkForm({ ...quickLinkForm, url: e.target.value })}
                             />
                           </div>
                         )}
 
                         <div>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>Emoji / Fallback Icon Symbol</label>
-                          <input 
-                            type="text" 
-                            placeholder="e.g. 🔄 or 📄 or 🎥 or 🔗" 
-                            value={quickLinkForm.icon} 
-                            onChange={e => setQuickLinkForm({ ...quickLinkForm, icon: e.target.value })} 
+                          <input
+                            type="text"
+                            placeholder="e.g. 🔄 or 📄 or 🎥 or 🔗"
+                            value={quickLinkForm.icon}
+                            onChange={e => setQuickLinkForm({ ...quickLinkForm, icon: e.target.value })}
                           />
                         </div>
 
                         <div>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>Visiting Fee (₹)</label>
-                          <input 
-                            type="number" 
+                          <input
+                            type="number"
                             min="0"
                             step="any"
-                            placeholder="e.g. 0 for Free, or 20" 
-                            value={quickLinkForm.fee} 
-                            onChange={e => setQuickLinkForm({ ...quickLinkForm, fee: e.target.value })} 
+                            placeholder="e.g. 0 for Free, or 20"
+                            value={quickLinkForm.fee}
+                            onChange={e => setQuickLinkForm({ ...quickLinkForm, fee: e.target.value })}
                           />
                           <small style={{ color: '#64748b', fontSize: '11px', marginTop: '2px', display: 'block' }}>
                             Visiting fee amount (leave 0 or empty for Free). Deducted from user's wallet when they access this link.
@@ -7311,10 +7372,10 @@ const AdminPanel = () => {
                         <div>
                           <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>Square Icon Photo / Logo (Square Shape)</label>
                           <div className="file-upload-wrapper">
-                            <input 
+                            <input
                               ref={quickLinkFileInputRef}
-                              type="file" 
-                              accept="image/*, .png, .jpg, .jpeg, .webp, .svg, .gif, .avif, .bmp, .ico, .tiff, .tif, .heic, .heif" 
+                              type="file"
+                              accept="image/*, .png, .jpg, .jpeg, .webp, .svg, .gif, .avif, .bmp, .ico, .tiff, .tif, .heic, .heif"
                               onChange={e => {
                                 const file = e.target.files && e.target.files[0];
                                 setQuickLinkForm({ ...quickLinkForm, imgFile: file || null });
@@ -7323,7 +7384,7 @@ const AdminPanel = () => {
                                 } else {
                                   setQuickLinkPreview(null);
                                 }
-                              }} 
+                              }}
                             />
                           </div>
                           <small style={{ color: '#64748b', fontSize: '11px', marginTop: '4px', display: 'block' }}>
@@ -7339,8 +7400,8 @@ const AdminPanel = () => {
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>✓ Square Photo Selected</div>
                                 <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>This square photo will appear on the User Panel icon card.</div>
-                                <button 
-                                  type="button" 
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     setQuickLinkForm({ ...quickLinkForm, imgFile: null });
                                     setQuickLinkPreview(null);
@@ -7355,26 +7416,26 @@ const AdminPanel = () => {
                           )}
                         </div>
 
-                        <button 
-                          className="modern-submit-btn" 
-                          onClick={addQuickLink} 
+                        <button
+                          className="modern-submit-btn"
+                          onClick={addQuickLink}
                           disabled={quickLinkSubmitting}
-                          style={{ 
-                            marginTop: '12px', 
-                            padding: '12px', 
+                          style={{
+                            marginTop: '12px',
+                            padding: '12px',
                             fontWeight: 800,
                             opacity: quickLinkSubmitting ? 0.7 : 1,
                             cursor: quickLinkSubmitting ? 'not-allowed' : 'pointer'
                           }}
                         >
-                          {quickLinkSubmitting 
-                            ? '⏳ Uploading Photo & Saving...' 
+                          {quickLinkSubmitting
+                            ? '⏳ Uploading Photo & Saving...'
                             : (editingQuickLinkId ? `💾 Update ${currentLinkMenu.label}` : `➕ Add ${currentLinkMenu.label}`)}
                         </button>
                         {editingQuickLinkId && (
-                          <button 
-                            className="modern-submit-btn" 
-                            style={{ background: '#64748b', marginTop: '6px' }} 
+                          <button
+                            className="modern-submit-btn"
+                            style={{ background: '#64748b', marginTop: '6px' }}
                             onClick={() => {
                               setEditingQuickLinkId(null);
                               setQuickLinkForm({ title: '', url: '', category: 'link', icon: '🔗', fee: '', imgFile: null });
@@ -7407,8 +7468,8 @@ const AdminPanel = () => {
                         </div>
                       ) : (
                         quickLinks.map((link, index) => (
-                          <div 
-                            className="list-item" 
+                          <div
+                            className="list-item"
                             key={link._id}
                             draggable
                             onDragStart={() => handleDragStart(index)}
@@ -7418,7 +7479,7 @@ const AdminPanel = () => {
                             style={{ cursor: 'grab', display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 14px' }}
                           >
                             <div style={{ color: '#9ca3af', fontSize: '18px', cursor: 'grab' }} title="Drag to reorder">☰</div>
-                            
+
                             {/* Square Thumbnail Preview matching User Panel */}
                             <div style={{
                               width: '48px',
@@ -7494,10 +7555,10 @@ const AdminPanel = () => {
                                     📁 DEVICE VIDEO
                                   </span>
                                 )}
-                                <a 
-                                  href={link.url ? (link.url.startsWith('http') ? link.url : `${API_URL}${link.url.startsWith('/') ? '' : '/'}${link.url}`) : '#'} 
-                                  target="_blank" 
-                                  rel="noreferrer" 
+                                <a
+                                  href={link.url ? (link.url.startsWith('http') ? link.url : `${API_URL}${link.url.startsWith('/') ? '' : '/'}${link.url}`) : '#'}
+                                  target="_blank"
+                                  rel="noreferrer"
                                   style={{ fontSize: '12px', color: '#0284c7', textDecoration: 'none', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}
                                   title={link.url}
                                 >
@@ -7508,22 +7569,22 @@ const AdminPanel = () => {
 
                             <div className="item-actions" style={{ display: 'flex', gap: '8px' }}>
                               {hasStaffActionAccess('quickLinks.edit') && (
-                                <button 
-                                  className="modern-edit-btn" 
-                                  onClick={() => startEditQuickLink(link)} 
+                                <button
+                                  className="modern-edit-btn"
+                                  onClick={() => startEditQuickLink(link)}
                                   style={{ background: '#0284c7', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '7px', cursor: 'pointer', fontSize: '12px', fontWeight: 700 }}
                                 >
                                   Edit
                                 </button>
                               )}
                               {hasStaffActionAccess('quickLinks.delete') && (
-                                <button 
-                                  className="modern-delete-btn" 
+                                <button
+                                  className="modern-delete-btn"
                                   onClick={async () => {
                                     await deleteItem(`${API_URL}/api/quick-links`, link._id);
                                     apiFetch(`/api/quick-links?menuKey=${currentMenuKey}`).then(r => r.json()).then(d => {
                                       setQuickLinks(filterLinksByMenuKey(d, currentMenuKey));
-                                    }).catch(() => {});
+                                    }).catch(() => { });
                                   }}
                                   style={{ background: '#ef4444', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '7px', cursor: 'pointer', fontSize: '12px', fontWeight: 700 }}
                                 >
@@ -7728,7 +7789,7 @@ const AdminPanel = () => {
           {/* Retailer PAN Card Submissions Tab */}
           {activeTab === 'panSubmissions' && (
             <div className="admin-panel-grid" style={{ gridTemplateColumns: '1fr', gap: '20px' }}>
-              
+
               {/* Sleek Header & KPI Summary Badges Bar */}
               <div className="admin-card" style={{ background: '#fff', borderRadius: '14px', padding: '18px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
@@ -8086,11 +8147,11 @@ const AdminPanel = () => {
                             <option value="Annexure">Annexure</option>
                             <option value="Dispatch">Dispatch</option>
                             <option
-                    value="Rejected"
-                    disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
-                  >
-                    Rejected
-                  </option>
+                              value="Rejected"
+                              disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
+                            >
+                              Rejected
+                            </option>
                           </select>
                         </div>
 
@@ -8646,7 +8707,7 @@ const AdminPanel = () => {
                                         </button>
                                       )}
 
-                                      </div>
+                                    </div>
                                   </td>
                                 </tr>
                               );
@@ -8726,7 +8787,7 @@ const AdminPanel = () => {
           {activeTab === 'panForms' && (
             <div className="admin-panel-grid" style={{ gridTemplateColumns: '1fr', gap: '20px' }}>
               <div className="pan-manager-card">
-                
+
                 {/* Manager Header Bar */}
                 <div className="pan-manager-header-bar">
                   <div className="pan-manager-header-title">
@@ -8876,7 +8937,7 @@ const AdminPanel = () => {
 
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                      
+
                       {/* STEP 2: Configure Tab Info & Fee */}
                       <div className="pan-step-card" style={{ marginBottom: 0 }}>
                         <div className="pan-step-header">
@@ -8943,573 +9004,573 @@ const AdminPanel = () => {
 
                       {/* STEP 3: Manage Form Fields */}
                       {hasStaffActionAccess('panForms.fields') && (
-                      <div className="pan-step-card" style={{ background: '#ffffff', borderColor: '#fdba74', marginBottom: 0 }}>
-                        
-                        <div className="pan-step-header" style={{ borderBottom: '1.5px solid #ffedd5', paddingBottom: '14px', marginBottom: '20px' }}>
-                          <div className="pan-step-title-group" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '10px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <span className="pan-step-num-badge step-3">3</span>
-                              <h4 className="pan-step-title" style={{ color: '#9a3412', margin: 0 }}>
-                                STEP 3: Form Fields Builder for "{currentTab.label}"
-                              </h4>
-                            </div>
+                        <div className="pan-step-card" style={{ background: '#ffffff', borderColor: '#fdba74', marginBottom: 0 }}>
 
-                            {/* Dynamic Badge */}
-                            <span style={{ background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '4px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 800 }}>
-                              Active Tab: {currentTab.label}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* FORM 93 vs FORM 94 SEPARATE FORM SELECTOR CARDS */}
-                        {(selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction') && (() => {
-                          const masterFields = currentTab.fields || [];
-                          const isF94 = (f) => {
-                            if (!f) return false;
-                            if (f.formType === 'Form 94' || f.formType === 'Both') return true;
-                            if (f.formType === 'Form 93') return false;
-                            const name = f.name || '';
-                            if (name.startsWith('comm') || name.startsWith('office')) return true;
-                            return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
-                          };
-                          const isF93 = (f) => {
-                            if (!f) return false;
-                            if (f.formType === 'Form 93' || f.formType === 'Both') return true;
-                            if (f.formType === 'Form 94') return false;
-                            const name = f.name || '';
-                            if (name.startsWith('comm') || name.startsWith('office')) return true;
-                            return !isF94(f);
-                          };
-
-                          const countF93 = masterFields.filter(isF93).length;
-                          const countF94 = masterFields.filter(isF94).length;
-
-
-                          return (
-                            <div style={{ marginBottom: '24px' }}>
-                              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-                                <span>📋 Select Form Standard to Manage Drag & Drop Fields:</span>
-                                <div style={{ fontSize: '12px', color: '#64748b' }}>
-                                  Click on Form 93 or Form 94 to view and manage their fields below
-                                </div>
+                          <div className="pan-step-header" style={{ borderBottom: '1.5px solid #ffedd5', paddingBottom: '14px', marginBottom: '20px' }}>
+                            <div className="pan-step-title-group" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '10px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <span className="pan-step-num-badge step-3">3</span>
+                                <h4 className="pan-step-title" style={{ color: '#9a3412', margin: 0 }}>
+                                  STEP 3: Form Fields Builder for "{currentTab.label}"
+                                </h4>
                               </div>
 
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-                                
-                                {/* FORM 93 SELECTION CARD */}
-                                <div
-                                  onClick={() => {
-                                    setPanFormTypeFilter('Form93');
-                                    setPanCategoryFilter('INDIVIDUAL');
-                                  }}
-                                  style={{
-                                    background: panFormTypeFilter === 'Form93' ? 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)' : '#ffffff',
-                                    border: panFormTypeFilter === 'Form93' ? '2.5px solid #0284c7' : '1.5px solid #cbd5e1',
-                                    borderRadius: '16px',
-                                    padding: '18px 20px',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s ease',
-                                    boxShadow: panFormTypeFilter === 'Form93' ? '0 8px 20px rgba(2, 132, 199, 0.18)' : '0 2px 6px rgba(0,0,0,0.03)',
-                                    position: 'relative',
-                                    overflow: 'hidden'
-                                  }}
-                                >
-                                  {panFormTypeFilter === 'Form93' && (
-                                    <div style={{ position: 'absolute', top: 0, right: 0, background: '#0284c7', color: '#ffffff', fontSize: '10px', fontWeight: 900, padding: '3px 12px', borderRadius: '0 0 0 10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                                      ✓ ACTIVE SELECTION
-                                    </div>
-                                  )}
+                              {/* Dynamic Badge */}
+                              <span style={{ background: '#fff7ed', color: '#ea580c', border: '1px solid #fdba74', padding: '4px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 800 }}>
+                                Active Tab: {currentTab.label}
+                              </span>
+                            </div>
+                          </div>
 
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-                                    <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: panFormTypeFilter === 'Form93' ? '#0284c7' : '#f1f5f9', color: panFormTypeFilter === 'Form93' ? '#ffffff' : '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', fontWeight: 800 }}>
-                                      👤
-                                    </div>
-                                    <div>
-                                      <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: panFormTypeFilter === 'Form93' ? '#0369a1' : '#0f172a' }}>
-                                        FORM 93 (Individual Applicants)
-                                      </h4>
-                                      <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
-                                        Standard Form 49A for Individual Citizens
-                                      </span>
-                                    </div>
-                                  </div>
+                          {/* FORM 93 vs FORM 94 SEPARATE FORM SELECTOR CARDS */}
+                          {(selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction') && (() => {
+                            const masterFields = currentTab.fields || [];
+                            const isF94 = (f) => {
+                              if (!f) return false;
+                              if (f.formType === 'Form 94' || f.formType === 'Both') return true;
+                              if (f.formType === 'Form 93') return false;
+                              const name = f.name || '';
+                              if (name.startsWith('comm') || name.startsWith('office')) return true;
+                              return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
+                            };
+                            const isF93 = (f) => {
+                              if (!f) return false;
+                              if (f.formType === 'Form 93' || f.formType === 'Both') return true;
+                              if (f.formType === 'Form 94') return false;
+                              const name = f.name || '';
+                              if (name.startsWith('comm') || name.startsWith('office')) return true;
+                              return !isF94(f);
+                            };
 
-                                  <div style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid #bae6fd', borderRadius: '10px', padding: '10px 12px', marginTop: '10px' }}>
-                                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0369a1', marginBottom: '4px' }}>
-                                      📌 Applicable Category:
-                                    </div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                      <span style={{ background: '#0284c7', color: '#ffffff', padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
-                                        👤 INDIVIDUAL
-                                      </span>
-                                      <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700 }}>
-                                        {countF93} Form Fields Configured
-                                      </span>
-                                    </div>
+                            const countF93 = masterFields.filter(isF93).length;
+                            const countF94 = masterFields.filter(isF94).length;
+
+
+                            return (
+                              <div style={{ marginBottom: '24px' }}>
+                                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                                  <span>📋 Select Form Standard to Manage Drag & Drop Fields:</span>
+                                  <div style={{ fontSize: '12px', color: '#64748b' }}>
+                                    Click on Form 93 or Form 94 to view and manage their fields below
                                   </div>
                                 </div>
 
-                                {/* FORM 94 SELECTION CARD */}
-                                <div
-                                  onClick={() => {
-                                    setPanFormTypeFilter('Form94');
-                                    if (panCategoryFilter === 'INDIVIDUAL') setPanCategoryFilter('ALL');
-                                  }}
-                                  style={{
-                                    background: panFormTypeFilter === 'Form94' ? 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)' : '#ffffff',
-                                    border: panFormTypeFilter === 'Form94' ? '2.5px solid #9333ea' : '1.5px solid #cbd5e1',
-                                    borderRadius: '16px',
-                                    padding: '18px 20px',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s ease',
-                                    boxShadow: panFormTypeFilter === 'Form94' ? '0 8px 20px rgba(147, 51, 234, 0.18)' : '0 2px 6px rgba(0,0,0,0.03)',
-                                    position: 'relative',
-                                    overflow: 'hidden'
-                                  }}
-                                >
-                                  {panFormTypeFilter === 'Form94' && (
-                                    <div style={{ position: 'absolute', top: 0, right: 0, background: '#9333ea', color: '#ffffff', fontSize: '10px', fontWeight: 900, padding: '3px 12px', borderRadius: '0 0 0 10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                                      ✓ ACTIVE SELECTION
-                                    </div>
-                                  )}
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
 
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-                                    <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: panFormTypeFilter === 'Form94' ? '#9333ea' : '#f1f5f9', color: panFormTypeFilter === 'Form94' ? '#ffffff' : '#9333ea', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', fontWeight: 800 }}>
-                                      🏢
-                                    </div>
-                                    <div>
-                                      <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: panFormTypeFilter === 'Form94' ? '#7e22ce' : '#0f172a' }}>
-                                        FORM 94 (Non-Individual / Entities)
-                                      </h4>
-                                      <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
-                                        Form 49A for Firms, Trusts, Companies & Other Entities
-                                      </span>
-                                    </div>
-                                  </div>
+                                  {/* FORM 93 SELECTION CARD */}
+                                  <div
+                                    onClick={() => {
+                                      setPanFormTypeFilter('Form93');
+                                      setPanCategoryFilter('INDIVIDUAL');
+                                    }}
+                                    style={{
+                                      background: panFormTypeFilter === 'Form93' ? 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)' : '#ffffff',
+                                      border: panFormTypeFilter === 'Form93' ? '2.5px solid #0284c7' : '1.5px solid #cbd5e1',
+                                      borderRadius: '16px',
+                                      padding: '18px 20px',
+                                      cursor: 'pointer',
+                                      transition: 'all 0.2s ease',
+                                      boxShadow: panFormTypeFilter === 'Form93' ? '0 8px 20px rgba(2, 132, 199, 0.18)' : '0 2px 6px rgba(0,0,0,0.03)',
+                                      position: 'relative',
+                                      overflow: 'hidden'
+                                    }}
+                                  >
+                                    {panFormTypeFilter === 'Form93' && (
+                                      <div style={{ position: 'absolute', top: 0, right: 0, background: '#0284c7', color: '#ffffff', fontSize: '10px', fontWeight: 900, padding: '3px 12px', borderRadius: '0 0 0 10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                        ✓ ACTIVE SELECTION
+                                      </div>
+                                    )}
 
-                                  <div style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid #d8b4fe', borderRadius: '10px', padding: '10px 12px', marginTop: '10px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                      <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#7e22ce' }}>
-                                        🏢 Form 94 Applicable Categories:
-                                      </span>
-                                      <span style={{ background: '#9333ea', color: '#ffffff', padding: '2px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800 }}>
-                                        {countF94} Fields
-                                      </span>
-                                    </div>
-
-                                    {/* List of Form 94 Entity Names */}
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                                      {['FIRM', 'TRUST', 'COMPANY', 'HUF', 'LLP', 'BODY OF INDIVIDUALS', 'ASSOCIATION OF PERSONS', 'LOCAL AUTHORITY', 'GOVERNMENT', 'ARTIFICIAL JURIDICAL PERSON'].map(cat => (
-                                        <span
-                                          key={cat}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setPanFormTypeFilter('Form94');
-                                            setPanCategoryFilter(cat);
-                                          }}
-                                          style={{
-                                            background: panCategoryFilter === cat ? '#9333ea' : '#f3e8ff',
-                                            color: panCategoryFilter === cat ? '#ffffff' : '#7e22ce',
-                                            border: '1px solid #d8b4fe',
-                                            padding: '2px 7px',
-                                            borderRadius: '8px',
-                                            fontSize: '10.5px',
-                                            fontWeight: 800,
-                                            cursor: 'pointer'
-                                          }}
-                                          title={`Click to view fields for ${cat}`}
-                                        >
-                                          {cat}
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                                      <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: panFormTypeFilter === 'Form93' ? '#0284c7' : '#f1f5f9', color: panFormTypeFilter === 'Form93' ? '#ffffff' : '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', fontWeight: 800 }}>
+                                        👤
+                                      </div>
+                                      <div>
+                                        <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: panFormTypeFilter === 'Form93' ? '#0369a1' : '#0f172a' }}>
+                                          FORM 93 (Individual Applicants)
+                                        </h4>
+                                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+                                          Standard Form 49A for Individual Citizens
                                         </span>
-                                      ))}
+                                      </div>
+                                    </div>
+
+                                    <div style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid #bae6fd', borderRadius: '10px', padding: '10px 12px', marginTop: '10px' }}>
+                                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0369a1', marginBottom: '4px' }}>
+                                        📌 Applicable Category:
+                                      </div>
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        <span style={{ background: '#0284c7', color: '#ffffff', padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
+                                          👤 INDIVIDUAL
+                                        </span>
+                                        <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700 }}>
+                                          {countF93} Form Fields Configured
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
+
+                                  {/* FORM 94 SELECTION CARD */}
+                                  <div
+                                    onClick={() => {
+                                      setPanFormTypeFilter('Form94');
+                                      if (panCategoryFilter === 'INDIVIDUAL') setPanCategoryFilter('ALL');
+                                    }}
+                                    style={{
+                                      background: panFormTypeFilter === 'Form94' ? 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)' : '#ffffff',
+                                      border: panFormTypeFilter === 'Form94' ? '2.5px solid #9333ea' : '1.5px solid #cbd5e1',
+                                      borderRadius: '16px',
+                                      padding: '18px 20px',
+                                      cursor: 'pointer',
+                                      transition: 'all 0.2s ease',
+                                      boxShadow: panFormTypeFilter === 'Form94' ? '0 8px 20px rgba(147, 51, 234, 0.18)' : '0 2px 6px rgba(0,0,0,0.03)',
+                                      position: 'relative',
+                                      overflow: 'hidden'
+                                    }}
+                                  >
+                                    {panFormTypeFilter === 'Form94' && (
+                                      <div style={{ position: 'absolute', top: 0, right: 0, background: '#9333ea', color: '#ffffff', fontSize: '10px', fontWeight: 900, padding: '3px 12px', borderRadius: '0 0 0 10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                        ✓ ACTIVE SELECTION
+                                      </div>
+                                    )}
+
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                                      <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: panFormTypeFilter === 'Form94' ? '#9333ea' : '#f1f5f9', color: panFormTypeFilter === 'Form94' ? '#ffffff' : '#9333ea', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', fontWeight: 800 }}>
+                                        🏢
+                                      </div>
+                                      <div>
+                                        <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: panFormTypeFilter === 'Form94' ? '#7e22ce' : '#0f172a' }}>
+                                          FORM 94 (Non-Individual / Entities)
+                                        </h4>
+                                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+                                          Form 49A for Firms, Trusts, Companies & Other Entities
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid #d8b4fe', borderRadius: '10px', padding: '10px 12px', marginTop: '10px' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                        <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#7e22ce' }}>
+                                          🏢 Form 94 Applicable Categories:
+                                        </span>
+                                        <span style={{ background: '#9333ea', color: '#ffffff', padding: '2px 8px', borderRadius: '10px', fontSize: '10.5px', fontWeight: 800 }}>
+                                          {countF94} Fields
+                                        </span>
+                                      </div>
+
+                                      {/* List of Form 94 Entity Names */}
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                                        {['FIRM', 'TRUST', 'COMPANY', 'HUF', 'LLP', 'BODY OF INDIVIDUALS', 'ASSOCIATION OF PERSONS', 'LOCAL AUTHORITY', 'GOVERNMENT', 'ARTIFICIAL JURIDICAL PERSON'].map(cat => (
+                                          <span
+                                            key={cat}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setPanFormTypeFilter('Form94');
+                                              setPanCategoryFilter(cat);
+                                            }}
+                                            style={{
+                                              background: panCategoryFilter === cat ? '#9333ea' : '#f3e8ff',
+                                              color: panCategoryFilter === cat ? '#ffffff' : '#7e22ce',
+                                              border: '1px solid #d8b4fe',
+                                              padding: '2px 7px',
+                                              borderRadius: '8px',
+                                              fontSize: '10.5px',
+                                              fontWeight: 800,
+                                              cursor: 'pointer'
+                                            }}
+                                            title={`Click to view fields for ${cat}`}
+                                          >
+                                            {cat}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </div>
+
                                 </div>
 
-                              </div>
-
-                              {/* All Fields Combined Button */}
-                              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPanFormTypeFilter('ALL');
-                                    setPanCategoryFilter('ALL');
-                                  }}
-                                  style={{
-                                    background: panFormTypeFilter === 'ALL' ? 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)' : '#ffffff',
-                                    color: panFormTypeFilter === 'ALL' ? '#ffffff' : '#475569',
-                                    border: '1.5px solid #cbd5e1',
-                                    padding: '6px 14px',
-                                    borderRadius: '10px',
-                                    fontSize: '12px',
-                                    fontWeight: 800,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px'
-                                  }}
-                                >
-                                  📂 View All Fields Combined ({masterFields.length})
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })()}
-
-                        {/* Add New Field Box */}
-                        <div style={{ background: '#fffbf5', border: '1.5px dashed #ea580c', borderRadius: '14px', padding: '20px', marginBottom: '24px' }}>
-                          <h5 style={{ margin: '0 0 14px', color: '#ea580c', fontSize: '15px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            ➕ Add a New Form Input Field to {(selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction') ? (panFormTypeFilter === 'Form94' ? 'Form 94 (Non-Individual)' : 'Form 93 (Individual)') : 'Form'}
-                          </h5>
-                          
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginBottom: '16px' }}>
-                            <div>
-                              <label className="pan-input-label">Field Label (Displayed to Retailer) *</label>
-                              <input
-                                type="text"
-                                placeholder="e.g. Father's Full Name"
-                                value={newPanFieldForm.label}
-                                onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, label: e.target.value })}
-                                className="pan-form-control"
-                              />
-                            </div>
-                            
-                            <div>
-                              <label className="pan-input-label">Input Type</label>
-                              <select
-                                value={newPanFieldForm.type}
-                                onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, type: e.target.value })}
-                                className="pan-form-control"
-                                style={{ fontWeight: 600 }}
-                              >
-                                <option value="text">🔤 Text Input (Name, Address, PAN No)</option>
-                                <option value="tel">📱 Mobile / Phone Number</option>
-                                <option value="email">📧 Email Address</option>
-                                <option value="date">📅 Date Picker (DOB)</option>
-                                <option value="select">🔽 Dropdown Selection Menu</option>
-                                <option value="file">📁 Direct File / Photo Upload (Choose File)</option>
-                              </select>
-                            </div>
-
-                            {/* Dynamic Options Input if Dropdown Select */}
-                            {newPanFieldForm.type === 'select' && (
-                              <div style={{ gridColumn: 'span 2', background: '#fff7ed', border: '1.5px solid #fdba74', padding: '12px 16px', borderRadius: '10px' }}>
-                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#c2410c', marginBottom: '4px' }}>
-                                  🔽 Dropdown Options (Comma Separated) *
-                                </label>
-                                <input
-                                  type="text"
-                                  placeholder="e.g. Male, Female, Transgender  OR  Option A, Option B"
-                                  value={newPanFieldForm.optionsRaw}
-                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, optionsRaw: e.target.value })}
-                                  className="pan-form-control"
-                                  style={{ borderColor: '#f97316', fontWeight: 600 }}
-                                />
-                                <span style={{ fontSize: '11px', color: '#9a3412', marginTop: '4px', display: 'block' }}>
-                                  💡 Separate each dropdown choice with a comma.
-                                </span>
-                              </div>
-                            )}
-
-                            <div>
-                              <label className="pan-input-label">Placeholder Hint Text</label>
-                              <input
-                                type="text"
-                                placeholder="e.g. Enter details..."
-                                value={newPanFieldForm.placeholder}
-                                onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, placeholder: e.target.value })}
-                                className="pan-form-control"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="pan-input-label">Icon Emoji</label>
-                              <input
-                                type="text"
-                                placeholder="e.g. 👨‍👦 / 📱 / 📧"
-                                value={newPanFieldForm.icon}
-                                onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, icon: e.target.value })}
-                                className="pan-form-control"
-                              />
-                            </div>
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '20px', flexWrap: 'wrap' }}>
-                              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, color: '#ea580c', cursor: 'pointer', background: '#ffffff', padding: '8px 12px', border: '1.5px solid #fed7aa', borderRadius: '10px' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={newPanFieldForm.required}
-                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, required: e.target.checked })}
-                                  style={{ width: '16px', height: '16px', accentColor: '#ea580c', cursor: 'pointer' }}
-                                />
-                                Mandatory / Required?
-                              </label>
-
-                              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, color: '#0284c7', cursor: 'pointer', background: '#ffffff', padding: '8px 12px', border: '1.5px solid #bae6fd', borderRadius: '10px' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={newPanFieldForm.hidden}
-                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, hidden: e.target.checked })}
-                                  style={{ width: '16px', height: '16px', accentColor: '#0284c7', cursor: 'pointer' }}
-                                />
-                                Hide Field from User Form?
-                              </label>
-                            </div>
-                          </div>
-
-                          <button
-                            onClick={handleAddFieldToPanTab}
-                            className="pan-save-all-btn"
-                            style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' }}
-                          >
-                            ➕ Add Field to Form
-                          </button>
-                        </div>
-
-                        {/* Existing Form Fields Grid */}
-                        {(() => {
-                          const masterFields = currentTab.fields || [];
-                          const isF94 = (f) => {
-                            if (!f) return false;
-                            if (f.formType === 'Form 94' || f.formType === 'Both') return true;
-                            if (f.formType === 'Form 93') return false;
-                            const name = f.name || '';
-                            if (name.startsWith('comm') || name.startsWith('office')) return true;
-                            return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
-                          };
-                          const isF93 = (f) => {
-                            if (!f) return false;
-                            if (f.formType === 'Form 93' || f.formType === 'Both') return true;
-                            if (f.formType === 'Form 94') return false;
-                            const name = f.name || '';
-                            if (name.startsWith('comm') || name.startsWith('office')) return true;
-                            return !isF94(f);
-                          };
-
-                          const isDualFormTab = selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction';
-                          let displayedFields = masterFields;
-                          if (isDualFormTab) {
-                            if (panFormTypeFilter === 'Form93') {
-                              displayedFields = masterFields.filter(isF93);
-                            } else if (panFormTypeFilter === 'Form94') {
-                              displayedFields = masterFields.filter(isF94);
-                            }
-                          }
-
-                          return (
-                            <div>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-                                <h5 style={{ margin: 0, color: '#0f172a', fontSize: '15px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                  📋 Configured Form Fields ({displayedFields.length}) {(selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction') && (panFormTypeFilter === 'Form93' ? '— Form 93 (Individual)' : panFormTypeFilter === 'Form94' ? `— Form 94 (Non-Individual${panCategoryFilter !== 'ALL' ? ` • ${panCategoryFilter}` : ''})` : '')}
-                                </h5>
-
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                {/* All Fields Combined Button */}
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
                                   <button
                                     type="button"
-                                    onClick={handleResetDefaultPanFields}
+                                    onClick={() => {
+                                      setPanFormTypeFilter('ALL');
+                                      setPanCategoryFilter('ALL');
+                                    }}
                                     style={{
-                                      background: '#0284c7',
-                                      color: '#ffffff',
-                                      border: 'none',
+                                      background: panFormTypeFilter === 'ALL' ? 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)' : '#ffffff',
+                                      color: panFormTypeFilter === 'ALL' ? '#ffffff' : '#475569',
+                                      border: '1.5px solid #cbd5e1',
                                       padding: '6px 14px',
-                                      borderRadius: '8px',
+                                      borderRadius: '10px',
                                       fontSize: '12px',
                                       fontWeight: 800,
                                       cursor: 'pointer',
                                       display: 'flex',
                                       alignItems: 'center',
-                                      gap: '5px'
+                                      gap: '6px'
                                     }}
-                                    title="Click to restore all standard government form fields for this form"
                                   >
-                                    🔄 Load All Fixed Fields
+                                    📂 View All Fields Combined ({masterFields.length})
                                   </button>
                                 </div>
                               </div>
+                            );
+                          })()}
 
-                              <div style={{ overflowX: 'auto', background: '#ffffff', borderRadius: '12px', border: '1px solid #cbd5e1', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)' }}>
-                                <table className="pan-fields-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-                                  <thead>
-                                    <tr style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff' }}>
-                                      <th style={{ padding: '12px 14px', width: '130px' }}>Order & Drag</th>
-                                      {isDualFormTab && <th style={{ padding: '12px 14px', width: '120px' }}>Form Badge</th>}
-                                      <th style={{ padding: '12px 14px' }}>Field Label</th>
-                                      <th style={{ padding: '12px 14px' }}>Field Key</th>
-                                      <th style={{ padding: '12px 14px', width: '130px' }}>Input Type</th>
-                                      <th style={{ padding: '12px 14px', textAlign: 'center', width: '130px' }}>Visibility</th>
-                                      <th style={{ padding: '12px 14px', textAlign: 'center', width: '130px' }}>Requirement</th>
-                                      <th style={{ padding: '12px 14px', textAlign: 'center', width: '90px' }}>Actions</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {displayedFields.map((field, dispIdx) => {
-                                      const masterIdx = masterFields.findIndex(f => f.name === field.name);
-                                      const isForm94Field = isF94(field);
-                                      const isDragging = draggedPanFieldIndex === masterIdx;
-                                      const isDragOver = dragOverPanFieldIndex === masterIdx;
+                          {/* Add New Field Box */}
+                          <div style={{ background: '#fffbf5', border: '1.5px dashed #ea580c', borderRadius: '14px', padding: '20px', marginBottom: '24px' }}>
+                            <h5 style={{ margin: '0 0 14px', color: '#ea580c', fontSize: '15px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              ➕ Add a New Form Input Field to {(selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction') ? (panFormTypeFilter === 'Form94' ? 'Form 94 (Non-Individual)' : 'Form 93 (Individual)') : 'Form'}
+                            </h5>
 
-                                      return (
-                                        <tr
-                                          key={field.name || dispIdx}
-                                          draggable={true}
-                                          onDragStart={(e) => handlePanFieldDragStart(e, masterIdx)}
-                                          onDragOver={(e) => handlePanFieldDragOver(e, masterIdx)}
-                                          onDrop={(e) => handlePanFieldDrop(e, masterIdx)}
-                                          onDragEnd={handlePanFieldDragEnd}
-                                          style={{
-                                            borderBottom: '1px solid #f1f5f9',
-                                            background: isDragging ? '#f0f9ff' : isDragOver ? '#e0f2fe' : dispIdx % 2 === 0 ? '#ffffff' : '#f8fafc',
-                                            transition: 'background 0.15s ease'
-                                          }}
-                                        >
-                                          {/* Order & Drag Handle */}
-                                          <td style={{ padding: '10px 14px' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                              <span style={{ cursor: 'grab', fontSize: '15px', color: '#94a3b8', userSelect: 'none' }} title="Drag row to reorder">
-                                                ⋮⋮
-                                              </span>
-                                              <span style={{ background: '#e2e8f0', color: '#334155', fontWeight: 800, fontSize: '11px', padding: '2px 6px', borderRadius: '6px' }}>
-                                                #{dispIdx + 1}
-                                              </span>
-                                              <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                                                <button
-                                                  type="button"
-                                                  disabled={dispIdx === 0}
-                                                  onClick={() => handleMovePanField(masterIdx, 'up')}
-                                                  style={{ border: 'none', background: 'transparent', cursor: dispIdx === 0 ? 'not-allowed' : 'pointer', opacity: dispIdx === 0 ? 0.3 : 1, fontSize: '10px', padding: '0' }}
-                                                  title="Move Up"
-                                                >
-                                                  ⬆️
-                                                </button>
-                                                <button
-                                                  type="button"
-                                                  disabled={dispIdx === displayedFields.length - 1}
-                                                  onClick={() => handleMovePanField(masterIdx, 'down')}
-                                                  style={{ border: 'none', background: 'transparent', cursor: dispIdx === displayedFields.length - 1 ? 'not-allowed' : 'pointer', opacity: dispIdx === displayedFields.length - 1 ? 0.3 : 1, fontSize: '10px', padding: '0' }}
-                                                  title="Move Down"
-                                                >
-                                                  ⬇️
-                                                </button>
-                                              </div>
-                                            </div>
-                                          </td>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginBottom: '16px' }}>
+                              <div>
+                                <label className="pan-input-label">Field Label (Displayed to Retailer) *</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Father's Full Name"
+                                  value={newPanFieldForm.label}
+                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, label: e.target.value })}
+                                  className="pan-form-control"
+                                />
+                              </div>
 
-                                          {/* Form Badge (Physical / Traditional Forms only) */}
-                                          {isDualFormTab && (
-                                            <td style={{ padding: '10px 14px' }}>
-                                              {field.formType === 'Both' || (field.name && (field.name.startsWith('comm') || field.name.startsWith('office'))) ? (
-                                                <span style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
-                                                  🌐 Both Forms
-                                                </span>
-                                              ) : isForm94Field ? (
-                                                <span style={{ background: '#f3e8ff', color: '#9333ea', border: '1px solid #d8b4fe', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
-                                                  🏢 Form 94
-                                                </span>
-                                              ) : (
-                                                <span style={{ background: '#e0f2fe', color: '#0284c7', border: '1px solid #7dd3fc', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
-                                                  👤 Form 93
-                                                </span>
-                                              )}
-                                            </td>
-                                          )}
+                              <div>
+                                <label className="pan-input-label">Input Type</label>
+                                <select
+                                  value={newPanFieldForm.type}
+                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, type: e.target.value })}
+                                  className="pan-form-control"
+                                  style={{ fontWeight: 600 }}
+                                >
+                                  <option value="text">🔤 Text Input (Name, Address, PAN No)</option>
+                                  <option value="tel">📱 Mobile / Phone Number</option>
+                                  <option value="email">📧 Email Address</option>
+                                  <option value="date">📅 Date Picker (DOB)</option>
+                                  <option value="select">🔽 Dropdown Selection Menu</option>
+                                  <option value="file">📁 Direct File / Photo Upload (Choose File)</option>
+                                </select>
+                              </div>
 
-                                          {/* Editable Label */}
-                                          <td style={{ padding: '10px 14px' }}>
-                                            <input
-                                              type="text"
-                                              value={field.label || ''}
-                                              onChange={(e) => handleUpdatePanField(masterIdx, 'label', e.target.value)}
-                                              style={{ width: '100%', padding: '6px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', fontWeight: 600, color: '#0f172a' }}
-                                            />
-                                          </td>
+                              {/* Dynamic Options Input if Dropdown Select */}
+                              {newPanFieldForm.type === 'select' && (
+                                <div style={{ gridColumn: 'span 2', background: '#fff7ed', border: '1.5px solid #fdba74', padding: '12px 16px', borderRadius: '10px' }}>
+                                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#c2410c', marginBottom: '4px' }}>
+                                    🔽 Dropdown Options (Comma Separated) *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. Male, Female, Transgender  OR  Option A, Option B"
+                                    value={newPanFieldForm.optionsRaw}
+                                    onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, optionsRaw: e.target.value })}
+                                    className="pan-form-control"
+                                    style={{ borderColor: '#f97316', fontWeight: 600 }}
+                                  />
+                                  <span style={{ fontSize: '11px', color: '#9a3412', marginTop: '4px', display: 'block' }}>
+                                    💡 Separate each dropdown choice with a comma.
+                                  </span>
+                                </div>
+                              )}
 
-                                          {/* Field Key */}
-                                          <td style={{ padding: '10px 14px' }}>
-                                            <code style={{ background: '#f1f5f9', color: '#0284c7', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, fontFamily: 'monospace' }}>
-                                              {field.name}
-                                            </code>
-                                          </td>
+                              <div>
+                                <label className="pan-input-label">Placeholder Hint Text</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Enter details..."
+                                  value={newPanFieldForm.placeholder}
+                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, placeholder: e.target.value })}
+                                  className="pan-form-control"
+                                />
+                              </div>
 
-                                          {/* Input Type */}
-                                          <td style={{ padding: '10px 14px' }}>
-                                            <select
-                                              value={field.type || 'text'}
-                                              onChange={(e) => handleUpdatePanField(masterIdx, 'type', e.target.value)}
-                                              style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '12px', fontWeight: 600 }}
-                                            >
-                                              <option value="text">Text</option>
-                                              <option value="tel">Mobile</option>
-                                              <option value="email">Email</option>
-                                              <option value="date">Date</option>
-                                              <option value="select">Dropdown</option>
-                                              <option value="file">File Upload</option>
-                                            </select>
-                                          </td>
+                              <div>
+                                <label className="pan-input-label">Icon Emoji</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. 👨‍👦 / 📱 / 📧"
+                                  value={newPanFieldForm.icon}
+                                  onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, icon: e.target.value })}
+                                  className="pan-form-control"
+                                />
+                              </div>
 
-                                          {/* Visibility Toggle */}
-                                          <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                                            <button
-                                              type="button"
-                                              onClick={() => handleTogglePanField(masterIdx, 'hidden')}
-                                              style={{
-                                                background: field.hidden ? '#f1f5f9' : '#dcfce7',
-                                                color: field.hidden ? '#64748b' : '#15803d',
-                                                border: `1px solid ${field.hidden ? '#cbd5e1' : '#86efac'}`,
-                                                padding: '5px 10px',
-                                                borderRadius: '8px',
-                                                fontSize: '11.5px',
-                                                fontWeight: 800,
-                                                cursor: 'pointer',
-                                                width: '100%'
-                                              }}
-                                            >
-                                              {field.hidden ? '🙈 HIDDEN' : '👁️ DISPLAYED'}
-                                            </button>
-                                          </td>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '20px', flexWrap: 'wrap' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, color: '#ea580c', cursor: 'pointer', background: '#ffffff', padding: '8px 12px', border: '1.5px solid #fed7aa', borderRadius: '10px' }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={newPanFieldForm.required}
+                                    onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, required: e.target.checked })}
+                                    style={{ width: '16px', height: '16px', accentColor: '#ea580c', cursor: 'pointer' }}
+                                  />
+                                  Mandatory / Required?
+                                </label>
 
-                                          {/* Requirement Toggle */}
-                                          <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                                            <button
-                                              type="button"
-                                              onClick={() => handleTogglePanField(masterIdx, 'required')}
-                                              style={{
-                                                background: field.required ? '#fee2e2' : '#f1f5f9',
-                                                color: field.required ? '#dc2626' : '#64748b',
-                                                border: `1px solid ${field.required ? '#fca5a5' : '#cbd5e1'}`,
-                                                padding: '5px 10px',
-                                                borderRadius: '8px',
-                                                fontSize: '11.5px',
-                                                fontWeight: 800,
-                                                cursor: 'pointer',
-                                                width: '100%'
-                                              }}
-                                            >
-                                              {field.required ? '🔴 REQUIRED' : '⚪ OPTIONAL'}
-                                            </button>
-                                          </td>
-
-                                          {/* Delete Action */}
-                                          <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                                            <button
-                                              type="button"
-                                              onClick={() => handleDeletePanField(masterIdx)}
-                                              style={{ background: '#fff1f2', color: '#e11d48', border: '1px solid #fecdd3', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-                                              title="Delete field"
-                                            >
-                                              🗑️ Delete
-                                            </button>
-                                          </td>
-                                        </tr>
-                                      );
-                                    })}
-                                  </tbody>
-                                </table>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 800, color: '#0284c7', cursor: 'pointer', background: '#ffffff', padding: '8px 12px', border: '1.5px solid #bae6fd', borderRadius: '10px' }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={newPanFieldForm.hidden}
+                                    onChange={(e) => setNewPanFieldForm({ ...newPanFieldForm, hidden: e.target.checked })}
+                                    style={{ width: '16px', height: '16px', accentColor: '#0284c7', cursor: 'pointer' }}
+                                  />
+                                  Hide Field from User Form?
+                                </label>
                               </div>
                             </div>
-                          );
-                        })()}
 
-                      </div>
+                            <button
+                              onClick={handleAddFieldToPanTab}
+                              className="pan-save-all-btn"
+                              style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', boxShadow: '0 4px 12px rgba(234,88,12,0.25)' }}
+                            >
+                              ➕ Add Field to Form
+                            </button>
+                          </div>
+
+                          {/* Existing Form Fields Grid */}
+                          {(() => {
+                            const masterFields = currentTab.fields || [];
+                            const isF94 = (f) => {
+                              if (!f) return false;
+                              if (f.formType === 'Form 94' || f.formType === 'Both') return true;
+                              if (f.formType === 'Form 93') return false;
+                              const name = f.name || '';
+                              if (name.startsWith('comm') || name.startsWith('office')) return true;
+                              return name.startsWith('ra') || name.startsWith('verifier') || name === 'entityName' || name === 'dateOfIncorporation' || name === 'registrationNumber' || name === 'incomeSource' || name === 'proofOfIncorporation';
+                            };
+                            const isF93 = (f) => {
+                              if (!f) return false;
+                              if (f.formType === 'Form 93' || f.formType === 'Both') return true;
+                              if (f.formType === 'Form 94') return false;
+                              const name = f.name || '';
+                              if (name.startsWith('comm') || name.startsWith('office')) return true;
+                              return !isF94(f);
+                            };
+
+                            const isDualFormTab = selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction';
+                            let displayedFields = masterFields;
+                            if (isDualFormTab) {
+                              if (panFormTypeFilter === 'Form93') {
+                                displayedFields = masterFields.filter(isF93);
+                              } else if (panFormTypeFilter === 'Form94') {
+                                displayedFields = masterFields.filter(isF94);
+                              }
+                            }
+
+                            return (
+                              <div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+                                  <h5 style={{ margin: 0, color: '#0f172a', fontSize: '15px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    📋 Configured Form Fields ({displayedFields.length}) {(selectedPanTabId === 'manual_new_pan' || selectedPanTabId === 'epan_correction') && (panFormTypeFilter === 'Form93' ? '— Form 93 (Individual)' : panFormTypeFilter === 'Form94' ? `— Form 94 (Non-Individual${panCategoryFilter !== 'ALL' ? ` • ${panCategoryFilter}` : ''})` : '')}
+                                  </h5>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <button
+                                      type="button"
+                                      onClick={handleResetDefaultPanFields}
+                                      style={{
+                                        background: '#0284c7',
+                                        color: '#ffffff',
+                                        border: 'none',
+                                        padding: '6px 14px',
+                                        borderRadius: '8px',
+                                        fontSize: '12px',
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '5px'
+                                      }}
+                                      title="Click to restore all standard government form fields for this form"
+                                    >
+                                      🔄 Load All Fixed Fields
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div style={{ overflowX: 'auto', background: '#ffffff', borderRadius: '12px', border: '1px solid #cbd5e1', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)' }}>
+                                  <table className="pan-fields-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                                    <thead>
+                                      <tr style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: '#ffffff' }}>
+                                        <th style={{ padding: '12px 14px', width: '130px' }}>Order & Drag</th>
+                                        {isDualFormTab && <th style={{ padding: '12px 14px', width: '120px' }}>Form Badge</th>}
+                                        <th style={{ padding: '12px 14px' }}>Field Label</th>
+                                        <th style={{ padding: '12px 14px' }}>Field Key</th>
+                                        <th style={{ padding: '12px 14px', width: '130px' }}>Input Type</th>
+                                        <th style={{ padding: '12px 14px', textAlign: 'center', width: '130px' }}>Visibility</th>
+                                        <th style={{ padding: '12px 14px', textAlign: 'center', width: '130px' }}>Requirement</th>
+                                        <th style={{ padding: '12px 14px', textAlign: 'center', width: '90px' }}>Actions</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {displayedFields.map((field, dispIdx) => {
+                                        const masterIdx = masterFields.findIndex(f => f.name === field.name);
+                                        const isForm94Field = isF94(field);
+                                        const isDragging = draggedPanFieldIndex === masterIdx;
+                                        const isDragOver = dragOverPanFieldIndex === masterIdx;
+
+                                        return (
+                                          <tr
+                                            key={field.name || dispIdx}
+                                            draggable={true}
+                                            onDragStart={(e) => handlePanFieldDragStart(e, masterIdx)}
+                                            onDragOver={(e) => handlePanFieldDragOver(e, masterIdx)}
+                                            onDrop={(e) => handlePanFieldDrop(e, masterIdx)}
+                                            onDragEnd={handlePanFieldDragEnd}
+                                            style={{
+                                              borderBottom: '1px solid #f1f5f9',
+                                              background: isDragging ? '#f0f9ff' : isDragOver ? '#e0f2fe' : dispIdx % 2 === 0 ? '#ffffff' : '#f8fafc',
+                                              transition: 'background 0.15s ease'
+                                            }}
+                                          >
+                                            {/* Order & Drag Handle */}
+                                            <td style={{ padding: '10px 14px' }}>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <span style={{ cursor: 'grab', fontSize: '15px', color: '#94a3b8', userSelect: 'none' }} title="Drag row to reorder">
+                                                  ⋮⋮
+                                                </span>
+                                                <span style={{ background: '#e2e8f0', color: '#334155', fontWeight: 800, fontSize: '11px', padding: '2px 6px', borderRadius: '6px' }}>
+                                                  #{dispIdx + 1}
+                                                </span>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                                                  <button
+                                                    type="button"
+                                                    disabled={dispIdx === 0}
+                                                    onClick={() => handleMovePanField(masterIdx, 'up')}
+                                                    style={{ border: 'none', background: 'transparent', cursor: dispIdx === 0 ? 'not-allowed' : 'pointer', opacity: dispIdx === 0 ? 0.3 : 1, fontSize: '10px', padding: '0' }}
+                                                    title="Move Up"
+                                                  >
+                                                    ⬆️
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    disabled={dispIdx === displayedFields.length - 1}
+                                                    onClick={() => handleMovePanField(masterIdx, 'down')}
+                                                    style={{ border: 'none', background: 'transparent', cursor: dispIdx === displayedFields.length - 1 ? 'not-allowed' : 'pointer', opacity: dispIdx === displayedFields.length - 1 ? 0.3 : 1, fontSize: '10px', padding: '0' }}
+                                                    title="Move Down"
+                                                  >
+                                                    ⬇️
+                                                  </button>
+                                                </div>
+                                              </div>
+                                            </td>
+
+                                            {/* Form Badge (Physical / Traditional Forms only) */}
+                                            {isDualFormTab && (
+                                              <td style={{ padding: '10px 14px' }}>
+                                                {field.formType === 'Both' || (field.name && (field.name.startsWith('comm') || field.name.startsWith('office'))) ? (
+                                                  <span style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
+                                                    🌐 Both Forms
+                                                  </span>
+                                                ) : isForm94Field ? (
+                                                  <span style={{ background: '#f3e8ff', color: '#9333ea', border: '1px solid #d8b4fe', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
+                                                    🏢 Form 94
+                                                  </span>
+                                                ) : (
+                                                  <span style={{ background: '#e0f2fe', color: '#0284c7', border: '1px solid #7dd3fc', padding: '3px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
+                                                    👤 Form 93
+                                                  </span>
+                                                )}
+                                              </td>
+                                            )}
+
+                                            {/* Editable Label */}
+                                            <td style={{ padding: '10px 14px' }}>
+                                              <input
+                                                type="text"
+                                                value={field.label || ''}
+                                                onChange={(e) => handleUpdatePanField(masterIdx, 'label', e.target.value)}
+                                                style={{ width: '100%', padding: '6px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', fontWeight: 600, color: '#0f172a' }}
+                                              />
+                                            </td>
+
+                                            {/* Field Key */}
+                                            <td style={{ padding: '10px 14px' }}>
+                                              <code style={{ background: '#f1f5f9', color: '#0284c7', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, fontFamily: 'monospace' }}>
+                                                {field.name}
+                                              </code>
+                                            </td>
+
+                                            {/* Input Type */}
+                                            <td style={{ padding: '10px 14px' }}>
+                                              <select
+                                                value={field.type || 'text'}
+                                                onChange={(e) => handleUpdatePanField(masterIdx, 'type', e.target.value)}
+                                                style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '12px', fontWeight: 600 }}
+                                              >
+                                                <option value="text">Text</option>
+                                                <option value="tel">Mobile</option>
+                                                <option value="email">Email</option>
+                                                <option value="date">Date</option>
+                                                <option value="select">Dropdown</option>
+                                                <option value="file">File Upload</option>
+                                              </select>
+                                            </td>
+
+                                            {/* Visibility Toggle */}
+                                            <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleTogglePanField(masterIdx, 'hidden')}
+                                                style={{
+                                                  background: field.hidden ? '#f1f5f9' : '#dcfce7',
+                                                  color: field.hidden ? '#64748b' : '#15803d',
+                                                  border: `1px solid ${field.hidden ? '#cbd5e1' : '#86efac'}`,
+                                                  padding: '5px 10px',
+                                                  borderRadius: '8px',
+                                                  fontSize: '11.5px',
+                                                  fontWeight: 800,
+                                                  cursor: 'pointer',
+                                                  width: '100%'
+                                                }}
+                                              >
+                                                {field.hidden ? '🙈 HIDDEN' : '👁️ DISPLAYED'}
+                                              </button>
+                                            </td>
+
+                                            {/* Requirement Toggle */}
+                                            <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleTogglePanField(masterIdx, 'required')}
+                                                style={{
+                                                  background: field.required ? '#fee2e2' : '#f1f5f9',
+                                                  color: field.required ? '#dc2626' : '#64748b',
+                                                  border: `1px solid ${field.required ? '#fca5a5' : '#cbd5e1'}`,
+                                                  padding: '5px 10px',
+                                                  borderRadius: '8px',
+                                                  fontSize: '11.5px',
+                                                  fontWeight: 800,
+                                                  cursor: 'pointer',
+                                                  width: '100%'
+                                                }}
+                                              >
+                                                {field.required ? '🔴 REQUIRED' : '⚪ OPTIONAL'}
+                                              </button>
+                                            </td>
+
+                                            {/* Delete Action */}
+                                            <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleDeletePanField(masterIdx)}
+                                                style={{ background: '#fff1f2', color: '#e11d48', border: '1px solid #fecdd3', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                                                title="Delete field"
+                                              >
+                                                🗑️ Delete
+                                              </button>
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                        </div>
                       )}
                     </div>
                   );
@@ -9541,9 +9602,9 @@ const AdminPanel = () => {
                 <div className="admin-card form-card">
                   <h3>UPI Scanner Config</h3>
                   <div className="modern-form">
-                    <input type="text" placeholder="UPI ID (e.g. mbmitra@upi)" value={upiForm.upiId} onChange={e => setUpiForm({...upiForm, upiId: e.target.value})} />
+                    <input type="text" placeholder="UPI ID (e.g. mbmitra@upi)" value={upiForm.upiId} onChange={e => setUpiForm({ ...upiForm, upiId: e.target.value })} />
                     <div className="file-upload-wrapper">
-                      <input type="file" accept="image/*" onChange={e => setUpiForm({...upiForm, qrCodeImgFile: e.target.files[0]})} />
+                      <input type="file" accept="image/*" onChange={e => setUpiForm({ ...upiForm, qrCodeImgFile: e.target.files[0] })} />
                     </div>
                     <button className="modern-submit-btn" onClick={updateUpiConfig}>Update UPI Config</button>
                   </div>
@@ -9553,8 +9614,8 @@ const AdminPanel = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '2px solid #f3f4f6', paddingBottom: '15px', flexWrap: 'wrap', gap: '10px' }}>
                   <h3 style={{ margin: 0, border: 'none', padding: 0 }}>Payment Requisitions</h3>
                   <div style={{ display: 'flex', gap: '10px' }}>
-                    <select 
-                      value={reqStatusFilter} 
+                    <select
+                      value={reqStatusFilter}
                       onChange={e => setReqStatusFilter(e.target.value)}
                       style={{ padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '14px', outline: 'none' }}
                     >
@@ -9562,17 +9623,17 @@ const AdminPanel = () => {
                       <option value="Pending">Pending</option>
                       <option value="Approved">Approved</option>
                       <option
-                    value="Rejected"
-                    disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
-                  >
-                    Rejected
-                  </option>
+                        value="Rejected"
+                        disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
+                      >
+                        Rejected
+                      </option>
                     </select>
-                    <input 
-                      type="text" 
-                      placeholder="Search User ID or Ref No..." 
-                      value={reqSearch} 
-                      onChange={(e) => setReqSearch(e.target.value)} 
+                    <input
+                      type="text"
+                      placeholder="Search..."
+                      value={reqSearch}
+                      onChange={(e) => setReqSearch(e.target.value)}
                       style={{ padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '14px', outline: 'none', width: '200px' }}
                     />
                   </div>
@@ -9591,14 +9652,13 @@ const AdminPanel = () => {
                     <tbody>
                       {paymentRequisitions.filter(r => reqStatusFilter === 'All' || r.status === reqStatusFilter).filter(r => r.userId.toLowerCase().includes(reqSearch.toLowerCase()) || r.referenceNumber.toLowerCase().includes(reqSearch.toLowerCase())).map((req) => {
                         let statusClass = 'status-pending';
-                        if (req.status === 'Approved') statusClass = 'status-approved';
                         if (req.status === 'Partially Approved') statusClass = 'status-partial';
                         if (req.status === 'Rejected') statusClass = 'status-rejected';
 
                         return (
                           <tr key={req._id}>
                             <td>
-                              <strong>{req.userId}</strong><br/>
+                              <strong>{req.userId}</strong><br />
                               <span style={{ color: '#6b7280', fontSize: '12px' }}>{req.referenceNumber}</span>
                             </td>
                             <td>
@@ -9704,7 +9764,7 @@ const AdminPanel = () => {
           {/* User Management Tab (Redesigned for 100+ Users with Pagination, Filtering, and Table/Grid Views) */}
           {activeTab === 'users' && (
             <div className="user-mgmt-container">
-              
+
               {/* Summary Metric KPI Cards */}
               <div className="user-stat-grid">
                 <div className="user-stat-card">
@@ -9725,9 +9785,9 @@ const AdminPanel = () => {
                   </div>
                 </div>
 
-                <div 
-                  className="user-stat-card" 
-                  style={{ 
+                <div
+                  className="user-stat-card"
+                  style={{
                     border: users.filter(u => u.status === 'Pending').length > 0 ? '1.5px solid #f59e0b' : undefined,
                     cursor: users.filter(u => u.status === 'Pending').length > 0 ? 'pointer' : 'default'
                   }}
@@ -9783,7 +9843,7 @@ const AdminPanel = () => {
                       </div>
                     </div>
                   </div>
-                  <button 
+                  <button
                     onClick={() => {
                       setUserStatusFilter('Pending');
                       setUserPage(1);
@@ -9831,8 +9891,8 @@ const AdminPanel = () => {
                   {/* Search Input */}
                   <div className="user-search-wrapper">
                     <span className="user-search-icon">🔍</span>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       className="user-search-input"
                       placeholder="Search User ID, Name, Mobile, Email..."
                       value={userSearch}
@@ -9842,7 +9902,7 @@ const AdminPanel = () => {
                       }}
                     />
                     {userSearch && (
-                      <button 
+                      <button
                         onClick={() => { setUserSearch(''); setUserPage(1); }}
                         style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 800, fontSize: '13px' }}
                       >
@@ -9852,7 +9912,7 @@ const AdminPanel = () => {
                   </div>
 
                   {/* Status Filter */}
-                  <select 
+                  <select
                     className="user-filter-select"
                     value={userStatusFilter}
                     onChange={(e) => {
@@ -9867,7 +9927,7 @@ const AdminPanel = () => {
                   </select>
 
                   {/* Role Filter */}
-                  <select 
+                  <select
                     className="user-filter-select"
                     value={userRoleFilter}
                     onChange={(e) => {
@@ -9881,7 +9941,7 @@ const AdminPanel = () => {
                   </select>
 
                   {/* Sort By */}
-                  <select 
+                  <select
                     className="user-filter-select"
                     value={userSortBy}
                     onChange={(e) => setUserSortBy(e.target.value)}
@@ -9895,7 +9955,7 @@ const AdminPanel = () => {
                   </select>
 
                   {/* Page Size */}
-                  <select 
+                  <select
                     className="user-filter-select"
                     style={{ minWidth: '100px' }}
                     value={userPageSize}
@@ -9913,14 +9973,14 @@ const AdminPanel = () => {
 
                   {/* View Mode Toggle */}
                   <div className="user-view-toggle">
-                    <button 
+                    <button
                       className={`user-view-btn ${userViewMode === 'TABLE' ? 'active' : ''}`}
                       onClick={() => setUserViewMode('TABLE')}
                       title="Table View (Compact & Detailed)"
                     >
                       📋 Table
                     </button>
-                    <button 
+                    <button
                       className={`user-view-btn ${userViewMode === 'GRID' ? 'active' : ''}`}
                       onClick={() => setUserViewMode('GRID')}
                       title="Grid Cards View"
@@ -9931,7 +9991,7 @@ const AdminPanel = () => {
 
                   {/* Reset Filters */}
                   {(userSearch || userStatusFilter !== 'All' || userRoleFilter !== 'All' || userSortBy !== 'newest') && (
-                    <button 
+                    <button
                       onClick={() => {
                         setUserSearch('');
                         setUserStatusFilter('All');
@@ -9954,12 +10014,12 @@ const AdminPanel = () => {
                     <div style={{ fontSize: '48px', marginBottom: '12px' }}>👥</div>
                     <h4 style={{ margin: '0 0 6px 0', fontSize: '18px', color: '#1e293b' }}>No users found</h4>
                     <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8' }}>
-                      {userSearch || userStatusFilter !== 'All' || userRoleFilter !== 'All' 
+                      {userSearch || userStatusFilter !== 'All' || userRoleFilter !== 'All'
                         ? 'No users match your active filters. Try adjusting search or filter options.'
                         : 'No users registered yet in the system.'}
                     </p>
                     {(userSearch || userStatusFilter !== 'All' || userRoleFilter !== 'All') && (
-                      <button 
+                      <button
                         onClick={() => {
                           setUserSearch('');
                           setUserStatusFilter('All');
@@ -10095,7 +10155,7 @@ const AdminPanel = () => {
 
                               {/* Services Access */}
                               <td style={{ textAlign: 'center' }}>
-                                <button 
+                                <button
                                   type="button"
                                   onClick={() => handleOpenUserPermissions(u)}
                                   style={{
@@ -10126,7 +10186,7 @@ const AdminPanel = () => {
                                       fontSize: '10px',
                                       fontWeight: 800
                                     }}
-                                    title="All service permissions revoked (0 active)">
+                                      title="All service permissions revoked (0 active)">
                                       0
                                     </span>
                                   ) : Array.isArray(u.permissions) && u.permissions.length > 0 ? (
@@ -10138,7 +10198,7 @@ const AdminPanel = () => {
                                       fontSize: '10px',
                                       fontWeight: 800
                                     }}
-                                    title={`${u.permissions.length} services / sub-permissions allowed`}>
+                                      title={`${u.permissions.length} services / sub-permissions allowed`}>
                                       {u.permissions.length}
                                     </span>
                                   ) : null}
@@ -10151,14 +10211,14 @@ const AdminPanel = () => {
                                   {/* Quick Approve / Reject for Pending */}
                                   {hasStaffActionAccess('users.approve') && status === 'Pending' && (
                                     <>
-                                      <button 
+                                      <button
                                         className="user-mini-btn user-mini-btn-approve"
                                         onClick={() => updateUserStatus(u._id, 'Approved')}
                                         title="Approve User Registration"
                                       >
                                         ✓ Approve
                                       </button>
-                                      <button 
+                                      <button
                                         className="user-mini-btn user-mini-btn-reject"
                                         onClick={() => updateUserStatus(u._id, 'Rejected')}
                                         title="Reject Registration"
@@ -10169,7 +10229,7 @@ const AdminPanel = () => {
                                   )}
 
                                   {/* View Profile */}
-                                  <button 
+                                  <button
                                     className="user-mini-btn user-mini-btn-view"
                                     onClick={() => handleOpenViewUser(u)}
                                     title="View Full Profile Details"
@@ -10178,7 +10238,7 @@ const AdminPanel = () => {
                                   </button>
 
                                   {/* Receipts / Filings */}
-                                  <button 
+                                  <button
                                     className="user-mini-btn user-mini-btn-receipts"
                                     onClick={() => {
                                       setPanRetailerFilter(u.userId);
@@ -10190,7 +10250,7 @@ const AdminPanel = () => {
                                   </button>
 
                                   {/* Edit Profile */}
-                                  <button 
+                                  <button
                                     className="user-mini-btn user-mini-btn-edit"
                                     onClick={() => handleOpenEditUser(u)}
                                     title="Edit User Information"
@@ -10200,7 +10260,7 @@ const AdminPanel = () => {
 
                                   {/* Remove / Delete */}
                                   {hasStaffActionAccess('users.delete') && (
-                                    <button 
+                                    <button
                                       className="user-mini-btn user-mini-btn-delete"
                                       onClick={() => deleteItem(`${API_URL}/api/users`, u._id)}
                                       title="Delete User Account"
@@ -10280,14 +10340,14 @@ const AdminPanel = () => {
                           <div className="user-grid-card-actions">
                             {hasStaffActionAccess('users.approve') && status === 'Pending' && (
                               <>
-                                <button 
+                                <button
                                   className="user-mini-btn user-mini-btn-approve"
                                   onClick={() => updateUserStatus(u._id, 'Approved')}
                                   style={{ flex: '1 1 45%' }}
                                 >
                                   ✓ Approve
                                 </button>
-                                <button 
+                                <button
                                   className="user-mini-btn user-mini-btn-reject"
                                   onClick={() => updateUserStatus(u._id, 'Rejected')}
                                   style={{ flex: '1 1 45%' }}
@@ -10297,7 +10357,7 @@ const AdminPanel = () => {
                               </>
                             )}
 
-                            <button 
+                            <button
                               className="user-mini-btn user-mini-btn-view"
                               onClick={() => handleOpenViewUser(u)}
                               style={{ flex: '1 1 30%' }}
@@ -10305,7 +10365,7 @@ const AdminPanel = () => {
                               👁️ View
                             </button>
 
-                            <button 
+                            <button
                               className="user-mini-btn user-mini-btn-receipts"
                               onClick={() => {
                                 setPanRetailerFilter(u.userId);
@@ -10316,7 +10376,7 @@ const AdminPanel = () => {
                               📄 Receipts
                             </button>
 
-                            <button 
+                            <button
                               className="user-mini-btn user-mini-btn-edit"
                               onClick={() => handleOpenEditUser(u)}
                               style={{ flex: '1 1 30%' }}
@@ -10324,7 +10384,7 @@ const AdminPanel = () => {
                               ✏️ Edit
                             </button>
 
-                            <button 
+                            <button
                               className="user-mini-btn"
                               onClick={() => handleOpenUserPermissions(u)}
                               style={{ flex: '1 1 100%', background: '#fff7ed', color: '#ea580c', border: '1.5px solid #fed7aa', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 800 }}
@@ -10343,7 +10403,7 @@ const AdminPanel = () => {
                             </button>
 
                             {hasStaffActionAccess('users.delete') && (
-                              <button 
+                              <button
                                 className="user-mini-btn user-mini-btn-delete"
                                 onClick={() => deleteItem(`${API_URL}/api/users`, u._id)}
                                 style={{ flex: '0 0 auto' }}
@@ -10367,7 +10427,7 @@ const AdminPanel = () => {
                     </div>
 
                     <div className="user-pagination-nav">
-                      <button 
+                      <button
                         className="user-page-btn"
                         onClick={() => setUserPage(1)}
                         disabled={currentUserPage === 1}
@@ -10375,7 +10435,7 @@ const AdminPanel = () => {
                       >
                         «
                       </button>
-                      <button 
+                      <button
                         className="user-page-btn"
                         onClick={() => setUserPage(p => Math.max(1, p - 1))}
                         disabled={currentUserPage === 1}
@@ -10398,7 +10458,7 @@ const AdminPanel = () => {
                               {prev && pageNum - prev > 1 && (
                                 <span style={{ padding: '0 4px', color: '#94a3b8' }}>...</span>
                               )}
-                              <button 
+                              <button
                                 className={`user-page-btn ${currentUserPage === pageNum ? 'active' : ''}`}
                                 onClick={() => setUserPage(pageNum)}
                               >
@@ -10408,7 +10468,7 @@ const AdminPanel = () => {
                           );
                         })}
 
-                      <button 
+                      <button
                         className="user-page-btn"
                         onClick={() => setUserPage(p => Math.min(totalUserPages, p + 1))}
                         disabled={currentUserPage >= totalUserPages}
@@ -10416,7 +10476,7 @@ const AdminPanel = () => {
                       >
                         ›
                       </button>
-                      <button 
+                      <button
                         className="user-page-btn"
                         onClick={() => setUserPage(totalUserPages)}
                         disabled={currentUserPage >= totalUserPages}
@@ -10471,10 +10531,10 @@ const AdminPanel = () => {
                       <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>Instantly Credit (+) or Debit (-) money for any retailer account</p>
                     </div>
                   </div>
-                  
+
                   {selectedRetailer && (
-                    <button 
-                      onClick={() => { setSelectedRetailer(null); setRetailerSearchQuery(''); setTransferAmount(''); setTransferRemarks(''); }} 
+                    <button
+                      onClick={() => { setSelectedRetailer(null); setRetailerSearchQuery(''); setTransferAmount(''); setTransferRemarks(''); }}
                       style={{ padding: '6px 14px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}
                     >
                       🔄 Change Retailer
@@ -10483,14 +10543,14 @@ const AdminPanel = () => {
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', alignItems: 'start' }}>
-                  
+
                   {/* LEFT COLUMN: Retailer Selection */}
                   <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0', height: '100%', boxSizing: 'border-box' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                       <label style={{ fontSize: '12px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                         Step 1: Choose Retailer
                       </label>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => setShowRetailerModal(true)}
                         style={{ padding: '4px 10px', background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '11px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
@@ -10501,9 +10561,9 @@ const AdminPanel = () => {
 
                     {!selectedRetailer ? (
                       <div style={{ position: 'relative' }}>
-                        <input 
-                          type="text" 
-                          placeholder="🔍 Type Retailer Name, User ID, or Mobile..." 
+                        <input
+                          type="text"
+                          placeholder="🔍 Type Retailer Name, User ID, or Mobile..."
                           value={retailerSearchQuery}
                           onFocus={() => setShowSearchDropdown(true)}
                           onChange={e => {
@@ -10524,7 +10584,7 @@ const AdminPanel = () => {
                               <div style={{ padding: '16px', fontSize: '13px', color: '#64748b', textAlign: 'center' }}>No retailer found for "{retailerSearchQuery}"</div>
                             ) : (
                               filteredRetailers.map(r => (
-                                <div 
+                                <div
                                   key={r._id || r.userId}
                                   onClick={() => {
                                     setSelectedRetailer(r);
@@ -10574,17 +10634,17 @@ const AdminPanel = () => {
 
                     {/* Credit / Debit Pills */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => setTransferTxType('Credit')}
-                        style={{ 
-                          padding: '10px', 
-                          borderRadius: '10px', 
-                          border: transferTxType === 'Credit' ? '2px solid #16a34a' : '1px solid #cbd5e1', 
-                          background: transferTxType === 'Credit' ? '#dcfce7' : 'white', 
-                          color: transferTxType === 'Credit' ? '#15803d' : '#475569', 
-                          fontWeight: 800, 
-                          fontSize: '13.5px', 
+                        style={{
+                          padding: '10px',
+                          borderRadius: '10px',
+                          border: transferTxType === 'Credit' ? '2px solid #16a34a' : '1px solid #cbd5e1',
+                          background: transferTxType === 'Credit' ? '#dcfce7' : 'white',
+                          color: transferTxType === 'Credit' ? '#15803d' : '#475569',
+                          fontWeight: 800,
+                          fontSize: '13.5px',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -10594,17 +10654,17 @@ const AdminPanel = () => {
                       >
                         ➕ CREDIT (+)
                       </button>
-                      <button 
+                      <button
                         type="button"
                         onClick={() => setTransferTxType('Debit')}
-                        style={{ 
-                          padding: '10px', 
-                          borderRadius: '10px', 
-                          border: transferTxType === 'Debit' ? '2px solid #dc2626' : '1px solid #cbd5e1', 
-                          background: transferTxType === 'Debit' ? '#fee2e2' : 'white', 
-                          color: transferTxType === 'Debit' ? '#b91c1c' : '#475569', 
-                          fontWeight: 800, 
-                          fontSize: '13.5px', 
+                        style={{
+                          padding: '10px',
+                          borderRadius: '10px',
+                          border: transferTxType === 'Debit' ? '2px solid #dc2626' : '1px solid #cbd5e1',
+                          background: transferTxType === 'Debit' ? '#fee2e2' : 'white',
+                          color: transferTxType === 'Debit' ? '#b91c1c' : '#475569',
+                          fontWeight: 800,
+                          fontSize: '13.5px',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -10621,11 +10681,11 @@ const AdminPanel = () => {
                       <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
                         Enter Amount (₹) *
                       </label>
-                      <input 
-                        type="number" 
-                        min="1" 
+                      <input
+                        type="number"
+                        min="1"
                         step="any"
-                        placeholder="e.g. 500" 
+                        placeholder="e.g. 500"
                         value={transferAmount}
                         onChange={e => setTransferAmount(e.target.value)}
                         style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1.5px solid #cbd5e1', background: 'white', fontSize: '14px', fontWeight: 700, color: '#0f172a', outline: 'none', boxSizing: 'border-box' }}
@@ -10651,9 +10711,9 @@ const AdminPanel = () => {
                       <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
                         Remarks / Description
                       </label>
-                      <input 
-                        type="text" 
-                        placeholder="e.g. Counter Payment, Commission, Adjustment" 
+                      <input
+                        type="text"
+                        placeholder="e.g. Counter Payment, Commission, Adjustment"
                         value={transferRemarks}
                         onChange={e => setTransferRemarks(e.target.value)}
                         style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: 'white', fontSize: '13px', color: '#0f172a', outline: 'none', boxSizing: 'border-box' }}
@@ -10661,19 +10721,19 @@ const AdminPanel = () => {
                     </div>
 
                     {/* Submit Button */}
-                    <button 
+                    <button
                       type="button"
                       onClick={handleAdminWalletTransfer}
                       disabled={transferLoading || !selectedRetailer || !transferAmount}
-                      style={{ 
-                        width: '100%', 
-                        padding: '12px', 
-                        borderRadius: '10px', 
-                        border: 'none', 
-                        background: transferTxType === 'Credit' ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', 
-                        color: 'white', 
-                        fontSize: '14.5px', 
-                        fontWeight: 800, 
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: transferTxType === 'Credit' ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                        color: 'white',
+                        fontSize: '14.5px',
+                        fontWeight: 800,
                         cursor: (transferLoading || !selectedRetailer || !transferAmount) ? 'not-allowed' : 'pointer',
                         opacity: (transferLoading || !selectedRetailer || !transferAmount) ? 0.6 : 1,
                         boxShadow: transferTxType === 'Credit' ? '0 4px 12px rgba(16,185,129,0.3)' : '0 4px 12px rgba(239,68,68,0.3)'
@@ -10689,14 +10749,14 @@ const AdminPanel = () => {
               {showRetailerModal && (
                 <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999, background: 'rgba(15,23,42,0.65)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}>
                   <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '750px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', overflow: 'hidden' }}>
-                    
+
                     {/* Modal Header */}
                     <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
                       <div>
                         <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#1e293b' }}>👥 Select Retailer for Payment</h3>
                         <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>Choose any retailer from the system ({users.length} registered retailers)</p>
                       </div>
-                      <button 
+                      <button
                         onClick={() => setShowRetailerModal(false)}
                         style={{ width: '32px', height: '32px', borderRadius: '50%', border: 'none', background: '#e2e8f0', color: '#475569', fontSize: '16px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                       >
@@ -10706,7 +10766,7 @@ const AdminPanel = () => {
 
                     {/* Modal Search Bar */}
                     <div style={{ padding: '14px 20px', background: 'white', borderBottom: '1px solid #f1f5f9' }}>
-                      <input 
+                      <input
                         type="text"
                         placeholder="🔍 Search by Retailer Name, User ID, Mobile No..."
                         value={modalSearch}
@@ -10723,12 +10783,12 @@ const AdminPanel = () => {
                           if (!modalSearch.trim()) return true;
                           const q = modalSearch.toLowerCase().trim();
                           return (u.name && u.name.toLowerCase().includes(q)) ||
-                                 (u.userId && u.userId.toLowerCase().includes(q)) ||
-                                 (u.retailerId && u.retailerId.toLowerCase().includes(q)) ||
-                                 (u.mobile && u.mobile.toString().includes(q));
+                            (u.userId && u.userId.toLowerCase().includes(q)) ||
+                            (u.retailerId && u.retailerId.toLowerCase().includes(q)) ||
+                            (u.mobile && u.mobile.toString().includes(q));
                         })
                         .map(r => (
-                          <div 
+                          <div
                             key={r._id || r.userId}
                             onClick={() => {
                               setSelectedRetailer(r);
@@ -10767,7 +10827,7 @@ const AdminPanel = () => {
                                 <div style={{ fontSize: '10px', textTransform: 'uppercase', color: '#64748b', fontWeight: 700 }}>Wallet Balance</div>
                                 <div style={{ fontSize: '15px', fontWeight: 800, color: '#10b981' }}>₹{(r.walletBalance || 0).toFixed(2)}</div>
                               </div>
-                              <button 
+                              <button
                                 style={{ padding: '7px 14px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                               >
                                 Select
@@ -10787,46 +10847,46 @@ const AdminPanel = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '12px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>User ID</label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. MBM000012" 
-                      value={filterInput.userId} 
-                      onChange={e => setFilterInput({...filterInput, userId: e.target.value})} 
+                    <input
+                      type="text"
+                      placeholder="e.g. MBM000012"
+                      value={filterInput.userId}
+                      onChange={e => setFilterInput({ ...filterInput, userId: e.target.value })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none' }}
                     />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Start Date</label>
-                    <input 
-                      type="date" 
-                      value={filterInput.startDate} 
-                      onChange={e => setFilterInput({...filterInput, startDate: e.target.value, month: ''})} 
+                    <input
+                      type="date"
+                      value={filterInput.startDate}
+                      onChange={e => setFilterInput({ ...filterInput, startDate: e.target.value, month: '' })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none' }}
                     />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>End Date</label>
-                    <input 
-                      type="date" 
-                      value={filterInput.endDate} 
-                      onChange={e => setFilterInput({...filterInput, endDate: e.target.value, month: ''})} 
+                    <input
+                      type="date"
+                      value={filterInput.endDate}
+                      onChange={e => setFilterInput({ ...filterInput, endDate: e.target.value, month: '' })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none' }}
                     />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Specific Month</label>
-                    <input 
-                      type="month" 
-                      value={filterInput.month} 
-                      onChange={e => setFilterInput({...filterInput, month: e.target.value, startDate: '', endDate: ''})} 
+                    <input
+                      type="month"
+                      value={filterInput.month}
+                      onChange={e => setFilterInput({ ...filterInput, month: e.target.value, startDate: '', endDate: '' })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none' }}
                     />
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Tx Type</label>
-                    <select 
-                      value={filterInput.transactionType} 
-                      onChange={e => setFilterInput({...filterInput, transactionType: e.target.value})} 
+                    <select
+                      value={filterInput.transactionType}
+                      onChange={e => setFilterInput({ ...filterInput, transactionType: e.target.value })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', background: 'white' }}
                     >
                       <option value="All">All Types</option>
@@ -10836,9 +10896,9 @@ const AdminPanel = () => {
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Status</label>
-                    <select 
-                      value={filterInput.status} 
-                      onChange={e => setFilterInput({...filterInput, status: e.target.value})} 
+                    <select
+                      value={filterInput.status}
+                      onChange={e => setFilterInput({ ...filterInput, status: e.target.value })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', background: 'white' }}
                     >
                       <option value="All">All Statuses</option>
@@ -10849,11 +10909,11 @@ const AdminPanel = () => {
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Search Keywords (Ref, Description...)</label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. UPI, NetBanking, topup..." 
-                      value={filterInput.search} 
-                      onChange={e => setFilterInput({...filterInput, search: e.target.value})} 
+                    <input
+                      type="text"
+                      placeholder="e.g. UPI, NetBanking, topup..."
+                      value={filterInput.search}
+                      onChange={e => setFilterInput({ ...filterInput, search: e.target.value })}
                       style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none' }}
                     />
                   </div>
@@ -11055,6 +11115,15 @@ const AdminPanel = () => {
             />
           )}
 
+          {/* Ideas & Feedback Tab */}
+          {activeTab === 'ideasFeedback' && <AdminFeedbackManager />}
+
+          {/* Video & Training Tab */}
+          {activeTab === 'videoTraining' && <AdminTrainingManager />}
+
+          {/* Slides & Banners Tab */}
+          {activeTab === 'slidesBanners' && <AdminSlidesBannersManager />}
+
           {/* Staff Management Tab (Admin Only) */}
           {activeTab === 'staffMembers' && userRole === 'admin' && (() => {
             const totalStaffCount = staffList.length;
@@ -11064,7 +11133,7 @@ const AdminPanel = () => {
 
             return (
               <div className="staff-container" style={{ padding: '0 4px' }}>
-                
+
                 {/* KPI Stats Overview Cards */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
                   <div style={{ background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)', border: '1.5px solid #e2e8f0', borderRadius: '16px', padding: '18px 22px', boxShadow: '0 4px 14px rgba(0,0,0,0.03)', display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -11122,7 +11191,7 @@ const AdminPanel = () => {
                       </p>
                     </div>
 
-                    <button 
+                    <button
                       type="button"
                       className="staff-add-btn"
                       onClick={handleOpenAddStaff}
@@ -11264,10 +11333,10 @@ const AdminPanel = () => {
                         <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '15px' }}>
                           🔍
                         </span>
-                        <input 
-                          type="text" 
-                          className="staff-search-input" 
-                          placeholder="Search name, username, mobile..." 
+                        <input
+                          type="text"
+                          className="staff-search-input"
+                          placeholder="Search name, username, mobile..."
                           value={staffSearch}
                           onChange={(e) => setStaffSearch(e.target.value)}
                           style={{
@@ -11300,7 +11369,7 @@ const AdminPanel = () => {
                     <p style={{ margin: '0 0 16px 0', fontSize: '13.5px', color: '#64748b', maxWidth: '460px', marginLeft: 'auto', marginRight: 'auto' }}>
                       Click "Add New Staff Member" above to create credentials and assign tab module permissions.
                     </p>
-                    <button 
+                    <button
                       type="button"
                       onClick={handleOpenAddStaff}
                       style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: '#ffffff', border: 'none', padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
@@ -11406,8 +11475,8 @@ const AdminPanel = () => {
                             const perms = staff.permissions || [];
 
                             return (
-                              <div 
-                                key={staff._id} 
+                              <div
+                                key={staff._id}
                                 style={{
                                   background: '#ffffff',
                                   border: isStaffActive ? '1.5px solid #e2e8f0' : '1.5px solid #fca5a5',
@@ -11425,7 +11494,7 @@ const AdminPanel = () => {
                                   {/* Top Row: Avatar, Info, Status Badge */}
                                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '14px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                      <div 
+                                      <div
                                         style={{
                                           width: '48px',
                                           height: '48px',
@@ -11452,7 +11521,7 @@ const AdminPanel = () => {
                                       </div>
                                     </div>
 
-                                    <button 
+                                    <button
                                       type="button"
                                       onClick={() => handleToggleStaffStatus(staff)}
                                       style={{
@@ -11485,7 +11554,7 @@ const AdminPanel = () => {
 
                                 {/* Footer Actions */}
                                 <div style={{ display: 'flex', gap: '10px', paddingTop: '14px', borderTop: '1px solid #f1f5f9' }}>
-                                  <button 
+                                  <button
                                     type="button"
                                     onClick={() => handleOpenEditStaff(staff)}
                                     style={{
@@ -11503,7 +11572,7 @@ const AdminPanel = () => {
                                   >
                                     ✏️ Edit Credentials & Access
                                   </button>
-                                  <button 
+                                  <button
                                     type="button"
                                     onClick={() => handleDeleteStaff(staff._id, staff.name)}
                                     style={{
@@ -12470,9 +12539,9 @@ const AdminPanel = () => {
           <div className="staff-modal-box">
             <div className="staff-modal-header">
               <h3>{editingStaffId ? (staffFormData.username ? `✏️ Edit Staff & Permissions (${staffFormData.username})` : '✏️ Edit Staff & Permissions') : '➕ Add New Staff Member'}</h3>
-              <button 
+              <button
                 type="button"
-                className="staff-modal-close" 
+                className="staff-modal-close"
                 onClick={() => setIsStaffModalOpen(false)}
               >
                 ✕
@@ -12484,23 +12553,23 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label>Full Name *</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
+                    <input
+                      type="text"
+                      className="staff-input-field"
                       placeholder="e.g. Rahul Sharma"
                       value={staffFormData.name}
-                      onChange={e => setStaffFormData({...staffFormData, name: e.target.value})}
+                      onChange={e => setStaffFormData({ ...staffFormData, name: e.target.value })}
                       required
                     />
                   </div>
                   <div className="staff-input-group">
                     <label>{editingStaffId ? 'New Password (leave blank to keep current)' : 'Login Password *'}</label>
-                    <input 
-                      type="password" 
-                      className="staff-input-field" 
+                    <input
+                      type="password"
+                      className="staff-input-field"
                       placeholder={editingStaffId ? '••••••••' : 'Enter password'}
                       value={staffFormData.password}
-                      onChange={e => setStaffFormData({...staffFormData, password: e.target.value})}
+                      onChange={e => setStaffFormData({ ...staffFormData, password: e.target.value })}
                       required={!editingStaffId}
                     />
                   </div>
@@ -12509,22 +12578,22 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label>Mobile Number</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
+                    <input
+                      type="text"
+                      className="staff-input-field"
                       placeholder="e.g. 9876543210"
                       value={staffFormData.mobile}
-                      onChange={e => setStaffFormData({...staffFormData, mobile: e.target.value})}
+                      onChange={e => setStaffFormData({ ...staffFormData, mobile: e.target.value })}
                     />
                   </div>
                   <div className="staff-input-group">
                     <label>Email Address</label>
-                    <input 
-                      type="email" 
-                      className="staff-input-field" 
+                    <input
+                      type="email"
+                      className="staff-input-field"
                       placeholder="e.g. rahul@example.com"
                       value={staffFormData.email}
-                      onChange={e => setStaffFormData({...staffFormData, email: e.target.value})}
+                      onChange={e => setStaffFormData({ ...staffFormData, email: e.target.value })}
                     />
                   </div>
                 </div>
@@ -12535,22 +12604,22 @@ const AdminPanel = () => {
                       ALLOWED MODULES &amp; SUB-ACCESS PERMISSIONS
                     </span>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => handleToggleAllPermissions(true)}
                         style={{ padding: '5px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                       >
                         Select All
                       </button>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => handleToggleAllPermissions(false)}
                         style={{ padding: '5px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                       >
                         Deselect All
                       </button>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={handleToggleCollapseAllModules}
                         style={{ padding: '5px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                       >
@@ -12569,7 +12638,7 @@ const AdminPanel = () => {
                       const isCollapsed = !!collapsedStaffModules[mod.id];
 
                       return (
-                        <div 
+                        <div
                           key={mod.id}
                           style={{
                             border: isAnySelected ? '1.5px solid #ea580c' : '1.5px solid #e2e8f0',
@@ -12581,7 +12650,7 @@ const AdminPanel = () => {
                           }}
                         >
                           {/* Module Header */}
-                          <div 
+                          <div
                             style={{
                               display: 'flex',
                               justifyContent: 'space-between',
@@ -12593,13 +12662,13 @@ const AdminPanel = () => {
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <input 
+                              <input
                                 type="checkbox"
                                 checked={isFullySelected}
                                 onChange={(e) => handleToggleModuleAll(mod, e.target.checked)}
                                 style={{ width: '16px', height: '16px', accentColor: '#ea580c', cursor: 'pointer' }}
                               />
-                              <span 
+                              <span
                                 onClick={() => handleToggleModuleCollapse(mod.id)}
                                 style={{
                                   fontWeight: 800,
@@ -12616,7 +12685,7 @@ const AdminPanel = () => {
                               </span>
                             </div>
 
-                            <span 
+                            <span
                               onClick={() => handleToggleModuleCollapse(mod.id)}
                               style={{
                                 background: isAnySelected ? '#ffedd5' : '#f1f5f9',
@@ -12642,7 +12711,7 @@ const AdminPanel = () => {
                               {mod.subPermissions.map(sub => {
                                 const isSubChecked = (staffFormData.permissions || []).includes(sub.id);
                                 return (
-                                  <label 
+                                  <label
                                     key={sub.id}
                                     style={{
                                       display: 'flex',
@@ -12657,7 +12726,7 @@ const AdminPanel = () => {
                                       userSelect: 'none'
                                     }}
                                   >
-                                    <input 
+                                    <input
                                       type="checkbox"
                                       checked={isSubChecked}
                                       onChange={() => handleToggleSubPermission(mod, sub.id)}
@@ -12679,12 +12748,12 @@ const AdminPanel = () => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-                  <input 
-                    type="checkbox" 
+                  <input
+                    type="checkbox"
                     id="staffActiveToggle"
                     style={{ width: '16px', height: '16px', accentColor: '#ea580c', cursor: 'pointer' }}
                     checked={staffFormData.isActive}
-                    onChange={e => setStaffFormData({...staffFormData, isActive: e.target.checked})}
+                    onChange={e => setStaffFormData({ ...staffFormData, isActive: e.target.checked })}
                   />
                   <label htmlFor="staffActiveToggle" style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', cursor: 'pointer' }}>
                     Account Active (staff can log in)
@@ -12693,15 +12762,15 @@ const AdminPanel = () => {
               </div>
 
               <div className="staff-modal-footer">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className="staff-modal-cancel-btn"
                   onClick={() => setIsStaffModalOpen(false)}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="staff-modal-save-btn"
                 >
                   {editingStaffId ? '💾 Save Changes' : '➕ Create Staff Member'}
@@ -12726,9 +12795,9 @@ const AdminPanel = () => {
                   <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>Fill in details to register and activate retailer account as per standard registration</p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                className="staff-modal-close" 
+              <button
+                type="button"
+                className="staff-modal-close"
                 onClick={() => setIsUserCreateModalOpen(false)}
               >
                 ✕
@@ -12737,7 +12806,7 @@ const AdminPanel = () => {
 
             <form onSubmit={handleSaveCreateUser}>
               <div className="staff-modal-body reg-custom-scrollbar" style={{ maxHeight: '74vh', overflowY: 'auto', padding: '18px 22px' }}>
-                
+
                 {/* 1. Personal & Business Details */}
                 <div className="admin-reg-section-card">
                   <div className="admin-reg-section-header">
@@ -12985,15 +13054,15 @@ const AdminPanel = () => {
               </div>
 
               <div className="staff-modal-footer" style={{ background: '#F8FAFC', borderTop: '1.5px solid #F1F5F9' }}>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className="staff-modal-cancel-btn"
                   onClick={() => setIsUserCreateModalOpen(false)}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="admin-reg-submit-btn"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -13026,9 +13095,9 @@ const AdminPanel = () => {
                   </p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                className="staff-modal-close" 
+              <button
+                type="button"
+                className="staff-modal-close"
                 onClick={() => setIsUserEditModalOpen(false)}
               >
                 ✕
@@ -13039,9 +13108,9 @@ const AdminPanel = () => {
               <div className="staff-modal-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
                 <div className="staff-input-group" style={{ marginBottom: '16px' }}>
                   <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>User ID</label>
-                  <input 
-                    type="text" 
-                    className="staff-input-field" 
+                  <input
+                    type="text"
+                    className="staff-input-field"
                     value={editUserForm.userId}
                     disabled
                     style={{ background: '#f1f5f9', cursor: 'not-allowed' }}
@@ -13051,23 +13120,23 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Full Name</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
+                    <input
+                      type="text"
+                      className="staff-input-field"
                       placeholder="e.g. Rahul Sharma"
                       value={editUserForm.name}
-                      onChange={e => setEditUserForm({...editUserForm, name: e.target.value})}
+                      onChange={e => setEditUserForm({ ...editUserForm, name: e.target.value })}
                     />
                   </div>
 
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Shop / Firm Name</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
+                    <input
+                      type="text"
+                      className="staff-input-field"
                       placeholder="e.g. Sharma Cyber Cafe"
                       value={editUserForm.shopName}
-                      onChange={e => setEditUserForm({...editUserForm, shopName: e.target.value})}
+                      onChange={e => setEditUserForm({ ...editUserForm, shopName: e.target.value })}
                     />
                   </div>
                 </div>
@@ -13075,24 +13144,24 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Mobile Number</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
+                    <input
+                      type="text"
+                      className="staff-input-field"
                       placeholder="e.g. 9876543210"
                       maxLength={10}
                       value={editUserForm.mobile}
-                      onChange={e => setEditUserForm({...editUserForm, mobile: e.target.value.replace(/\D/g, '')})}
+                      onChange={e => setEditUserForm({ ...editUserForm, mobile: e.target.value.replace(/\D/g, '') })}
                     />
                   </div>
 
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Email Address</label>
-                    <input 
-                      type="email" 
-                      className="staff-input-field" 
+                    <input
+                      type="email"
+                      className="staff-input-field"
                       placeholder="e.g. rahul@example.com"
                       value={editUserForm.email}
-                      onChange={e => setEditUserForm({...editUserForm, email: e.target.value})}
+                      onChange={e => setEditUserForm({ ...editUserForm, email: e.target.value })}
                     />
                   </div>
                 </div>
@@ -13102,12 +13171,12 @@ const AdminPanel = () => {
                     <label style={{ fontSize: '12px', fontWeight: 700, color: userRole === 'admin' ? '#334155' : '#94a3b8' }}>
                       Reset Password {userRole !== 'admin' ? '(Admin Only)' : '(leave blank to keep current)'}
                     </label>
-                    <input 
-                      type="password" 
-                      className="staff-input-field" 
+                    <input
+                      type="password"
+                      className="staff-input-field"
                       placeholder={userRole === 'admin' ? "Enter new password to change" : "Only Admin can reset password"}
                       value={editUserForm.password}
-                      onChange={e => setEditUserForm({...editUserForm, password: e.target.value})}
+                      onChange={e => setEditUserForm({ ...editUserForm, password: e.target.value })}
                       disabled={userRole !== 'admin'}
                       style={userRole !== 'admin' ? { background: '#f1f5f9', cursor: 'not-allowed', color: '#94a3b8' } : {}}
                     />
@@ -13115,12 +13184,12 @@ const AdminPanel = () => {
 
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Wallet Balance (₹)</label>
-                    <input 
-                      type="number" 
+                    <input
+                      type="number"
                       step="0.01"
-                      className="staff-input-field" 
+                      className="staff-input-field"
                       value={editUserForm.walletBalance}
-                      onChange={e => setEditUserForm({...editUserForm, walletBalance: parseFloat(e.target.value) || 0})}
+                      onChange={e => setEditUserForm({ ...editUserForm, walletBalance: parseFloat(e.target.value) || 0 })}
                     />
                   </div>
                 </div>
@@ -13128,10 +13197,10 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Role</label>
-                    <select 
+                    <select
                       className="staff-input-field"
                       value={editUserForm.role}
-                      onChange={e => setEditUserForm({...editUserForm, role: e.target.value})}
+                      onChange={e => setEditUserForm({ ...editUserForm, role: e.target.value })}
                     >
                       <option value="retailer">Retailer</option>
                       <option value="admin">Admin</option>
@@ -13140,10 +13209,10 @@ const AdminPanel = () => {
 
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Account Status</label>
-                    <select 
+                    <select
                       className="staff-input-field"
                       value={editUserForm.status}
-                      onChange={e => setEditUserForm({...editUserForm, status: e.target.value})}
+                      onChange={e => setEditUserForm({ ...editUserForm, status: e.target.value })}
                     >
                       <option value="Approved">✓ Approved</option>
                       <option value="Pending">⏳ Pending Approval</option>
@@ -13154,26 +13223,26 @@ const AdminPanel = () => {
 
                 <div className="staff-input-group">
                   <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Business Address / Location</label>
-                  <input 
-                    type="text" 
-                    className="staff-input-field" 
+                  <input
+                    type="text"
+                    className="staff-input-field"
                     placeholder="e.g. Shop No 4, Main Market, Mumbai"
                     value={editUserForm.businessAddress}
-                    onChange={e => setEditUserForm({...editUserForm, businessAddress: e.target.value})}
+                    onChange={e => setEditUserForm({ ...editUserForm, businessAddress: e.target.value })}
                   />
                 </div>
               </div>
 
               <div className="staff-modal-footer">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className="staff-modal-cancel-btn"
                   onClick={() => setIsUserEditModalOpen(false)}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="staff-modal-save-btn"
                   style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}
                 >
@@ -13203,9 +13272,9 @@ const AdminPanel = () => {
                   </div>
                 </div>
               </div>
-              <button 
-                type="button" 
-                className="staff-modal-close" 
+              <button
+                type="button"
+                className="staff-modal-close"
                 onClick={() => setIsUserPermsModalOpen(false)}
               >
                 ✕
@@ -13218,21 +13287,21 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Full Name</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
-                      value={selectedUserForPerms.name || ''} 
-                      disabled 
+                    <input
+                      type="text"
+                      className="staff-input-field"
+                      value={selectedUserForPerms.name || ''}
+                      disabled
                       style={{ background: '#f8fafc', color: '#334155', fontWeight: 700 }}
                     />
                   </div>
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>User ID / Retailer UID</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
-                      value={selectedUserForPerms.userId || ''} 
-                      disabled 
+                    <input
+                      type="text"
+                      className="staff-input-field"
+                      value={selectedUserForPerms.userId || ''}
+                      disabled
                       style={{ background: '#f8fafc', color: '#0284c7', fontWeight: 800 }}
                     />
                   </div>
@@ -13241,21 +13310,21 @@ const AdminPanel = () => {
                 <div className="staff-input-row">
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Mobile Number</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
-                      value={selectedUserForPerms.mobile || 'Not provided'} 
-                      disabled 
+                    <input
+                      type="text"
+                      className="staff-input-field"
+                      value={selectedUserForPerms.mobile || 'Not provided'}
+                      disabled
                       style={{ background: '#f8fafc', color: '#334155' }}
                     />
                   </div>
                   <div className="staff-input-group">
                     <label style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Email Address</label>
-                    <input 
-                      type="text" 
-                      className="staff-input-field" 
-                      value={selectedUserForPerms.email || 'Not provided'} 
-                      disabled 
+                    <input
+                      type="text"
+                      className="staff-input-field"
+                      value={selectedUserForPerms.email || 'Not provided'}
+                      disabled
                       style={{ background: '#f8fafc', color: '#334155' }}
                     />
                   </div>
@@ -13268,22 +13337,22 @@ const AdminPanel = () => {
                       ALLOWED MODULES &amp; SUB-ACCESS PERMISSIONS
                     </span>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => handleToggleAllUserPermissions(true)}
                         style={{ padding: '5px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                       >
                         Select All
                       </button>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => handleToggleAllUserPermissions(false)}
                         style={{ padding: '5px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                       >
                         Deselect All
                       </button>
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={handleToggleCollapseAllUserModules}
                         style={{ padding: '5px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                       >
@@ -13302,7 +13371,7 @@ const AdminPanel = () => {
                       const isCollapsed = !!collapsedUserModules[mod.id];
 
                       return (
-                        <div 
+                        <div
                           key={mod.id}
                           style={{
                             border: isAnySelected ? '1.5px solid #ea580c' : '1.5px solid #e2e8f0',
@@ -13314,7 +13383,7 @@ const AdminPanel = () => {
                           }}
                         >
                           {/* Module Header */}
-                          <div 
+                          <div
                             style={{
                               display: 'flex',
                               justifyContent: 'space-between',
@@ -13326,13 +13395,13 @@ const AdminPanel = () => {
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <input 
+                              <input
                                 type="checkbox"
                                 checked={isFullySelected}
                                 onChange={(e) => handleToggleUserModuleAll(mod, e.target.checked)}
                                 style={{ width: '16px', height: '16px', accentColor: '#ea580c', cursor: 'pointer' }}
                               />
-                              <span 
+                              <span
                                 onClick={() => handleToggleUserModuleCollapse(mod.id)}
                                 style={{
                                   fontWeight: 800,
@@ -13349,7 +13418,7 @@ const AdminPanel = () => {
                               </span>
                             </div>
 
-                            <span 
+                            <span
                               onClick={() => handleToggleUserModuleCollapse(mod.id)}
                               style={{
                                 background: isAnySelected ? '#ffedd5' : '#f1f5f9',
@@ -13375,7 +13444,7 @@ const AdminPanel = () => {
                               {mod.subPermissions.map(sub => {
                                 const isSubChecked = (userPermsFormData.permissions || []).includes(sub.id);
                                 return (
-                                  <label 
+                                  <label
                                     key={sub.id}
                                     style={{
                                       display: 'flex',
@@ -13390,7 +13459,7 @@ const AdminPanel = () => {
                                       userSelect: 'none'
                                     }}
                                   >
-                                    <input 
+                                    <input
                                       type="checkbox"
                                       checked={isSubChecked}
                                       onChange={() => handleToggleUserSubPermission(mod, sub.id)}
@@ -13413,15 +13482,15 @@ const AdminPanel = () => {
               </div>
 
               <div className="staff-modal-footer">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   className="staff-modal-cancel-btn"
                   onClick={() => setIsUserPermsModalOpen(false)}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="staff-modal-save-btn"
                   disabled={userPermsSaving}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
@@ -13453,9 +13522,9 @@ const AdminPanel = () => {
                   </div>
                 </div>
               </div>
-              <button 
-                type="button" 
-                className="staff-modal-close" 
+              <button
+                type="button"
+                className="staff-modal-close"
                 onClick={() => setIsUserViewModalOpen(false)}
               >
                 ✕
@@ -13463,7 +13532,7 @@ const AdminPanel = () => {
             </div>
 
             <div className="staff-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              
+
               {/* Wallet & Status Quick Ribbon */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', borderRadius: '12px', padding: '14px' }}>
@@ -13539,15 +13608,15 @@ const AdminPanel = () => {
             </div>
 
             <div className="staff-modal-footer">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 className="staff-modal-cancel-btn"
                 onClick={() => setIsUserViewModalOpen(false)}
               >
                 Close
               </button>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 className="staff-modal-save-btn"
                 style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', boxShadow: '0 4px 12px rgba(245,158,11,0.3)' }}
                 onClick={() => {
