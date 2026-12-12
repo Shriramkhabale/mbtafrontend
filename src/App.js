@@ -27,6 +27,7 @@ function App() {
             <Route path="/wallet" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/pancard" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/pan-card" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/pdf-form" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/quick-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/view-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/services-link" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
@@ -54,6 +55,7 @@ function App() {
             <Route path="/slides-banners" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/refer-earn" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
           <Route path="/group-booking" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+          <Route path="/holiday-packages" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/feedback/:token" element={<PublicFeedbackPage />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />

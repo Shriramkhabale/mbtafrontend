@@ -18,6 +18,7 @@ import VideoTrainingView from '../training/VideoTrainingView';
 import SlidesBannersView from '../banners/SlidesBannersView';
 import ReferEarnView from '../referral/ReferEarnView';
 import GroupBookingView from '../groupbooking/GroupBookingView';
+import HolidayPackagesView from '../holiday/HolidayPackagesView';
 import NotificationBell from '../../context/NotificationBell';
 import { API_URL } from '../../utils/apiClient';
 import { DYNAMIC_LINK_MENUS, findDynamicMenu, getDynamicMenuForSidebarItem } from '../../utils/dynamicLinkMenus';
@@ -135,6 +136,7 @@ const Dashboard = () => {
   const isSlidesBannersRoute = location.pathname.toLowerCase().startsWith('/slides-banners');
   const isReferEarnRoute = location.pathname.toLowerCase().startsWith('/refer-earn');
   const isGroupBookingRoute = location.pathname.toLowerCase().startsWith('/group-booking');
+  const isHolidayPackagesRoute = location.pathname.toLowerCase().startsWith('/holiday-packages');
 
   const [userPermissions, setUserPermissions] = useState(getStoredUserPermissions);
 
@@ -355,6 +357,10 @@ const Dashboard = () => {
         const hasGroupBooking = menus.some((m) => (m.url || '') === '/group-booking');
         if (!hasGroupBooking) {
           menus.push({ _id: 'menu_group_booking_item', label: 'Group Booking', url: '/group-booking', isActive: true, dynamicActive: true });
+        }
+        const hasHolidayPackages = menus.some((m) => (m.url || '') === '/holiday-packages');
+        if (!hasHolidayPackages) {
+          menus.push({ _id: 'menu_holiday_packages_item', label: 'HOLIDAY PACKAGES', url: '/holiday-packages', isActive: true, dynamicActive: true });
         }
 
         // Ensure all 10 standard dynamic link menus are present (without duplicating)
@@ -1673,6 +1679,8 @@ const Dashboard = () => {
             <ReferEarnView />
           ) : isGroupBookingRoute ? (
             <GroupBookingView />
+          ) : isHolidayPackagesRoute ? (
+            <HolidayPackagesView />
           ) : isDynLinkMenuRoute ? (() => {
             const isStatusApiPortal = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api' ||
               activeDynLinkMenu.key.toLowerCase() === 'statusapi' ||
@@ -1760,7 +1768,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && !isIdeasFeedbackRoute && !isVideoTrainingRoute && !isSlidesBannersRoute && !isReferEarnRoute && !isGroupBookingRoute && (
+      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && !isIdeasFeedbackRoute && !isVideoTrainingRoute && !isSlidesBannersRoute && !isReferEarnRoute && !isGroupBookingRoute && !isHolidayPackagesRoute && (
         <div
           style={{
             margin: '0 14px 4px',

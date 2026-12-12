@@ -1133,12 +1133,21 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       return;
     }
 
-    // When user directly edits Office Address text fields, mark office address as customized
+    // When user directly edits Office Address text fields, mark office address as customized and sync to office* fields unless customized
     if (['commFlatNo', 'commPremises', 'commRoadStreet', 'commAreaTaluka', 'commPincode'].includes(name)) {
+      const officeMap = {
+        commFlatNo: 'officeFlatNo',
+        commPremises: 'officePremises',
+        commRoadStreet: 'officeRoadStreet',
+        commAreaTaluka: 'officeAreaTaluka',
+        commPincode: 'officePincode'
+      };
+      const officeField = officeMap[name];
       setManualData(prev => ({
         ...prev,
         [name]: value,
-        [`${name}_customized`]: true
+        [`${name}_customized`]: true,
+        ...(officeField && !prev[`${officeField}_customized`] ? { [officeField]: value } : {})
       }));
       return;
     }
@@ -1595,14 +1604,13 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       { name: 'commDistrict', label: 'OFFICE TOWN/DISTRICT', type: 'select', formType: 'Both', required: false },
       { name: 'commPincode', label: 'OFFICE PINCODE', type: 'text', formType: 'Both', required: false },
       { name: 'proofOfIdentity', label: 'PROOF OF IDENTITY', type: 'select', formType: 'Form 93', required: true },
-      { name: 'proofOfAddress', label: 'PROOF OF ADDRESS', type: 'select', formType: 'Form 93', required: true },
-      { name: 'photoUrl', label: 'Upload Applicant Photo', type: 'file', formType: 'Form 93', required: false },
-      { name: 'signatureUrl', label: 'Upload Applicant Signature', type: 'file', formType: 'Form 93', required: false }
+      { name: 'proofOfAddress', label: 'PROOF OF ADDRESS', type: 'select', formType: 'Form 93', required: true }
     ];
 
-    const fieldsList = (manualTab && Array.isArray(manualTab.fields) && manualTab.fields.length > 0)
+    const rawFieldsList = (manualTab && Array.isArray(manualTab.fields) && manualTab.fields.length > 0)
       ? manualTab.fields
       : DEFAULT_FORM_FIELDS;
+    const fieldsList = rawFieldsList.filter(f => f.name !== 'photoUrl' && f.name !== 'signatureUrl');
 
     const isIndividual = manualData.category === 'INDIVIDUAL';
     const isF94 = (f) => {

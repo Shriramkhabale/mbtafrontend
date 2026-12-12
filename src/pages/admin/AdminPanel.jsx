@@ -23,6 +23,7 @@ import AdminTrainingManager from './AdminTrainingManager';
 import AdminSlidesBannersManager from './AdminSlidesBannersManager';
 import AdminReferralManager from './AdminReferralManager';
 import AdminGroupBookingManager from './AdminGroupBookingManager';
+import AdminHolidayPackageManager from './AdminHolidayPackageManager';
 import PdfFormManager from './PdfFormManager';
 import { StatusApiHistoryPanel, StatusApiFeePanel } from './StatusApiAdminPanels';
 
@@ -1608,8 +1609,27 @@ const AdminPanel = () => {
   const [newTid, setNewTid] = useState('');
   const [pdfTargetData, setPdfTargetData] = useState(null);
 
-  const handleDownloadPdf = (app) => {
-    if (!app) return;
+  const handleDownloadPdf = async (rawApp) => {
+    if (!rawApp) return;
+
+    const pdfWin = window.open('about:blank', '_blank');
+    if (pdfWin) {
+      try {
+        pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF and attached documents are prepared.</p></div></body></html>');
+      } catch (err) { }
+    }
+
+    let app = rawApp;
+    try {
+      const res = await fetch(`${API_URL}/api/pancard/application/${rawApp._id}`);
+      const fullData = await res.json();
+      if (res.ok && fullData.success && fullData.application) {
+        app = fullData.application;
+      }
+    } catch (fetchErr) {
+      console.warn('Could not fetch full application for PDF, using summary data:', fetchErr);
+    }
+
     const d = app.details || {};
 
     const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
@@ -1671,19 +1691,26 @@ const AdminPanel = () => {
       verifierName: app.verifierName || d.verifierName || `${fName} ${lName}`.trim() || app.applicantName || '',
       verifierCapacity: vCap,
       verifierPlace: app.verifierPlace || d.verifierPlace || app.district || d.district || '',
+      poiFileUrl: app.poiFileUrl || d.poiFileUrl || '',
+      poaFileUrl: app.poaFileUrl || d.poaFileUrl || '',
+      dobFileUrl: app.dobFileUrl || d.dobFileUrl || '',
+      otherFileUrl: app.otherFileUrl || d.otherFileUrl || '',
+      proofOfIdentityUrl: app.proofOfIdentityUrl || d.proofOfIdentityUrl || app.identityProofUrl || d.identityProofUrl || '',
+      proofOfAddressUrl: app.proofOfAddressUrl || d.proofOfAddressUrl || app.addressProofUrl || d.addressProofUrl || '',
+      proofOfDobUrl: app.proofOfDobUrl || d.proofOfDobUrl || app.dobProofUrl || d.dobProofUrl || app.birthProofUrl || d.birthProofUrl || '',
+      proofOfOtherUrl: app.proofOfOtherUrl || d.proofOfOtherUrl || app.otherProofUrl || d.otherProofUrl || app.supportingProofUrl || d.supportingProofUrl || '',
+      raPhotoUrl: app.raPhotoUrl || d.raPhotoUrl || '',
+      identityProofUrl: app.identityProofUrl || d.identityProofUrl || app.proofOfIdentityUrl || d.proofOfIdentityUrl || '',
+      addressProofUrl: app.addressProofUrl || d.addressProofUrl || app.proofOfAddressUrl || d.proofOfAddressUrl || '',
+      birthProofUrl: app.birthProofUrl || d.birthProofUrl || app.proofOfDobUrl || d.proofOfDobUrl || app.dobProofUrl || d.dobProofUrl || '',
+      otherProofUrl: app.otherProofUrl || d.otherProofUrl || app.proofOfOtherUrl || d.proofOfOtherUrl || app.supportingProofUrl || d.supportingProofUrl || '',
+      documents: (Array.isArray(app.documents) && app.documents.length > 0) ? app.documents : (Array.isArray(d.documents) ? d.documents : []),
       verifierDate: app.verifierDate || d.verifierDate || new Date().toISOString().split('T')[0]
     };
 
     setPdfTargetData(normalized);
 
     const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (normalized.panNumber && !normalized.aadhaarNumber);
-
-    const pdfWin = window.open('about:blank', '_blank');
-    if (pdfWin) {
-      try {
-        pdfWin.document.write('<!DOCTYPE html><html><head><title>Loading Form 49A PDF...</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;background:#0f172a;color:#f8fafc;"><div style="text-align:center;"><div style="font-size:24px;margin-bottom:12px;">📑</div><h3 style="margin:0 0 8px 0;font-weight:700;">Generating Form 49A PDF...</h3><p style="margin:0;color:#94a3b8;font-size:13px;">Please wait while the official PDF is prepared for viewing.</p></div></body></html>');
-      } catch (err) { }
-    }
 
     setTimeout(() => {
       if (isCorr) {
@@ -5050,6 +5077,7 @@ const AdminPanel = () => {
     { id: 'slidesBanners', label: 'Slides & Banners', icon: '🎨' },
     { id: 'referEarn', label: 'Refer & Earn', icon: '🎁' },
     { id: 'groupBooking', label: 'Group Booking', icon: '🚌' },
+    { id: 'holidayPackages', label: 'Holiday Packages', icon: '🌴' },
     { id: 'payInHistory', label: 'Pay-In History', icon: '📥' },
     { id: 'payOutHistory', label: 'Pay-Out History', icon: '📤' },
     { id: 'ledgerHistory', label: 'Ledger History', icon: '📒' },
@@ -5127,6 +5155,7 @@ const AdminPanel = () => {
     { id: 'slidesBanners', label: 'Slides & Banners', icon: '🎨' },
     { id: 'referEarn', label: 'Refer & Earn', icon: '🎁' },
     { id: 'groupBooking', label: 'Group Booking', icon: '🚌' },
+    { id: 'holidayPackages', label: 'Holiday Packages', icon: '🌴' },
     { id: 'users', label: 'User Management', icon: '👥' },
     { id: 'customerManagement', label: 'Customer Management', icon: '📇', adminOnly: true },
     { id: 'staffMembers', label: 'Staff Management', icon: '👔', adminOnly: true },
@@ -8493,38 +8522,46 @@ const AdminPanel = () => {
                                         onClick={async (e) => {
                                           e.stopPropagation();
                                           try {
-                                            const d = app.details || {};
-                                            const nameParts = (app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar || '').trim().split(' ');
-                                            const fName = (app.firstName !== undefined && app.firstName !== '') ? app.firstName : (d.firstName || nameParts[0] || '');
-                                            const rawLName = (app.lastName !== undefined && app.lastName !== '') ? app.lastName : (d.lastName || (nameParts.length > 1 ? nameParts[nameParts.length - 1] : '') || '');
-                                            const isIndiv = (app.applicantStatus || d.applicantStatus || 'INDIVIDUAL') === 'INDIVIDUAL';
-                                            const lName = isIndiv ? getCleanLastName(rawLName, fName, app.applicantName || d.nameAsPerAadhaar || app.nameAsPerAadhaar) : rawLName;
-                                            const mName = (app.middleName !== undefined && app.middleName !== '') ? app.middleName : (d.middleName || (nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : '') || '');
-                                            const genderVal = (app.gender || d.gender || 'MALE').toUpperCase();
-                                            const isMinor = Boolean(app.isMinor || d.isMinor);
-                                            const vCap = isIndiv ? getIndividualCapacity({ ...d, ...app, gender: genderVal }, isMinor) : (app.verifierCapacity || d.verifierCapacity || 'DIRECTOR');
+                                            let fullApp = app;
+                                            try {
+                                              const appRes = await fetch(`${API_URL}/api/pancard/application/${app._id}`);
+                                              const appJson = await appRes.json();
+                                              if (appRes.ok && appJson.success && appJson.application) {
+                                                fullApp = appJson.application;
+                                              }
+                                            } catch (err) { }
+                                            const d = fullApp.details || {};
+                                            const nameParts = (fullApp.applicantName || d.nameAsPerAadhaar || fullApp.nameAsPerAadhaar || '').trim().split(' ');
+                                            const fName = (fullApp.firstName !== undefined && fullApp.firstName !== '') ? fullApp.firstName : (d.firstName || nameParts[0] || '');
+                                            const rawLName = (fullApp.lastName !== undefined && fullApp.lastName !== '') ? fullApp.lastName : (d.lastName || (nameParts.length > 1 ? nameParts[nameParts.length - 1] : '') || '');
+                                            const isIndiv = (fullApp.applicantStatus || d.applicantStatus || 'INDIVIDUAL') === 'INDIVIDUAL';
+                                            const lName = isIndiv ? getCleanLastName(rawLName, fName, fullApp.applicantName || d.nameAsPerAadhaar || fullApp.nameAsPerAadhaar) : rawLName;
+                                            const mName = (fullApp.middleName !== undefined && fullApp.middleName !== '') ? fullApp.middleName : (d.middleName || (nameParts.length > 2 ? nameParts.slice(1, -1).join(' ') : '') || '');
+                                            const genderVal = (fullApp.gender || d.gender || 'MALE').toUpperCase();
+                                            const isMinor = Boolean(fullApp.isMinor || d.isMinor);
+                                            const vCap = isIndiv ? getIndividualCapacity({ ...d, ...fullApp, gender: genderVal }, isMinor) : (fullApp.verifierCapacity || d.verifierCapacity || 'DIRECTOR');
                                             const normalized = {
-                                              ...d, ...app, firstName: fName, lastName: lName, middleName: mName,
-                                              nameAsPerAadhaar: app.nameAsPerAadhaar || d.nameAsPerAadhaar || app.applicantName || `${fName} ${lName}`.trim(),
-                                              title: app.title || d.title || (genderVal === 'FEMALE' ? 'SMT' : 'SHRI'),
-                                              otherName: app.otherName || d.otherName || 'NO', gender: genderVal, dob: app.dob || d.dob || '',
-                                              mobileNumber: app.mobileNumber || d.mobileNumber || '', email: app.email || d.email || '',
-                                              fatherFirstName: app.fatherFirstName || d.fatherFirstName || '', fatherMiddleName: app.fatherMiddleName || d.fatherMiddleName || '', fatherLastName: app.fatherLastName || d.fatherLastName || '',
-                                              motherFirstName: app.motherFirstName || d.motherFirstName || '', motherMiddleName: app.motherMiddleName || d.motherMiddleName || '', motherLastName: app.motherLastName || d.motherLastName || '',
-                                              isSingleParent: app.isSingleParent || app.isSingleMother || d.isSingleParent || d.isSingleMother || 'NO',
-                                              isSingleMother: app.isSingleMother || app.isSingleParent || d.isSingleMother || d.isSingleParent || 'NO',
-                                              cardParentName: app.cardParentName || d.cardParentName || 'FATHER', parentNameToPrint: app.cardParentName || d.cardParentName || 'FATHER',
-                                              aoAreaCode: app.aoAreaCode || d.aoAreaCode || 'PNE', aoType: app.aoType || d.aoType || 'C', aoRangeCode: app.aoRangeCode || d.aoRangeCode || '94', aoNo: app.aoNo || d.aoNo || '1',
-                                              flatNo: app.flatNo || d.flatNo || '', premises: app.premises || d.premises || '', roadStreet: app.roadStreet || d.roadStreet || '', areaTaluka: app.areaTaluka || d.areaTaluka || '',
-                                              district: app.district || d.district || '', state: app.state || d.state || 'MAHARASHTRA', pincode: app.pincode || d.pincode || '',
-                                              commAddress: app.commAddress || d.commAddress || 'RESIDENCE', communicationAddress: app.commAddress || d.commAddress || 'RESIDENCE',
-                                              applicantStatus: app.applicantStatus || d.applicantStatus || 'INDIVIDUAL', incomeSource: app.incomeSource || d.incomeSource || 'NO INCOME',
-                                              proofOfIdentity: app.proofOfIdentity || d.proofOfIdentity || 'AADHAAR CARD', proofOfAddress: app.proofOfAddress || d.proofOfAddress || 'AADHAAR CARD', proofOfDob: app.proofOfDob || d.proofOfDob || 'AADHAAR CARD',
-                                              verifierName: app.verifierName || d.verifierName || `${fName} ${lName}`.trim() || app.applicantName || '', verifierCapacity: vCap,
-                                              verifierPlace: app.verifierPlace || d.verifierPlace || app.district || d.district || '', verifierDate: app.verifierDate || d.verifierDate || new Date().toISOString().split('T')[0]
+                                              ...d, ...fullApp, firstName: fName, lastName: lName, middleName: mName,
+                                              nameAsPerAadhaar: fullApp.nameAsPerAadhaar || d.nameAsPerAadhaar || fullApp.applicantName || `${fName} ${lName}`.trim(),
+                                              title: fullApp.title || d.title || (genderVal === 'FEMALE' ? 'SMT' : 'SHRI'),
+                                              otherName: fullApp.otherName || d.otherName || 'NO', gender: genderVal, dob: fullApp.dob || d.dob || '',
+                                              mobileNumber: fullApp.mobileNumber || d.mobileNumber || '', email: fullApp.email || d.email || '',
+                                              fatherFirstName: fullApp.fatherFirstName || d.fatherFirstName || '', fatherMiddleName: fullApp.fatherMiddleName || d.fatherMiddleName || '', fatherLastName: fullApp.fatherLastName || d.fatherLastName || '',
+                                              motherFirstName: fullApp.motherFirstName || d.motherFirstName || '', motherMiddleName: fullApp.motherMiddleName || d.motherMiddleName || '', motherLastName: fullApp.motherLastName || d.motherLastName || '',
+                                              isSingleParent: fullApp.isSingleParent || fullApp.isSingleMother || d.isSingleParent || d.isSingleMother || 'NO',
+                                              isSingleMother: fullApp.isSingleMother || fullApp.isSingleParent || d.isSingleMother || d.isSingleParent || 'NO',
+                                              cardParentName: fullApp.cardParentName || d.cardParentName || 'FATHER', parentNameToPrint: fullApp.cardParentName || d.cardParentName || 'FATHER',
+                                              aoAreaCode: fullApp.aoAreaCode || d.aoAreaCode || 'PNE', aoType: fullApp.aoType || d.aoType || 'C', aoRangeCode: fullApp.aoRangeCode || d.aoRangeCode || '94', aoNo: fullApp.aoNo || d.aoNo || '1',
+                                              flatNo: fullApp.flatNo || d.flatNo || '', premises: fullApp.premises || d.premises || '', roadStreet: fullApp.roadStreet || d.roadStreet || '', areaTaluka: fullApp.areaTaluka || d.areaTaluka || '',
+                                              district: fullApp.district || d.district || '', state: fullApp.state || d.state || 'MAHARASHTRA', pincode: fullApp.pincode || d.pincode || '',
+                                              commAddress: fullApp.commAddress || d.commAddress || 'RESIDENCE', communicationAddress: fullApp.commAddress || d.commAddress || 'RESIDENCE',
+                                              applicantStatus: fullApp.applicantStatus || d.applicantStatus || 'INDIVIDUAL', incomeSource: fullApp.incomeSource || d.incomeSource || 'NO INCOME',
+                                              proofOfIdentity: fullApp.proofOfIdentity || d.proofOfIdentity || 'AADHAAR CARD', proofOfAddress: fullApp.proofOfAddress || d.proofOfAddress || 'AADHAAR CARD', proofOfDob: fullApp.proofOfDob || d.proofOfDob || 'AADHAAR CARD',
+                                              verifierName: fullApp.verifierName || d.verifierName || `${fName} ${lName}`.trim() || fullApp.applicantName || '', verifierCapacity: vCap,
+                                              verifierPlace: fullApp.verifierPlace || d.verifierPlace || fullApp.district || d.district || '', verifierDate: fullApp.verifierDate || d.verifierDate || new Date().toISOString().split('T')[0]
                                             };
                                             setPdfTargetData(normalized);
-                                            const isCorr = (app.applicationType || '').toLowerCase().includes('correction') || (normalized.panNumber && !normalized.aadhaarNumber);
+                                            const isCorr = (fullApp.applicationType || '').toLowerCase().includes('correction') || (normalized.panNumber && !normalized.aadhaarNumber);
 
                                             const { PDFDocument } = await import('pdf-lib');
                                             const mergedPdf = await PDFDocument.create();
@@ -9621,9 +9658,7 @@ const AdminPanel = () => {
                   <div className="modern-form">
                     <input type="text" placeholder="UPI ID (e.g. mbmitra@upi)" value={upiForm.upiId} onChange={e => setUpiForm({ ...upiForm, upiId: e.target.value })} />
                     <div className="file-upload-wrapper">
-                      <input type="file" accept="image/*" onChange={e => setUpiForm({ ...upiForm, qrCodeImgFile: e.target.files[0] })} />
                     </div>
-                    <button className="modern-submit-btn" onClick={updateUpiConfig}>Update UPI Config</button>
                   </div>
                 </div>
               )}
@@ -11136,6 +11171,7 @@ const AdminPanel = () => {
           {/* Refer & Earn Tab */}
           {activeTab === 'referEarn' && <AdminReferralManager />}
           {activeTab === 'groupBooking' && <AdminGroupBookingManager />}
+          {activeTab === 'holidayPackages' && <AdminHolidayPackageManager />}
 
           {/* Staff Management Tab (Admin Only) */}
           {activeTab === 'staffMembers' && userRole === 'admin' && (() => {
