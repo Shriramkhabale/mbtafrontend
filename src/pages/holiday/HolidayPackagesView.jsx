@@ -42,7 +42,9 @@ export default function HolidayPackagesView() {
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  const [selectedDestination, setSelectedDestination] = useState(null);
   const [selectedPkg, setSelectedPkg] = useState(null);
+  const [activeDetailTab, setActiveDetailTab] = useState('overview');
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   // Show Interest Modal
@@ -97,6 +99,7 @@ export default function HolidayPackagesView() {
 
   const openDetails = (pkg) => {
     setSelectedPkg(pkg);
+    setActiveDetailTab('overview');
     setActiveImageIdx(0);
   };
 
@@ -151,7 +154,7 @@ export default function HolidayPackagesView() {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto' }}>
+    <div style={{ padding: '20px', width: '100%', boxSizing: 'border-box', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto' }}>
       {/* Header */}
       <div
         style={{
@@ -181,6 +184,7 @@ export default function HolidayPackagesView() {
             onClick={() => {
               setViewMode('packages');
               setSelectedPkg(null);
+              setSelectedDestination(null);
             }}
             style={{
               padding: '9px 16px',
@@ -200,6 +204,7 @@ export default function HolidayPackagesView() {
             onClick={() => {
               setViewMode('enquiries');
               setSelectedPkg(null);
+              setSelectedDestination(null);
               fetchMyEnquiries();
             }}
             style={{
@@ -217,7 +222,11 @@ export default function HolidayPackagesView() {
           </button>
           <button
             type="button"
-            onClick={() => (selectedPkg ? setSelectedPkg(null) : navigate(-1))}
+            onClick={() => {
+              if (selectedPkg) setSelectedPkg(null);
+              else if (selectedDestination) setSelectedDestination(null);
+              else navigate(-1);
+            }}
             style={{
               padding: '9px 14px',
               borderRadius: '8px',
@@ -229,7 +238,7 @@ export default function HolidayPackagesView() {
               color: '#FFFFFF',
             }}
           >
-            {selectedPkg ? '← Back to Packages' : '← Back to Dashboard'}
+            {selectedPkg ? '← Back to Packages' : selectedDestination ? '← Back to Destinations' : '← Back to Dashboard'}
           </button>
         </div>
       </div>
@@ -286,165 +295,188 @@ export default function HolidayPackagesView() {
           )}
         </div>
       ) : selectedPkg ? (
-        /* PACKAGE DETAILS PAGE */
-        <div style={{ background: '#FFFFFF', borderRadius: '14px', padding: '24px', border: '1px solid #E2E8F0' }}>
+        /* LEVEL 3: PACKAGE DETAILS PAGE (Reference Screenshot 4) */
+        <div style={{ background: '#FFFFFF', borderRadius: '14px', padding: '22px', border: '1px solid #E2E8F0' }}>
           {(() => {
             const imgs = allImagesForPkg(selectedPkg);
-            const activeImg = imgs[activeImageIdx] || '';
+            const mainImg = imgs[activeImageIdx] || imgs[0] || '';
+            const sideImgs = imgs.slice(1, 5);
             return (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
-                <div>
-                  <div style={{ borderRadius: '12px', overflow: 'hidden', background: '#F1F5F9', height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {activeImg ? (
-                      <img src={resolveImg(activeImg)} alt={selectedPkg.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <div>
+                {/* Hero Image Collage */}
+                <div style={{ display: 'grid', gridTemplateColumns: sideImgs.length > 0 ? '2fr 1.2fr' : '1fr', gap: '10px', marginBottom: '20px' }}>
+                  <div style={{ position: 'relative', borderRadius: '12px', overflow: 'hidden', height: '300px', background: '#0F172A' }}>
+                    {mainImg ? (
+                      <img src={resolveImg(mainImg)} alt={selectedPkg.title} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.88 }} />
                     ) : (
-                      <span style={{ color: '#94A3B8' }}>No Image</span>
+                      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>No Image</div>
                     )}
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,23,42,0.85) 0%, transparent 60%)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '20px', color: '#FFFFFF' }}>
+                      <span style={{ alignSelf: 'flex-start', padding: '3px 10px', borderRadius: '999px', background: '#F97316', color: '#FFFFFF', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
+                        {selectedPkg.category}
+                      </span>
+                      <h2 style={{ margin: '0 0 4px', fontSize: '24px', fontWeight: 800, color: '#FFFFFF' }}>{selectedPkg.title}</h2>
+                      <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.9)' }}>
+                        📍 {selectedPkg.destination} &nbsp;&nbsp;|&nbsp;&nbsp; ⏱ {selectedPkg.duration}
+                      </div>
+                    </div>
                   </div>
-                  {imgs.length > 1 && (
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-                      {imgs.map((img, i) => (
-                        <img
+                  {sideImgs.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', height: '300px' }}>
+                      {sideImgs.map((img, i) => (
+                        <div
                           key={i}
-                          src={resolveImg(img)}
-                          alt=""
-                          onClick={() => setActiveImageIdx(i)}
-                          style={{
-                            width: '64px',
-                            height: '48px',
-                            objectFit: 'cover',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            border: i === activeImageIdx ? '2px solid #F97316' : '1px solid #CBD5E1',
-                          }}
-                        />
+                          onClick={() => setActiveImageIdx(i + 1)}
+                          style={{ borderRadius: '10px', overflow: 'hidden', cursor: 'pointer', position: 'relative', background: '#F1F5F9' }}
+                        >
+                          <img src={resolveImg(img)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          {i === sideImgs.length - 1 && imgs.length > 5 && (
+                            <div style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,0.55)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700 }}>
+                              📷 View Gallery ({imgs.length})
+                            </div>
+                          )}
+                        </div>
                       ))}
                     </div>
                   )}
                 </div>
 
-                <div>
-                  <span style={{ display: 'inline-block', padding: '4px 10px', borderRadius: '999px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-                    {selectedPkg.category}
-                  </span>
-                  <h2 style={{ margin: '0 0 8px', fontSize: '24px', color: '#0F172A' }}>{selectedPkg.title}</h2>
-                  <div style={{ fontSize: '14px', color: '#475569', marginBottom: '12px' }}>
-                    📍 <strong>{selectedPkg.destination}</strong> &nbsp;|&nbsp; ⏱ <strong>{selectedPkg.duration}</strong> &nbsp;|&nbsp; 📅 {selectedPkg.availability || 'Available'}
+                {/* Tabs + Right Price Sidebar */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', alignItems: 'start' }}>
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px', marginBottom: '16px' }}>
+                      {[
+                        { id: 'overview', label: 'Overview' },
+                        { id: 'itinerary', label: 'Itinerary' },
+                        { id: 'inc_exc', label: 'Inclusion & Exclusion' },
+                        { id: 'terms', label: 'Terms & Conditions' },
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setActiveDetailTab(t.id)}
+                          style={{
+                            padding: '7px 16px',
+                            borderRadius: '999px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            fontWeight: 600,
+                            fontSize: '13px',
+                            background: activeDetailTab === t.id ? '#0A4BB5' : '#F1F5F9',
+                            color: activeDetailTab === t.id ? '#FFFFFF' : '#334155',
+                          }}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {activeDetailTab === 'overview' && (
+                      <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                        <h4 style={{ margin: '0 0 8px', color: '#0F172A' }}>Package Overview</h4>
+                        <p style={{ margin: 0, fontSize: '14px', color: '#334155', lineHeight: 1.65 }}>
+                          {selectedPkg.description || 'No description provided.'}
+                        </p>
+                      </div>
+                    )}
+
+                    {activeDetailTab === 'itinerary' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {selectedPkg.itinerary && selectedPkg.itinerary.length > 0 ? (
+                          selectedPkg.itinerary.map((item, idx) => (
+                            <div key={idx} style={{ background: '#F8FAFC', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                              <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '14px' }}>
+                                Day {item.day}: {item.title}
+                              </div>
+                              {item.details && <div style={{ fontSize: '13px', color: '#475569', marginTop: '4px' }}>{item.details}</div>}
+                            </div>
+                          ))
+                        ) : (
+                          <p style={{ color: '#64748B', fontSize: '13px' }}>Itinerary not added for this package.</p>
+                        )}
+                      </div>
+                    )}
+
+                    {activeDetailTab === 'inc_exc' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+                        <div style={{ background: '#ECFDF5', padding: '14px', borderRadius: '10px', border: '1px solid #A7F3D0' }}>
+                          <h4 style={{ margin: '0 0 8px', color: '#065F46' }}>✅ Inclusions</h4>
+                          {selectedPkg.inclusions?.length > 0 ? (
+                            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#065F46' }}>
+                              {selectedPkg.inclusions.map((inc, i) => <li key={i}>{inc}</li>)}
+                            </ul>
+                          ) : <span style={{ fontSize: '12.5px', color: '#065F46' }}>Not specified</span>}
+                        </div>
+                        <div style={{ background: '#FEF2F2', padding: '14px', borderRadius: '10px', border: '1px solid #FECACA' }}>
+                          <h4 style={{ margin: '0 0 8px', color: '#991B1B' }}>❌ Exclusions</h4>
+                          {selectedPkg.exclusions?.length > 0 ? (
+                            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#991B1B' }}>
+                              {selectedPkg.exclusions.map((exc, i) => <li key={i}>{exc}</li>)}
+                            </ul>
+                          ) : <span style={{ fontSize: '12.5px', color: '#991B1B' }}>Not specified</span>}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeDetailTab === 'terms' && (
+                      <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '13.5px', color: '#334155', whiteSpace: 'pre-line' }}>
+                        {selectedPkg.terms || 'Standard terms and conditions apply.'}
+                      </div>
+                    )}
                   </div>
-                  <div style={{ fontSize: '22px', fontWeight: 800, color: '#EA580C', marginBottom: '16px' }}>
-                    {selectedPkg.priceOnRequest ? 'Price on Request' : `₹${Number(selectedPkg.price || 0).toLocaleString('en-IN')}`}
+
+                  {/* Right Price & Enquire Card */}
+                  <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Starting From</div>
+                    <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A', margin: '4px 0 8px' }}>
+                      {selectedPkg.priceOnRequest ? 'Price on Request' : `₹${Number(selectedPkg.price || 0).toLocaleString('en-IN')}`}
+                    </div>
+                    <div style={{ display: 'inline-block', padding: '3px 10px', borderRadius: '6px', background: '#DBEAFE', color: '#1E40AF', fontSize: '12px', fontWeight: 600, marginBottom: '14px' }}>
+                      {selectedPkg.duration} • {selectedPkg.availability || 'Available'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openInterestModal(selectedPkg)}
+                      style={{
+                        width: '100%',
+                        padding: '11px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
+                        color: '#FFFFFF',
+                        fontWeight: 700,
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Show Interest
+                    </button>
                   </div>
-                  <p style={{ fontSize: '14px', color: '#334155', lineHeight: 1.6, marginBottom: '18px' }}>
-                    {selectedPkg.description}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => openInterestModal(selectedPkg)}
-                    style={{
-                      padding: '12px 26px',
-                      borderRadius: '10px',
-                      border: 'none',
-                      background: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)',
-                      color: '#FFFFFF',
-                      fontWeight: 700,
-                      fontSize: '15px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Show Interest
-                  </button>
                 </div>
               </div>
             );
           })()}
-
-          {/* Itinerary */}
-          {selectedPkg.itinerary && selectedPkg.itinerary.length > 0 && (
-            <div style={{ marginTop: '26px', borderTop: '1px solid #E2E8F0', paddingTop: '20px' }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: '17px', color: '#0F172A' }}>Day-wise Itinerary</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {selectedPkg.itinerary.map((item, idx) => (
-                  <div key={idx} style={{ background: '#F8FAFC', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                    <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '14px' }}>
-                      Day {item.day}: {item.title}
-                    </div>
-                    {item.details && <div style={{ fontSize: '13px', color: '#475569', marginTop: '4px' }}>{item.details}</div>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Inclusions & Exclusions */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginTop: '22px' }}>
-            {selectedPkg.inclusions && selectedPkg.inclusions.length > 0 && (
-              <div style={{ background: '#ECFDF5', padding: '16px', borderRadius: '10px', border: '1px solid #A7F3D0' }}>
-                <h4 style={{ margin: '0 0 8px', color: '#065F46' }}>✅ Inclusions</h4>
-                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#065F46' }}>
-                  {selectedPkg.inclusions.map((inc, i) => <li key={i}>{inc}</li>)}
-                </ul>
-              </div>
-            )}
-            {selectedPkg.exclusions && selectedPkg.exclusions.length > 0 && (
-              <div style={{ background: '#FEF2F2', padding: '16px', borderRadius: '10px', border: '1px solid #FECACA' }}>
-                <h4 style={{ margin: '0 0 8px', color: '#991B1B' }}>❌ Exclusions</h4>
-                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#991B1B' }}>
-                  {selectedPkg.exclusions.map((exc, i) => <li key={i}>{exc}</li>)}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {selectedPkg.terms && (
-            <div style={{ marginTop: '18px', background: '#F8FAFC', padding: '14px', borderRadius: '10px', fontSize: '13px', color: '#475569' }}>
-              <strong>Terms &amp; Additional Information:</strong>
-              <div style={{ marginTop: '4px', whiteSpace: 'pre-line' }}>{selectedPkg.terms}</div>
-            </div>
-          )}
         </div>
-      ) : (
-        /* PACKAGE LISTING */
+      ) : selectedDestination ? (
+        /* LEVEL 2: HOLIDAY PACKAGE LIST FOR SELECTED DESTINATION (Reference Screenshot 3) */
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '18px' }}>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '999px',
-                    border: category === cat ? 'none' : '1px solid #CBD5E1',
-                    background: category === cat ? '#F97316' : '#FFFFFF',
-                    color: category === cat ? '#FFFFFF' : '#334155',
-                    fontWeight: 600,
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {cat}
-                </button>
-              ))}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '20px', color: '#0F172A' }}>{selectedDestination} — Holiday Package List</h3>
+              <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748B' }}>Handpicked holidays, best prices guaranteed.</p>
             </div>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search packages or destinations..."
-              style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', minWidth: '240px' }}
-            />
+            <button
+              type="button"
+              onClick={() => setSelectedDestination(null)}
+              style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+            >
+              ← All Destinations
+            </button>
           </div>
-
-          {loading ? (
-            <p style={{ textAlign: 'center', color: '#64748B', padding: '32px' }}>Loading holiday packages...</p>
-          ) : packages.length === 0 ? (
-            <div style={{ background: '#FFFFFF', borderRadius: '14px', padding: '40px', textAlign: 'center', color: '#64748B', border: '1px solid #E2E8F0' }}>
-              No active holiday packages found.
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '18px' }}>
-              {packages.map((pkg) => (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '18px' }}>
+            {packages
+              .filter((p) => (p.destination || 'Other').trim().toLowerCase() === selectedDestination.trim().toLowerCase())
+              .map((pkg) => (
                 <div
                   key={pkg._id}
                   style={{
@@ -457,45 +489,145 @@ export default function HolidayPackagesView() {
                     flexDirection: 'column',
                   }}
                 >
-                  <div
-                    onClick={() => openDetails(pkg)}
-                    style={{ height: '175px', background: '#F1F5F9', cursor: 'pointer', position: 'relative' }}
-                  >
+                  <div onClick={() => openDetails(pkg)} style={{ height: '175px', background: '#F1F5F9', cursor: 'pointer', position: 'relative' }}>
                     {pkg.coverImage ? (
                       <img src={resolveImg(pkg.coverImage)} alt={pkg.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     ) : (
-                      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>
-                        No Image
-                      </div>
+                      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>No Image</div>
                     )}
-                    <span style={{ position: 'absolute', top: '10px', left: '10px', padding: '4px 10px', borderRadius: '999px', background: 'rgba(15,23,42,0.78)', color: '#FFFFFF', fontSize: '11px', fontWeight: 600 }}>
-                      {pkg.category}
+                    <span style={{ position: 'absolute', top: '10px', right: '10px', padding: '4px 10px', borderRadius: '999px', background: '#FFFFFF', color: '#0F172A', fontSize: '11px', fontWeight: 700, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
+                      {pkg.priceOnRequest ? pkg.duration : `₹${Number(pkg.price || 0).toLocaleString('en-IN')}`}
                     </span>
                   </div>
                   <div style={{ padding: '14px 16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    <h4 style={{ margin: '0 0 6px', fontSize: '16px', color: '#0F172A', fontWeight: 700 }}>{pkg.title}</h4>
-                    <div style={{ fontSize: '12.5px', color: '#64748B', marginBottom: '8px' }}>
+                    <span style={{ alignSelf: 'flex-start', padding: '2px 8px', borderRadius: '6px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '11px', fontWeight: 600, marginBottom: '6px' }}>
+                      {pkg.category}
+                    </span>
+                    <h4 style={{ margin: '0 0 4px', fontSize: '16px', color: '#0F172A', fontWeight: 700 }}>{pkg.title}</h4>
+                    <div style={{ fontSize: '12.5px', color: '#64748B', marginBottom: '12px' }}>
                       📍 {pkg.destination} &nbsp;•&nbsp; ⏱ {pkg.duration}
                     </div>
-                    <div style={{ fontSize: '17px', fontWeight: 800, color: '#EA580C', marginBottom: '12px', marginTop: 'auto' }}>
-                      {pkg.priceOnRequest ? 'Price on Request' : `₹${Number(pkg.price || 0).toLocaleString('en-IN')}`}
-                    </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
                       <button
                         type="button"
                         onClick={() => openDetails(pkg)}
-                        style={{ flex: 1, padding: '8px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer' }}
+                        style={{ flex: 1, padding: '8px', borderRadius: '999px', border: 'none', background: '#15803D', color: '#FFFFFF', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer' }}
                       >
                         View Details
                       </button>
                       <button
                         type="button"
                         onClick={() => openInterestModal(pkg)}
-                        style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', background: '#F97316', color: '#FFFFFF', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer' }}
+                        style={{ flex: 1, padding: '8px', borderRadius: '999px', border: 'none', background: '#F97316', color: '#FFFFFF', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer' }}
                       >
                         Show Interest
                       </button>
                     </div>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      ) : (
+        /* LEVEL 1: EXPLORE DIFFERENT PACKAGES BY DESTINATION (Reference Screenshot 2) */
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '20px', color: '#0F172A', fontWeight: 800 }}>Explore Different Packages</h3>
+              <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748B' }}>
+                Travels Booking website with Amazing packages worldwide with best price.
+              </p>
+            </div>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search packages or destinations..."
+              style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', minWidth: '240px' }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  border: category === cat ? 'none' : '1px solid #CBD5E1',
+                  background: category === cat ? '#F97316' : '#FFFFFF',
+                  color: category === cat ? '#FFFFFF' : '#334155',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <p style={{ textAlign: 'center', color: '#64748B', padding: '32px' }}>Loading holiday packages...</p>
+          ) : packages.length === 0 ? (
+            <div style={{ background: '#FFFFFF', borderRadius: '14px', padding: '40px', textAlign: 'center', color: '#64748B', border: '1px solid #E2E8F0' }}>
+              No active holiday packages found.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '22px' }}>
+              {Array.from(
+                packages.reduce((map, pkg) => {
+                  const dest = (pkg.destination || 'Other').trim();
+                  const key = dest.toLowerCase();
+                  if (!map.has(key)) map.set(key, { destination: dest, coverImage: pkg.coverImage, count: 0 });
+                  map.get(key).count += 1;
+                  return map;
+                }, new Map()).values()
+              ).map((group) => (
+                <div
+                  key={group.destination}
+                  onClick={() => setSelectedDestination(group.destination)}
+                  style={{
+                    background: '#FFFFFF',
+                    borderRadius: '16px',
+                    border: '1px solid #E2E8F0',
+                    overflow: 'hidden',
+                    boxShadow: '0 8px 22px rgba(15, 23, 42, 0.08)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ height: '215px', background: '#F1F5F9', position: 'relative' }}>
+                    {group.coverImage ? (
+                      <img src={resolveImg(group.coverImage)} alt={group.destination} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>No Image</div>
+                    )}
+                    <span style={{ position: 'absolute', top: '12px', right: '12px', padding: '4px 10px', borderRadius: '999px', background: 'rgba(15,23,42,0.75)', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 700 }}>
+                      {group.count} {group.count === 1 ? 'Package' : 'Packages'}
+                    </span>
+                  </div>
+                  <div style={{ padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 800, fontSize: '16px', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                      {group.destination}
+                    </span>
+                    <button
+                      type="button"
+                      style={{
+                        padding: '7px 18px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)',
+                        color: '#FFFFFF',
+                        fontWeight: 700,
+                        fontSize: '12.5px',
+                        cursor: 'pointer',
+                        boxShadow: '0 3px 8px rgba(22, 163, 74, 0.25)',
+                      }}
+                    >
+                      SEE ALL
+                    </button>
                   </div>
                 </div>
               ))}
