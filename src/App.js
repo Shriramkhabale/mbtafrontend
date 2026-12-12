@@ -9,6 +9,11 @@ import ETDSResultPage from './pages/pancard/ETDSResultPage';
 import { NotificationProvider } from './context/NotificationContext';
 import './App.css';
 
+const RequireUserAuth = ({ children }) => {
+  const hasUser = Boolean(localStorage.getItem('user') || localStorage.getItem('currentUser'));
+  return hasUser ? children : <Navigate to="/login" replace />;
+};
+
 function App() {
   return (
     <Router>
@@ -17,42 +22,44 @@ function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/login" />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/ledger" element={<Dashboard />} />
-            <Route path="/wallet" element={<Dashboard />} />
-            <Route path="/pancard" element={<Dashboard />} />
-            <Route path="/pan-card" element={<Dashboard />} />
-            <Route path="/quick-links" element={<Dashboard />} />
-            <Route path="/view-links" element={<Dashboard />} />
-            <Route path="/services-link" element={<Dashboard />} />
-            <Route path="/job-links" element={<Dashboard />} />
-            <Route path="/admit-card" element={<Dashboard />} />
-            <Route path="/form-links" element={<Dashboard />} />
-            <Route path="/vedio-link" element={<Dashboard />} />
-            <Route path="/video-link" element={<Dashboard />} />
-            <Route path="/video-links" element={<Dashboard />} />
-            <Route path="/training-links" element={<Dashboard />} />
-            <Route path="/product-links" element={<Dashboard />} />
-            <Route path="/govt-links" element={<Dashboard />} />
-            <Route path="/print" element={<Dashboard />} />
-            <Route path="/schorship-links" element={<Dashboard />} />
-            <Route path="/scholarship-links" element={<Dashboard />} />
-            <Route path="/offline-work" element={<Dashboard />} />
-            <Route path="/offlinework" element={<Dashboard />} />
-            <Route path="/tools" element={<Dashboard />} />
-            <Route path="/crm" element={<Dashboard />} />
-            <Route path="/crm/*" element={<Dashboard />} />
-            <Route path="/support-ticket" element={<Dashboard />} />
-            <Route path="/raise-support-ticket" element={<Dashboard />} />
-            <Route path="/ideas-feedback" element={<Dashboard />} />
-            <Route path="/video-training" element={<Dashboard />} />
-            <Route path="/slides-banners" element={<Dashboard />} />
+            <Route path="/dashboard" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/ledger" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/wallet" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/pancard" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/pan-card" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/quick-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/view-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/services-link" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/job-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/admit-card" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/form-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/vedio-link" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/video-link" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/video-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/training-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/product-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/govt-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/print" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/schorship-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/scholarship-links" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/offline-work" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/offlinework" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/tools" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/crm" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/crm/*" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/support-ticket" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/raise-support-ticket" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/ideas-feedback" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/video-training" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/slides-banners" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/refer-earn" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+          <Route path="/group-booking" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/feedback/:token" element={<PublicFeedbackPage />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />
-            <Route path="/etds-result" element={<ETDSResultPage />} />
+            <Route path="/etds-result" element={<RequireUserAuth><ETDSResultPage /></RequireUserAuth>} />
             <Route path="/admin" element={<Navigate to="/admin-login" />} />
-            <Route path="*" element={<Dashboard />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </div>
       </NotificationProvider>

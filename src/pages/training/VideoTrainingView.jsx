@@ -8,7 +8,7 @@ const API_URL = process.env.REACT_APP_API_URL || '';
 
 const VideoTrainingView = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'videos' | 'upcoming' | 'history'
+  const [activeTab, setActiveTab] = useState('videos'); // 'overview' | 'videos' | 'upcoming' | 'history'
   const [videos, setVideos] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -107,7 +107,7 @@ const VideoTrainingView = () => {
   const brandOrange = '#ea580c';
 
   return (
-    <div style={{ maxWidth: '1160px', margin: '0 auto', padding: '14px 18px', textAlign: 'left', maxHeight: 'calc(100vh - 135px)', overflowY: 'auto' }}>
+    <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto', padding: '20px 28px', boxSizing: 'border-box', textAlign: 'left', maxHeight: 'calc(100vh - 135px)', overflowY: 'auto' }}>
       {/* Orange Gradient Banner Header */}
       <div
         style={{
@@ -253,14 +253,16 @@ const VideoTrainingView = () => {
               return <video controls autoPlay style={{ width: '100%', maxHeight: '480px', borderRadius: '10px', background: '#000' }} src={parsed.embedUrl} />;
             }
             return (
-              <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: '10px', background: '#000' }}>
-                <iframe
-                  src={parsed.embedUrl}
-                  title={playingVideo.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
-                />
+              <div style={{ maxWidth: '960px', margin: '0 auto' }}>
+                <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: '10px', background: '#000' }}>
+                  <iframe
+                    src={parsed.embedUrl}
+                    title={playingVideo.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
+                  />
+                </div>
               </div>
             );
           })()}

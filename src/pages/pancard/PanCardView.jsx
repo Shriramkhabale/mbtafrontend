@@ -561,6 +561,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [statusFilter, setStatusFilter] = useState('In Process');
   const [searchQuery, setSearchQuery] = useState('');
   const [historyFromDate, setHistoryFromDate] = useState('');
+  const [serviceTypeFilter, setServiceTypeFilter] = useState('ALL');
   const [historyToDate, setHistoryToDate] = useState('');
   const [selectedStatusApiService, setSelectedStatusApiService] = useState(null);
   const [servicesSearchQuery, setServicesSearchQuery] = useState('');
@@ -936,6 +937,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       (app.aadhaarNumber && app.aadhaarNumber.toLowerCase().includes(q));
     if (!matchesQ) return false;
 
+    if (serviceTypeFilter !== 'ALL' && (app.applicationType || 'Manual New PAN').toLowerCase().trim() !== serviceTypeFilter.toLowerCase().trim()) {
+      return false;
+    }
     if (historyFromDate) {
       const start = new Date(historyFromDate);
       start.setHours(0, 0, 0, 0);
@@ -4409,6 +4413,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                         ✕ Clear
                       </button>
                     )}
+
+                    <select
+                      value={serviceTypeFilter}
+                      onChange={e => { setServiceTypeFilter(e.target.value); setHistoryPage(1); }}
+                      style={{
+                        width: '165px',
+                        height: '32px',
+                        boxSizing: 'border-box',
+                        background: isLightTheme ? '#ffffff' : '#1e293b',
+                        border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                        borderRadius: '8px',
+                        padding: '0 8px',
+                        color: isLightTheme ? '#1e293b' : '#f8fafc',
+                        fontSize: '12px',
+                        outline: 'none',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <option value="ALL" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>All Service Types</option>
+                      {Array.from(new Set(historyList.map(a => (a.applicationType || 'Manual New PAN').trim()).filter(Boolean))).map(type => (
+                        <option key={type} value={type} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>{type}</option>
+                      ))}
+                    </select>
 
                     <select
                       value={statusFilter}

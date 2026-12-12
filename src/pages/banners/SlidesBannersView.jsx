@@ -191,7 +191,7 @@ const SlidesBannersView = () => {
   const brandOrange = '#ea580c';
 
   return (
-    <div style={{ maxWidth: '1220px', margin: '0 auto', padding: '16px 20px', textAlign: 'left', maxHeight: 'calc(100vh - 135px)', overflowY: 'auto' }}>
+    <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto', padding: '20px 28px', boxSizing: 'border-box', textAlign: 'left', maxHeight: 'calc(100vh - 135px)', overflowY: 'auto' }}>
       {/* Header */}
       <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '20px 24px', marginBottom: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', boxShadow: '0 4px 18px rgba(15,23,42,0.05)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>

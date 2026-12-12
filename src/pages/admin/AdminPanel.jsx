@@ -21,6 +21,8 @@ import AdminSupportTickets from './AdminSupportTickets';
 import AdminFeedbackManager from './AdminFeedbackManager';
 import AdminTrainingManager from './AdminTrainingManager';
 import AdminSlidesBannersManager from './AdminSlidesBannersManager';
+import AdminReferralManager from './AdminReferralManager';
+import AdminGroupBookingManager from './AdminGroupBookingManager';
 import PdfFormManager from './PdfFormManager';
 import { StatusApiHistoryPanel, StatusApiFeePanel } from './StatusApiAdminPanels';
 
@@ -1587,6 +1589,7 @@ const AdminPanel = () => {
   const [panStatusFilter, setPanStatusFilter] = useState('All');
   const [panServiceTypeFilter, setPanServiceTypeFilter] = useState('All');
   const [panRetailerFilter, setPanRetailerFilter] = useState('All');
+  const [showRetailerBreakdown, setShowRetailerBreakdown] = useState(false);
   const [panStartDate, setPanStartDate] = useState('');
   const [panEndDate, setPanEndDate] = useState('');
   const [panMonth, setPanMonth] = useState('');
@@ -5045,6 +5048,8 @@ const AdminPanel = () => {
     { id: 'ideasFeedback', label: 'Ideas & Feedback', icon: '💡' },
     { id: 'videoTraining', label: 'Video & Training', icon: '🎬' },
     { id: 'slidesBanners', label: 'Slides & Banners', icon: '🎨' },
+    { id: 'referEarn', label: 'Refer & Earn', icon: '🎁' },
+    { id: 'groupBooking', label: 'Group Booking', icon: '🚌' },
     { id: 'payInHistory', label: 'Pay-In History', icon: '📥' },
     { id: 'payOutHistory', label: 'Pay-Out History', icon: '📤' },
     { id: 'ledgerHistory', label: 'Ledger History', icon: '📒' },
@@ -5120,6 +5125,8 @@ const AdminPanel = () => {
     { id: 'ideasFeedback', label: 'Ideas & Feedback', icon: '💡' },
     { id: 'videoTraining', label: 'Video & Training', icon: '🎬' },
     { id: 'slidesBanners', label: 'Slides & Banners', icon: '🎨' },
+    { id: 'referEarn', label: 'Refer & Earn', icon: '🎁' },
+    { id: 'groupBooking', label: 'Group Booking', icon: '🚌' },
     { id: 'users', label: 'User Management', icon: '👥' },
     { id: 'customerManagement', label: 'Customer Management', icon: '📇', adminOnly: true },
     { id: 'staffMembers', label: 'Staff Management', icon: '👔', adminOnly: true },
@@ -7850,6 +7857,13 @@ const AdminPanel = () => {
 
                       return (
                         <>
+                          <button
+                            onClick={() => setShowRetailerBreakdown(v => !v)}
+                            style={{ padding: '8px 12px', background: showRetailerBreakdown ? '#0f172a' : '#f1f5f9', color: showRetailerBreakdown ? 'white' : '#1e293b', border: '1px solid #cbd5e1', borderRadius: '9px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', height: '46px', whiteSpace: 'nowrap' }}
+                            title="Toggle Retailer Submission Breakdown"
+                          >
+                            🏪 Breakdown
+                          </button>
                           {/* TOTAL FORMS */}
                           <div
                             onClick={() => { setPanStatusFilter('All'); setPanPage(1); }}
@@ -7925,6 +7939,7 @@ const AdminPanel = () => {
               </div>
 
               {/* RETAILER-WISE SUBMISSIONS BREAKDOWN SUMMARY TABLE */}
+              {showRetailerBreakdown && (
               <div className="admin-card" style={{ background: 'white', borderRadius: '14px', padding: '20px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <div>
@@ -8050,6 +8065,7 @@ const AdminPanel = () => {
                   );
                 })()}
               </div>
+              )}
 
               {/* ALL SUBMITTED PAN APPLICATIONS TABLE WITH SEARCH & FILTERS & SCROLLABLE VIEW */}
               <div className="admin-card" style={{ background: 'white', borderRadius: '14px', padding: '20px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
@@ -8062,12 +8078,13 @@ const AdminPanel = () => {
                 </div>
 
                 {/* FILTER & GENERATE REPORT card — matches Ledger style */}
-                <div className="ledger-filter-card" style={{ marginBottom: '18px' }}>
+                <div className="ledger-filter-card" style={{ marginBottom: '12px', fontSize: '12px' }}>
                   <div
                     className="ledger-filter-header"
                     onClick={() => setPanShowFilters(v => !v)}
+                    style={{ padding: '8px 14px' }}
                   >
-                    <div className="ledger-filter-title">🔍 FILTER &amp; GENERATE REPORT</div>
+                    <div className="ledger-filter-title" style={{ fontSize: '12px' }}>🔍 FILTER &amp; GENERATE REPORT</div>
                     <div className="ledger-filter-chevron">{panShowFilters ? '▲' : '▼'}</div>
                   </div>
 
@@ -9619,15 +9636,7 @@ const AdminPanel = () => {
                       onChange={e => setReqStatusFilter(e.target.value)}
                       style={{ padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: '8px', fontSize: '14px', outline: 'none' }}
                     >
-                      <option value="All">All Status</option>
-                      <option value="Pending">Pending</option>
-                      <option value="Approved">Approved</option>
-                      <option
-                        value="Rejected"
-                        disabled={['success', 'successful'].includes((editingPanAppStatus?.status || '').trim().toLowerCase())}
-                      >
-                        Rejected
-                      </option>
+                      <option value="Rejected">Rejected</option>
                     </select>
                     <input
                       type="text"
@@ -11123,6 +11132,10 @@ const AdminPanel = () => {
 
           {/* Slides & Banners Tab */}
           {activeTab === 'slidesBanners' && <AdminSlidesBannersManager />}
+
+          {/* Refer & Earn Tab */}
+          {activeTab === 'referEarn' && <AdminReferralManager />}
+          {activeTab === 'groupBooking' && <AdminGroupBookingManager />}
 
           {/* Staff Management Tab (Admin Only) */}
           {activeTab === 'staffMembers' && userRole === 'admin' && (() => {

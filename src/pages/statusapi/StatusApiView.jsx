@@ -536,7 +536,16 @@ const StatusApiView = ({
 
   // STEP 3: Individual Service Form Interface (with pre-selected service)
   return (
-    <section className={`status-api${isLightTheme ? '' : ' status-api--dark'}`}>
+    <section className={`status-api status-api-printable${isLightTheme ? '' : ' status-api--dark'}`}>
+      <style>{`
+        @media print {
+          @page { size: A4; margin: 10mm; }
+          body * { visibility: hidden !important; }
+          .status-api-printable, .status-api-printable * { visibility: visible !important; }
+          .status-api-printable { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; background: #fff !important; }
+          .status-api-nav-bar { display: none !important; }
+        }
+      `}</style>
       {/* Back to Six Service Cards */}
       <div className="status-api-nav-bar">
         <button
