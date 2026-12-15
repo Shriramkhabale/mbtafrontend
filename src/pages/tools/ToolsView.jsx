@@ -5,6 +5,9 @@ import PhotoCropEditor from './PhotoCropEditor';
 import IDCardCropper from '../../components/tools/IDCardCropper/IDCardCropper';
 import DynamicSizeReducer from './DynamicSizeReducer';
 import PassportPhotoMaker from './PassportPhotoMaker';
+import KaveriPhotoMaker from './KaveriPhotoMaker';
+import ResumeMaker from './resume/ResumeMaker';
+import BiodataMaker from './biodata/BiodataMaker';
 import PdfToolsSuite from '../../components/tools/PdfTools/PdfToolsSuite';
 import '../quicklinks/QuickLinksView.css';
 import './ToolsView.css';
@@ -60,6 +63,96 @@ const renderToolBanner = (tool, idx, isDark = false) => {
 
   const title = (tool.title || '').toLowerCase();
   const uid = `${idx}_${isDark ? 'd' : 'l'}`;
+
+  // Passport Size Photo Maker
+  if (title.includes('passport size photo')) {
+    return (
+      <svg className="tools-card-top-img" viewBox="0 0 300 135" preserveAspectRatio="none">
+        <rect width="300" height="135" fill={isDark ? '#0f172a' : '#eff6ff'} />
+        <rect x="24" y="18" width="76" height="98" rx="6" fill="#ffffff" stroke="#2563eb" strokeWidth="1.8" />
+        <circle cx="62" cy="52" r="16" fill="#93c5fd" />
+        <path d="M 38,98 Q 62,74 86,98" fill="#60a5fa" />
+        <rect x="118" y="24" width="156" height="86" rx="8" fill={isDark ? '#1e293b' : '#ffffff'} stroke="#bfdbfe" strokeWidth="1.2" />
+        <text x="132" y="48" fill={isDark ? '#f8fafc' : '#1e3a8a'} fontSize="11.5" fontWeight="800" fontFamily="sans-serif">PASSPORT PHOTO</text>
+        <text x="132" y="66" fill="#2563eb" fontSize="9.5" fontWeight="700" fontFamily="sans-serif">35 × 45 mm • 300 DPI</text>
+        <rect x="132" y="78" width="74" height="18" rx="4" fill="#2563eb" />
+        <text x="142" y="90" fill="#ffffff" fontSize="8.5" fontWeight="700" fontFamily="sans-serif">A4 PRINT READY</text>
+      </svg>
+    );
+  }
+
+  // Kaveri Size Photo Maker
+  if (title.includes('kaveri size photo')) {
+    return (
+      <svg className="tools-card-top-img" viewBox="0 0 300 135" preserveAspectRatio="none">
+        <rect width="300" height="135" fill={isDark ? '#0f172a' : '#f0f9ff'} />
+        <rect x="22" y="20" width="124" height="88" rx="6" fill="#ffffff" stroke="#0284c7" strokeWidth="1.8" />
+        <circle cx="66" cy="54" r="13" fill="#bae6fd" />
+        <path d="M 46,92 Q 66,72 86,92" fill="#38bdf8" />
+        <circle cx="104" cy="54" r="13" fill="#bae6fd" />
+        <path d="M 84,92 Q 104,72 124,92" fill="#0284c7" />
+        <text x="160" y="46" fill={isDark ? '#f8fafc' : '#0c4a6e'} fontSize="11.5" fontWeight="800" fontFamily="sans-serif">KAVERI B2 PHOTO</text>
+        <text x="160" y="65" fill="#0284c7" fontSize="9.5" fontWeight="700" fontFamily="sans-serif">2673 × 1890 px</text>
+        <rect x="160" y="76" width="108" height="18" rx="4" fill="#0284c7" />
+        <text x="168" y="88" fill="#ffffff" fontSize="8.5" fontWeight="700" fontFamily="sans-serif">PNG • UNDER 2 MB</text>
+      </svg>
+    );
+  }
+
+  // Resume Maker
+  if (title.includes('resume maker')) {
+    return (
+      <svg className="tools-card-top-img" viewBox="0 0 300 135" preserveAspectRatio="none">
+        <rect width="300" height="135" fill={isDark ? '#0f172a' : '#fff7ed'} />
+        <rect x="26" y="16" width="82" height="104" rx="5" fill="#ffffff" stroke="#ea580c" strokeWidth="1.6" />
+        <rect x="26" y="16" width="82" height="22" rx="4" fill="#ea580c" />
+        <rect x="36" y="46" width="58" height="5" rx="2" fill="#cbd5e1" />
+        <rect x="36" y="57" width="46" height="4" rx="2" fill="#e2e8f0" />
+        <rect x="36" y="70" width="60" height="5" rx="2" fill="#fdba74" />
+        <rect x="36" y="81" width="52" height="4" rx="2" fill="#e2e8f0" />
+        <rect x="36" y="91" width="44" height="4" rx="2" fill="#e2e8f0" />
+        <text x="126" y="48" fill={isDark ? '#f8fafc' : '#7c2d12'} fontSize="12" fontWeight="800" fontFamily="sans-serif">RESUME MAKER</text>
+        <text x="126" y="66" fill="#ea580c" fontSize="9.5" fontWeight="700" fontFamily="sans-serif">10 Pro Templates • A4 PDF</text>
+        <rect x="126" y="78" width="102" height="18" rx="4" fill="#ea580c" />
+        <text x="136" y="90" fill="#ffffff" fontSize="8.5" fontWeight="700" fontFamily="sans-serif">LIVE PREVIEW & PDF</text>
+      </svg>
+    );
+  }
+
+  // Biodata Maker
+  if (title.includes('biodata maker')) {
+    return (
+      <svg className="tools-card-top-img" viewBox="0 0 300 135" preserveAspectRatio="none">
+        <rect width="300" height="135" fill={isDark ? '#0f172a' : '#fdf2f8'} />
+        <rect x="26" y="16" width="82" height="104" rx="5" fill="#fdf8f0" stroke="#9d174d" strokeWidth="1.8" />
+        <rect x="32" y="22" width="70" height="92" rx="3" fill="none" stroke="#f59e0b" strokeWidth="0.9" />
+        <circle cx="67" cy="44" r="10" fill="#fbcfe8" stroke="#9d174d" strokeWidth="1" />
+        <rect x="42" y="62" width="50" height="4" rx="2" fill="#9d174d" />
+        <rect x="42" y="72" width="46" height="3.5" rx="2" fill="#cbd5e1" />
+        <rect x="42" y="81" width="40" height="3.5" rx="2" fill="#cbd5e1" />
+        <text x="126" y="48" fill={isDark ? '#f8fafc' : '#831843'} fontSize="12" fontWeight="800" fontFamily="sans-serif">BIODATA MAKER</text>
+        <text x="126" y="66" fill="#9d174d" fontSize="9.5" fontWeight="700" fontFamily="sans-serif">Matrimonial & Personal</text>
+        <rect x="126" y="78" width="108" height="18" rx="4" fill="#9d174d" />
+        <text x="134" y="90" fill="#ffffff" fontSize="8.5" fontWeight="700" fontFamily="sans-serif">10 ROYAL TEMPLATES</text>
+      </svg>
+    );
+  }
+
+  // Size Reducer
+  if (title.includes('size reducer')) {
+    return (
+      <svg className="tools-card-top-img" viewBox="0 0 300 135" preserveAspectRatio="none">
+        <rect width="300" height="135" fill={isDark ? '#0f172a' : '#f0fdf4'} />
+        <rect x="26" y="24" width="66" height="84" rx="6" fill="#ffffff" stroke="#16a34a" strokeWidth="1.6" />
+        <text x="38" y="64" fill="#15803d" fontSize="11" fontWeight="800" fontFamily="sans-serif">5 MB</text>
+        <text x="102" y="68" fill="#16a34a" fontSize="18" fontWeight="800" fontFamily="sans-serif">→</text>
+        <rect x="126" y="34" width="50" height="64" rx="6" fill="#dcfce7" stroke="#16a34a" strokeWidth="1.6" />
+        <text x="133" y="70" fill="#166534" fontSize="10" fontWeight="800" fontFamily="sans-serif">50 KB</text>
+        <text x="192" y="54" fill={isDark ? '#f8fafc' : '#14532d'} fontSize="11.5" fontWeight="800" fontFamily="sans-serif">SIZE REDUCER</text>
+        <text x="192" y="72" fill="#16a34a" fontSize="9" fontWeight="700" fontFamily="sans-serif">Smart Compression</text>
+      </svg>
+    );
+  }
 
   // 1. Aadhaar Card Cutter
   if (title.includes('aadhar') || title.includes('aadhaar')) {
@@ -745,6 +838,9 @@ const ToolsView = ({
   const [selectedTool, setSelectedTool] = useState(null);
   const [showSizeReducer, setShowSizeReducer] = useState(false);
   const [showPassportMaker, setShowPassportMaker] = useState(false);
+  const [showKaveriMaker, setShowKaveriMaker] = useState(false);
+  const [showResumeMaker, setShowResumeMaker] = useState(false);
+  const [showBiodataMaker, setShowBiodataMaker] = useState(false);
   const [toolSearchQuery, setToolSearchQuery] = useState('');
   const [aadhaarViewMode, setAadhaarViewMode] = useState('portrait');
 
@@ -1778,6 +1874,21 @@ const ToolsView = ({
             onClose={() => setShowPassportMaker(false)}
             theme={currentTheme}
           />
+        ) : showKaveriMaker ? (
+          <KaveriPhotoMaker
+            onClose={() => setShowKaveriMaker(false)}
+            theme={currentTheme}
+          />
+        ) : showResumeMaker ? (
+          <ResumeMaker
+            onClose={() => setShowResumeMaker(false)}
+            theme={currentTheme}
+          />
+        ) : showBiodataMaker ? (
+          <BiodataMaker
+            onClose={() => setShowBiodataMaker(false)}
+            theme={currentTheme}
+          />
         ) : selectedTool && isIdCardCropperTool(selectedTool) && currentStep > 1 ? (
           <IDCardCropper
             tool={selectedTool}
@@ -1901,7 +2012,7 @@ const ToolsView = ({
                   </div>
                 ) : (
                   <div className="tools-overview-grid">
-                    {(!toolSearchQuery.trim() || 'passport size photo maker'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                    {!activeTools.some(t => (t.title || '').toUpperCase() === 'PASSPORT SIZE PHOTO MAKER') && (!toolSearchQuery.trim() || 'passport size photo maker'.includes(toolSearchQuery.trim().toLowerCase())) && (
                 <div
                   key="passport-size-photo-maker"
                   className="tools-overview-card"
@@ -1944,7 +2055,136 @@ const ToolsView = ({
                   </div>
                 </div>
                 )}
-                {(!toolSearchQuery.trim() || 'size reducer'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                {!activeTools.some(t => (t.title || '').toUpperCase() === 'KAVERI SIZE PHOTO MAKER') && (!toolSearchQuery.trim() || 'kaveri size photo maker'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                <div
+                  key="kaveri-size-photo-maker"
+                  className="tools-overview-card"
+                  onClick={() => setShowKaveriMaker(true)}
+                  title="Click to open KAVERI SIZE PHOTO MAKER"
+                >
+                  <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        minHeight: '120px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                        color: '#ffffff',
+                        borderRadius: '10px',
+                        fontWeight: 800,
+                        fontSize: '14px',
+                        gap: '6px'
+                      }}
+                    >
+                      <span style={{ fontSize: '28px' }}>🖼️</span>
+                      <span>KAVERI B2 PHOTO</span>
+                    </div>
+                  </div>
+                  <div className="tools-card-bottom-bar">
+                    <div className="tools-card-icon-badge">
+                      {getToolSvgIcon({ title: 'KAVERI SIZE PHOTO MAKER', category: 'Photo Studio' })}
+                    </div>
+                    <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                        <h4 className="tools-card-title-text" title="KAVERI SIZE PHOTO MAKER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          KAVERI SIZE PHOTO MAKER
+                        </h4>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                )}
+                {!activeTools.some(t => (t.title || '').toUpperCase() === 'RESUME MAKER') && (!toolSearchQuery.trim() || 'resume maker'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                <div
+                  key="resume-maker"
+                  className="tools-overview-card"
+                  onClick={() => setShowResumeMaker(true)}
+                  title="Click to open RESUME MAKER"
+                >
+                  <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        minHeight: '120px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'linear-gradient(135deg, #ea580c, #c2410c)',
+                        color: '#ffffff',
+                        borderRadius: '10px',
+                        fontWeight: 800,
+                        fontSize: '14px',
+                        gap: '6px'
+                      }}
+                    >
+                      <span style={{ fontSize: '28px' }}>📄</span>
+                      <span>RESUME MAKER</span>
+                    </div>
+                  </div>
+                  <div className="tools-card-bottom-bar">
+                    <div className="tools-card-icon-badge">
+                      {getToolSvgIcon({ title: 'RESUME MAKER', category: 'Document Tools' })}
+                    </div>
+                    <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                        <h4 className="tools-card-title-text" title="RESUME MAKER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          RESUME MAKER
+                        </h4>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                )}
+                {!activeTools.some(t => (t.title || '').toUpperCase() === 'BIODATA MAKER') && (!toolSearchQuery.trim() || 'biodata maker'.includes(toolSearchQuery.trim().toLowerCase())) && (
+                <div
+                  key="biodata-maker"
+                  className="tools-overview-card"
+                  onClick={() => setShowBiodataMaker(true)}
+                  title="Click to open BIODATA MAKER"
+                >
+                  <div className="tools-card-image-wrap" style={{ position: 'relative' }}>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        minHeight: '120px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'linear-gradient(135deg, #9d174d, #7f1d1d)',
+                        color: '#ffffff',
+                        borderRadius: '10px',
+                        fontWeight: 800,
+                        fontSize: '14px',
+                        gap: '6px'
+                      }}
+                    >
+                      <span style={{ fontSize: '28px' }}>📋</span>
+                      <span>BIODATA MAKER</span>
+                    </div>
+                  </div>
+                  <div className="tools-card-bottom-bar">
+                    <div className="tools-card-icon-badge">
+                      {getToolSvgIcon({ title: 'BIODATA MAKER', category: 'Document Tools' })}
+                    </div>
+                    <div className="tools-card-text-col" style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                        <h4 className="tools-card-title-text" title="BIODATA MAKER" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          BIODATA MAKER
+                        </h4>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                )}
+                {!activeTools.some(t => (t.title || '').toUpperCase() === 'SIZE REDUCER') && (!toolSearchQuery.trim() || 'size reducer'.includes(toolSearchQuery.trim().toLowerCase())) && (
                       <div
                         key="dynamic-size-reducer"
                         className="tools-overview-card"
@@ -1982,7 +2222,15 @@ const ToolsView = ({
                       <div
                         key={tool._id || tool.title || idx}
                         className="tools-overview-card"
-                        onClick={() => handleSelectTool(tool)}
+                        onClick={() => {
+                          const upper = (tool.title || '').toUpperCase();
+                          if (upper === 'PASSPORT SIZE PHOTO MAKER') return setShowPassportMaker(true);
+                          if (upper === 'KAVERI SIZE PHOTO MAKER') return setShowKaveriMaker(true);
+                          if (upper === 'RESUME MAKER') return setShowResumeMaker(true);
+                          if (upper === 'BIODATA MAKER') return setShowBiodataMaker(true);
+                          if (upper === 'SIZE REDUCER') return setShowSizeReducer(true);
+                          return handleSelectTool(tool);
+                        }}
                         title={`Click to open ${tool.title} workflow`}
                       >
                         <div className="tools-card-image-wrap" style={{ position: 'relative' }}>

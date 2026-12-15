@@ -13,6 +13,12 @@ import ToolsView from '../tools/ToolsView';
 import CrmView from '../crm/CrmView';
 import StatusApiView from '../statusapi/StatusApiView';
 import SupportTicketView from '../supportticket/SupportTicketView';
+import IdeasFeedbackView from '../feedback/IdeasFeedbackView';
+import VideoTrainingView from '../training/VideoTrainingView';
+import SlidesBannersView from '../banners/SlidesBannersView';
+import ReferEarnView from '../referral/ReferEarnView';
+import GroupBookingView from '../groupbooking/GroupBookingView';
+import HolidayPackagesView from '../holiday/HolidayPackagesView';
 import NotificationBell from '../../context/NotificationBell';
 import { API_URL } from '../../utils/apiClient';
 import { DYNAMIC_LINK_MENUS, findDynamicMenu, getDynamicMenuForSidebarItem } from '../../utils/dynamicLinkMenus';
@@ -125,6 +131,12 @@ const Dashboard = () => {
   const isToolsRoute = location.pathname.toLowerCase() === '/tools';
   const isCrmRoute = location.pathname.toLowerCase() === '/crm' || location.pathname.toLowerCase().startsWith('/crm');
   const isSupportTicketRoute = location.pathname.toLowerCase() === '/support-ticket' || location.pathname.toLowerCase() === '/raise-support-ticket' || location.pathname.toLowerCase().startsWith('/support-ticket');
+  const isIdeasFeedbackRoute = location.pathname.toLowerCase().startsWith('/ideas-feedback');
+  const isVideoTrainingRoute = location.pathname.toLowerCase().startsWith('/video-training');
+  const isSlidesBannersRoute = location.pathname.toLowerCase().startsWith('/slides-banners');
+  const isReferEarnRoute = location.pathname.toLowerCase().startsWith('/refer-earn');
+  const isGroupBookingRoute = location.pathname.toLowerCase().startsWith('/group-booking');
+  const isHolidayPackagesRoute = location.pathname.toLowerCase().startsWith('/holiday-packages');
 
   const [userPermissions, setUserPermissions] = useState(getStoredUserPermissions);
 
@@ -321,6 +333,34 @@ const Dashboard = () => {
         });
         if (!hasSupportTicket) {
           menus.push({ _id: 'menu_support_ticket_item', label: 'Raise Support Ticket', url: '/support-ticket', isActive: true, dynamicActive: true });
+        }
+        const hasTools = menus.some((m) => (m.url || '') === '/tools' || (m.label || '').toLowerCase() === 'tools');
+        if (!hasTools) {
+          menus.push({ _id: 'menu_tools_item', label: 'Tools', url: '/tools', isActive: true, dynamicActive: true });
+        }
+        const hasIdeasFeedback = menus.some((m) => (m.url || '') === '/ideas-feedback');
+        if (!hasIdeasFeedback) {
+          menus.push({ _id: 'menu_ideas_feedback_item', label: 'Ideas & Feedback', url: '/ideas-feedback', isActive: true, dynamicActive: true });
+        }
+        const hasVideoTraining = menus.some((m) => (m.url || '') === '/video-training');
+        if (!hasVideoTraining) {
+          menus.push({ _id: 'menu_video_training_item', label: 'Video & Training', url: '/video-training', isActive: true, dynamicActive: true });
+        }
+        const hasSlidesBanners = menus.some((m) => (m.url || '') === '/slides-banners');
+        if (!hasSlidesBanners) {
+          menus.push({ _id: 'menu_slides_banners_item', label: 'Slides & Banners', url: '/slides-banners', isActive: true, dynamicActive: true });
+        }
+        const hasReferEarn = menus.some((m) => (m.url || '') === '/refer-earn');
+        if (!hasReferEarn) {
+          menus.push({ _id: 'menu_refer_earn_item', label: 'Refer & Earn', url: '/refer-earn', isActive: true, dynamicActive: true });
+        }
+        const hasGroupBooking = menus.some((m) => (m.url || '') === '/group-booking');
+        if (!hasGroupBooking) {
+          menus.push({ _id: 'menu_group_booking_item', label: 'Group Booking', url: '/group-booking', isActive: true, dynamicActive: true });
+        }
+        const hasHolidayPackages = menus.some((m) => (m.url || '') === '/holiday-packages');
+        if (!hasHolidayPackages) {
+          menus.push({ _id: 'menu_holiday_packages_item', label: 'HOLIDAY PACKAGES', url: '/holiday-packages', isActive: true, dynamicActive: true });
         }
 
         // Ensure all 10 standard dynamic link menus are present (without duplicating)
@@ -1629,6 +1669,18 @@ const Dashboard = () => {
             )
           ) : isSupportTicketRoute ? (
             <SupportTicketView userPermissions={userPermissions} />
+          ) : isIdeasFeedbackRoute ? (
+            <IdeasFeedbackView />
+          ) : isVideoTrainingRoute ? (
+            <VideoTrainingView />
+          ) : isSlidesBannersRoute ? (
+            <SlidesBannersView />
+          ) : isReferEarnRoute ? (
+            <ReferEarnView />
+          ) : isGroupBookingRoute ? (
+            <GroupBookingView />
+          ) : isHolidayPackagesRoute ? (
+            <HolidayPackagesView />
           ) : isDynLinkMenuRoute ? (() => {
             const isStatusApiPortal = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api' ||
               activeDynLinkMenu.key.toLowerCase() === 'statusapi' ||
@@ -1716,7 +1768,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && (
+      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && !isIdeasFeedbackRoute && !isVideoTrainingRoute && !isSlidesBannersRoute && !isReferEarnRoute && !isGroupBookingRoute && !isHolidayPackagesRoute && (
         <div
           style={{
             margin: '0 14px 4px',

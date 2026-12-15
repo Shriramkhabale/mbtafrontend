@@ -561,6 +561,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [statusFilter, setStatusFilter] = useState('In Process');
   const [searchQuery, setSearchQuery] = useState('');
   const [historyFromDate, setHistoryFromDate] = useState('');
+  const [serviceTypeFilter, setServiceTypeFilter] = useState('ALL');
   const [historyToDate, setHistoryToDate] = useState('');
   const [selectedStatusApiService, setSelectedStatusApiService] = useState(null);
   const [servicesSearchQuery, setServicesSearchQuery] = useState('');
@@ -936,6 +937,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       (app.aadhaarNumber && app.aadhaarNumber.toLowerCase().includes(q));
     if (!matchesQ) return false;
 
+    if (serviceTypeFilter !== 'ALL' && (app.applicationType || 'Manual New PAN').toLowerCase().trim() !== serviceTypeFilter.toLowerCase().trim()) {
+      return false;
+    }
     if (historyFromDate) {
       const start = new Date(historyFromDate);
       start.setHours(0, 0, 0, 0);
@@ -1129,12 +1133,21 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       return;
     }
 
-    // When user directly edits Office Address text fields, mark office address as customized
+    // When user directly edits Office Address text fields, mark office address as customized and sync to office* fields unless customized
     if (['commFlatNo', 'commPremises', 'commRoadStreet', 'commAreaTaluka', 'commPincode'].includes(name)) {
+      const officeMap = {
+        commFlatNo: 'officeFlatNo',
+        commPremises: 'officePremises',
+        commRoadStreet: 'officeRoadStreet',
+        commAreaTaluka: 'officeAreaTaluka',
+        commPincode: 'officePincode'
+      };
+      const officeField = officeMap[name];
       setManualData(prev => ({
         ...prev,
         [name]: value,
-        [`${name}_customized`]: true
+        [`${name}_customized`]: true,
+        ...(officeField && !prev[`${officeField}_customized`] ? { [officeField]: value } : {})
       }));
       return;
     }
@@ -1425,17 +1438,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       fetchHistory('user');
       window.scrollTo(0, 0);
       document.querySelector('.pancard-inline-container')?.scrollTo({ top: 0, behavior: 'instant' });
-      setIsFreshSubmissionReceipt(true);
-      setReceiptModalApp(result.application || {
-        ackNumber: result.ackNumber || 'Generated',
-        applicantName: appDisplayName,
-        applicationType: 'E-PAN Correction',
-        mobileNumber: correctionData.mobileNumber,
-        email: correctionData.email,
-        dob: correctionData.dob,
-        fatherName: correctionData.fatherLastName ? `${correctionData.fatherFirstName || ''} ${correctionData.fatherLastName}`.trim() : '',
-        createdAt: new Date().toISOString(),
-        details: { ...correctionData }
+      Swal.fire({
+        icon: 'success',
+        title: 'Submitted Successfully',
+        text: 'Your PAN application has been submitted successfully.',
+        confirmButtonColor: '#ea580c'
       });
     } catch (error) {
       setIsSubmitting(false);
@@ -1597,14 +1604,13 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
       { name: 'commDistrict', label: 'OFFICE TOWN/DISTRICT', type: 'select', formType: 'Both', required: false },
       { name: 'commPincode', label: 'OFFICE PINCODE', type: 'text', formType: 'Both', required: false },
       { name: 'proofOfIdentity', label: 'PROOF OF IDENTITY', type: 'select', formType: 'Form 93', required: true },
-      { name: 'proofOfAddress', label: 'PROOF OF ADDRESS', type: 'select', formType: 'Form 93', required: true },
-      { name: 'photoUrl', label: 'Upload Applicant Photo', type: 'file', formType: 'Form 93', required: false },
-      { name: 'signatureUrl', label: 'Upload Applicant Signature', type: 'file', formType: 'Form 93', required: false }
+      { name: 'proofOfAddress', label: 'PROOF OF ADDRESS', type: 'select', formType: 'Form 93', required: true }
     ];
 
-    const fieldsList = (manualTab && Array.isArray(manualTab.fields) && manualTab.fields.length > 0)
+    const rawFieldsList = (manualTab && Array.isArray(manualTab.fields) && manualTab.fields.length > 0)
       ? manualTab.fields
       : DEFAULT_FORM_FIELDS;
+    const fieldsList = rawFieldsList.filter(f => f.name !== 'photoUrl' && f.name !== 'signatureUrl');
 
     const isIndividual = manualData.category === 'INDIVIDUAL';
     const isF94 = (f) => {
@@ -2514,17 +2520,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
         fetchHistory('user');
         window.scrollTo(0, 0);
         document.querySelector('.pancard-inline-container')?.scrollTo({ top: 0, behavior: 'instant' });
-        setIsFreshSubmissionReceipt(true);
-        setReceiptModalApp(data.application || {
-          ackNumber: data.ackNumber || data.application?.ackNumber || 'Generated',
-          applicantName: applicantDisplayName,
-          applicationType: 'Manual New PAN',
-          mobileNumber: manualData.mobileNumber,
-          email: manualData.email,
-          fatherName: manualData.category === 'INDIVIDUAL' ? `${manualData.fatherFirstName} ${manualData.fatherLastName}`.trim() : (manualData.verifierName || 'Representative Assessee'),
-          dob: manualData.category === 'INDIVIDUAL' ? manualData.dob : (manualData.dateOfIncorporation || manualData.dob),
-          createdAt: new Date().toISOString(),
-          details: { ...manualData }
+        Swal.fire({
+          icon: 'success',
+          title: 'Submitted Successfully',
+          text: 'Your PAN application has been submitted successfully.',
+          confirmButtonColor: '#ea580c'
         });
       } else {
         Toast.fire({ icon: 'error', title: data.message || 'Submission failed.' });
@@ -4421,6 +4421,29 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                         ✕ Clear
                       </button>
                     )}
+
+                    <select
+                      value={serviceTypeFilter}
+                      onChange={e => { setServiceTypeFilter(e.target.value); setHistoryPage(1); }}
+                      style={{
+                        width: '165px',
+                        height: '32px',
+                        boxSizing: 'border-box',
+                        background: isLightTheme ? '#ffffff' : '#1e293b',
+                        border: isLightTheme ? '1px solid #fdba74' : '1px solid #334155',
+                        borderRadius: '8px',
+                        padding: '0 8px',
+                        color: isLightTheme ? '#1e293b' : '#f8fafc',
+                        fontSize: '12px',
+                        outline: 'none',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <option value="ALL" style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>All Service Types</option>
+                      {Array.from(new Set(historyList.map(a => (a.applicationType || 'Manual New PAN').trim()).filter(Boolean))).map(type => (
+                        <option key={type} value={type} style={{ background: isLightTheme ? '#ffffff' : '#1e293b', color: isLightTheme ? '#1e293b' : '#f8fafc' }}>{type}</option>
+                      ))}
+                    </select>
 
                     <select
                       value={statusFilter}

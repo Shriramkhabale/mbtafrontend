@@ -1,4 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { jsPDF } from 'jspdf';
+
+const API_URL = process.env.REACT_APP_API_URL || '';
+
+const BG_PRESETS = [
+  { name: 'White', color: '#ffffff' },
+  { name: 'Light Blue', color: '#bae6fd' },
+  { name: 'Blue', color: '#2563eb' },
+  { name: 'Light Grey', color: '#e2e8f0' },
+  { name: 'Grey', color: '#94a3b8' },
+  { name: 'Red', color: '#dc2626' },
+  { name: 'Black', color: '#0f172a' }
+];
 
 const PRESETS = {
   print: {
@@ -56,6 +69,9 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
   const [contrast, setContrast] = useState(100);
   const [saturation, setSaturation] = useState(100);
   const [grayscale, setGrayscale] = useState(false);
+  const [bgColor, setBgColor] = useState('#ffffff');
+  const [cutoutUrl, setCutoutUrl] = useState('');
+  const [isRemovingBg, setIsRemovingBg] = useState(false);
 
   const [error, setError] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -66,6 +82,7 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
   useEffect(() => {
     return () => {
       if (imageUrl) URL.revokeObjectURL(imageUrl);
+      if (cutoutUrl) URL.revokeObjectURL(cutoutUrl);
       if (output?.jpgUrl) URL.revokeObjectURL(output.jpgUrl);
       if (output?.pngUrl) URL.revokeObjectURL(output.pngUrl);
     };
@@ -85,6 +102,7 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
     const img = new Image();
     img.onload = () => {
       if (imageUrl) URL.revokeObjectURL(imageUrl);
+      if (cutoutUrl) URL.revokeObjectURL(cutoutUrl);
       setImageFile(file);
       setImageUrl(url);
       setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
@@ -141,6 +159,114 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
 
   const handlePointerUp = () => setIsDragging(false);
 
+  const handleSelectBgColor = async (color) => {
+    setBgColor(color);
+    if (cutoutUrl || !imageFile || isRemovingBg) return;
+    setIsRemovingBg(true);
+    setError('');
+    try {
+      const userObj = JSON.parse(localStorage.getItem('user') || '{}');
+      const currentUserId = localStorage.getItem('currentUser') || userObj?.userId || '';
+      const token =
+        localStorage.getItem('sessionToken') ||
+        localStorage.getItem('token') ||
+        localStorage.getItem('authToken') ||
+        userObj?.sessionToken ||
+        '';
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Failed to read image file.'));
+        reader.readAsDataURL(imageFile);
+      });
+      const res = await fetch(`${API_URL}/api/tools/passport-bg-remove`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(currentUserId ? { 'x-user-id': currentUserId } : {})
+        },
+        body: JSON.stringify({ fileData: dataUrl, bgColor: 'transparent' })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'Background separation failed.');
+      const resultSrc =
+        json.data?.result_url ||
+        json.data?.image_url ||
+        json.data?.url ||
+        json.data?.outputUrl ||
+        json.data?.downloadUrl ||
+        json.data?.processedImage ||
+        json.data?.fileUrl ||
+        json.data?.output_url ||
+        json.data?.image ||
+        json.result_url ||
+        json.outputUrl ||
+        json.downloadUrl ||
+        (typeof json.data === 'string' ? json.data : '');
+      if (!resultSrc) throw new Error('No cutout image returned.');
+      setCutoutUrl(resultSrc.startsWith('http') || resultSrc.startsWith('data:') ? resultSrc : `${API_URL}${resultSrc}`);
+    } catch (err) {
+      setError(err.message || 'Could not separate background.');
+    } finally {
+      setIsRemovingBg(false);
+    }
+  };
+
+  const handleDownload4x6Sheet = async (fmt) => {
+    if (!output?.jpgUrl) return;
+    const sheetW = 1800; // 6 inches * 300 DPI
+    const sheetH = 1200; // 4 inches * 300 DPI
+    const photoW = 413;  // 35 mm * 300 DPI / 25.4
+    const photoH = 531;  // 45 mm * 300 DPI / 25.4
+    const cols = 4;
+    const rows = 2;
+    const gapX = Math.floor((sheetW - cols * photoW) / (cols + 1));
+    const gapY = Math.floor((sheetH - rows * photoH) / (rows + 1));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = sheetW;
+    canvas.height = sheetH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, sheetW, sheetH);
+
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = output.jpgUrl;
+    });
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = gapX + c * (photoW + gapX);
+        const y = gapY + r * (photoH + gapY);
+        ctx.drawImage(img, x, y, photoW, photoH);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, photoW, photoH);
+      }
+    }
+
+    if (fmt === 'PDF') {
+      const pdf = new jsPDF('l', 'in', [6, 4]);
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 6, 4);
+      pdf.save('passport-4x6-print-sheet.pdf');
+    } else {
+      const rawBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.96));
+      const dpiBlob = await embed300DpiJpeg(rawBlob);
+      const dpiUrl = URL.createObjectURL(dpiBlob);
+      const a = document.createElement('a');
+      a.href = dpiUrl;
+      a.download = 'passport-4x6-print-sheet-300dpi.jpg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(dpiUrl), 5000);
+    }
+  };
+
   const handleGenerate = async () => {
     setError('');
     if (!imageUrl || !naturalSize.width) {
@@ -152,9 +278,10 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
     try {
       const img = await new Promise((resolve, reject) => {
         const el = new Image();
+        el.crossOrigin = 'anonymous';
         el.onload = () => resolve(el);
         el.onerror = () => reject(new Error('Failed to load image for processing.'));
-        el.src = imageUrl;
+        el.src = cutoutUrl || imageUrl;
       });
 
       const canvas = document.createElement('canvas');
@@ -162,8 +289,8 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
       canvas.height = preset.height;
       const ctx = canvas.getContext('2d');
 
-      // White background
-      ctx.fillStyle = '#ffffff';
+      // Selected background color
+      ctx.fillStyle = bgColor || '#ffffff';
       ctx.fillRect(0, 0, preset.width, preset.height);
 
       // Apply adjustments (Digital preset keeps natural colour without grayscale)
@@ -342,6 +469,62 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
               >
                 Reset Crop
               </button>
+              {/* Background Settings */}
+              <div style={{ marginTop: '14px', padding: '12px', borderRadius: '10px', border: `1px solid ${borderColor}`, background: isDark ? '#0f172a' : '#f8fafc' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: '13px', color: textColor }}>Background Settings</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {isRemovingBg && <span style={{ fontSize: '11.5px', color: '#ea580c', fontWeight: 600 }}>Removing background...</span>}
+                    {cutoutUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => { URL.revokeObjectURL(cutoutUrl); setCutoutUrl(''); }}
+                        style={{ padding: '4px 10px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: '#ffffff', color: '#0f172a', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Restore Original
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isRemovingBg}
+                        onClick={() => handleSelectBgColor(bgColor)}
+                        style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', background: '#ea580c', color: '#ffffff', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        {isRemovingBg ? 'Removing...' : 'Remove Background'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {BG_PRESETS.map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      title={p.name}
+                      onClick={() => handleSelectBgColor(p.color)}
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: p.color,
+                        border: bgColor === p.color ? '3px solid #ea580c' : '1px solid #cbd5e1',
+                        cursor: 'pointer',
+                        boxShadow: bgColor === p.color ? '0 0 0 2px #fff inset' : 'none'
+                      }}
+                    />
+                  ))}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 600, color: textColor, cursor: 'pointer', marginLeft: '4px' }}>
+                    <span>Custom:</span>
+                    <input
+                      type="color"
+                      value={bgColor}
+                      onChange={(e) => handleSelectBgColor(e.target.value)}
+                      style={{ width: '28px', height: '28px', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                    />
+                  </label>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={handleGenerate}
@@ -363,7 +546,7 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
               style={{
                 width: '280px',
                 height: '360px',
-                background: '#ffffff',
+                background: bgColor,
                 border: '2px solid #ea580c',
                 borderRadius: '6px',
                 overflow: 'hidden',
@@ -375,7 +558,7 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
             >
               {imageUrl ? (
                 <img
-                  src={imageUrl}
+                  src={cutoutUrl || imageUrl}
                   alt="Crop preview"
                   draggable={false}
                   style={{
@@ -428,6 +611,47 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
             />
 
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {presetId === 'print' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowPrintSheet((v) => !v)}
+                    style={{ padding: '10px 18px', borderRadius: '8px', border: '1px solid #2563eb', background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    🖨️ {showPrintSheet ? 'Hide A4 Print Sheet' : 'A4 Print Sheet (35×45 mm)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload4x6Sheet('JPG')}
+                    style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+                  >
+                    🖼️ 4×6 Sheet (JPG)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload4x6Sheet('PDF')}
+                    style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+                  >
+                    📄 4×6 Sheet (PDF)
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(output?.pngUrl);
+                    const blob = await res.blob();
+                    await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+                    alert('Photo copied to clipboard!');
+                  } catch {
+                    alert('Copy failed. Please use Download instead.');
+                  }
+                }}
+                style={{ padding: '10px 16px', borderRadius: '8px', border: '1px solid #0f172a', background: '#0f172a', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}
+              >
+                📋 Copy Photo
+              </button>
               <a
                 href={output?.jpgUrl}
                 download={`passport_${output?.width}x${output?.height}.jpg`}
@@ -442,15 +666,6 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
               >
                 ⬇ Download PNG
               </a>
-              {presetId === 'print' && (
-                <button
-                  type="button"
-                  onClick={() => setShowPrintSheet((v) => !v)}
-                  style={{ padding: '10px 18px', borderRadius: '8px', border: '1px solid #2563eb', background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  🖨️ {showPrintSheet ? 'Hide A4 Print Sheet' : 'A4 Print Sheet (35×45 mm)'}
-                </button>
-              )}
             </div>
 
             {showPrintSheet && presetId === 'print' && (
@@ -492,7 +707,7 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
                   {Array.from({ length: sheetCopies }).map((_, i) => (
                     <img
                       key={i}
-                      src={output?.jpgUrl}
+                      src={output?.pngUrl || output?.jpgUrl}
                       alt={`Passport copy ${i + 1}`}
                       style={{ width: '35mm', height: '45mm', objectFit: 'cover', border: '0.2mm solid #cbd5e1', display: 'block' }}
                     />
