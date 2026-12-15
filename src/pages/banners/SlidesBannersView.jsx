@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf';
 import Swal from 'sweetalert2';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
+const resolveAssetUrl = (value) => /^https?:\/\//i.test(value || '') ? value : `${API_URL}${value || ''}`;
 
 const SlidesBannersView = () => {
   const navigate = useNavigate();
@@ -89,7 +90,7 @@ const SlidesBannersView = () => {
         img.src = src;
       });
 
-    const masterImg = await loadImg(`${API_URL}${banner.masterFile}`);
+    const masterImg = await loadImg(resolveAssetUrl(banner.masterFile));
     ctx.drawImage(masterImg, 0, 0, targetW, targetH);
 
     const p = banner.personalisation || {};
@@ -265,7 +266,7 @@ const SlidesBannersView = () => {
               {filtered.map((b) => (
                 <div key={b._id} style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 14px rgba(15,23,42,0.05)', display: 'flex', flexDirection: 'column' }}>
                   <div style={{ position: 'relative', height: '180px', background: '#f1f5f9' }}>
-                    <img src={`${API_URL}${b.masterFile}`} alt={b.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={resolveAssetUrl(b.masterFile)} alt={b.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     <span style={{ position: 'absolute', top: '10px', right: '10px', padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: b.price > 0 ? '#fef3c7' : '#dcfce7', color: b.price > 0 ? '#b45309' : '#166534' }}>
                       {b.price > 0 ? `₹${b.price}` : 'FREE'}
                     </span>
@@ -341,7 +342,7 @@ const SlidesBannersView = () => {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px', alignItems: 'start' }}>
                 {/* Live Personalised Preview */}
                 <div style={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', background: '#f8fafc' }}>
-                  <img src={`${API_URL}${selectedBanner.masterFile}`} alt={selectedBanner.title} style={{ width: '100%', display: 'block' }} />
+                  <img src={resolveAssetUrl(selectedBanner.masterFile)} alt={selectedBanner.title} style={{ width: '100%', display: 'block' }} />
                   {selectedBanner.personalisation?.shopName?.enabled && (
                     <div style={{ position: 'absolute', left: `${selectedBanner.personalisation.shopName.x}%`, top: `${selectedBanner.personalisation.shopName.y}%`, color: selectedBanner.personalisation.shopName.color, fontWeight: 800, fontSize: '14px' }}>
                       {profile.shopName || 'Shop Name'}

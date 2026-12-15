@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Swal from 'sweetalert2';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
+const resolveAssetUrl = (value) => /^https?:\/\//i.test(value || '') ? value : `${API_URL}${value || ''}`;
 
 const DEFAULT_PERS = {
   logo: { enabled: true, x: 5, y: 5, width: 15, height: 15 },
@@ -79,7 +80,7 @@ const AdminSlidesBannersManager = () => {
     setPrice(b.price || 0);
     setIsActive(b.isActive !== false);
     setVisibility(b.visibility || 'all');
-    setPreviewUrl(`${API_URL}${b.masterFile}`);
+    setPreviewUrl(resolveAssetUrl(b.masterFile));
     setOutputSizes(b.outputSizes?.length ? b.outputSizes : [STANDARD_SIZES[0]]);
     setPers(b.personalisation || DEFAULT_PERS);
     setTab('form');
@@ -211,7 +212,7 @@ const AdminSlidesBannersManager = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
             {filteredBanners.map((b) => (
               <div key={b._id} style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
-                <img src={`${API_URL}${b.masterFile}`} alt={b.title} style={{ width: '100%', height: '150px', objectFit: 'cover' }} />
+                <img src={resolveAssetUrl(b.masterFile)} alt={b.title} style={{ width: '100%', height: '150px', objectFit: 'cover' }} />
                 <div style={{ padding: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 700, color: brandOrange }}>
                     <span>{b.category}</span>
