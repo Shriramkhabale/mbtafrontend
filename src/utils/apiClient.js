@@ -2,33 +2,41 @@
  * Centralized API Client and Base URL Resolver
  * 
  * Supports:
- *  1. Explicitly configured REACT_APP_API_URL (e.g. http://localhost:5000 for local dev)
- *  2. Relative routing in production (/api) when REACT_APP_API_URL is empty or not configured
- *  3. Zero-config fallback to http://localhost:5000 during local browser development
+ *  1. Explicit REACT_APP_API_URL, except localhost overrides on public sites
+ *  2. MB Mitra API host or relative /api routing when no URL is configured
+ *  3. Zero-config localhost fallback during local browser development
  */
 
 export const getApiBaseUrl = () => {
   const configuredUrl = process.env.REACT_APP_API_URL;
-
-  // 1. If explicitly set and non-empty, use it
-  if (configuredUrl && configuredUrl.trim()) {
-    return configuredUrl.trim().replace(/\/$/, '');
-  }
-
-  // 2. Check browser runtime environment
   const isBrowser = typeof window !== 'undefined';
   const hostname = (isBrowser && window.location.hostname) || 'localhost';
+  const isLocalBrowser = ['localhost', '127.0.0.1', '::1'].includes(hostname);
 
-  // 3. In production (non-localhost hostname):
+  // Never send a production site's requests to a service on the visitor's device.
+  if (configuredUrl && configuredUrl.trim()) {
+    const normalizedUrl = configuredUrl.trim().replace(/\/$/, '');
+    let pointsToLocalhost = false;
+    try {
+      pointsToLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(normalizedUrl).hostname);
+    } catch {
+      // Relative API paths are valid configured URLs.
+    }
+    if (!isBrowser || isLocalBrowser || !pointsToLocalhost) {
+      return normalizedUrl;
+    }
+  }
+
+  // In production (non-localhost hostname):
   // Direct requests on mbmitra domains to https://api.mbmitra.in, otherwise relative /api routing
-  if (isBrowser && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+  if (isBrowser && !isLocalBrowser) {
     if (hostname.includes('mbmitra.in') && hostname !== 'api.mbmitra.in') {
       return 'https://api.mbmitra.in';
     }
     return '';
   }
 
-  // 4. Default for local development on localhost
+  // Default for local development on localhost
   return `http://${hostname}:5000`;
 };
 

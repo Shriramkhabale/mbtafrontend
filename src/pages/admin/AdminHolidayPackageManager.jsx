@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { API_URL } from '../../utils/apiClient';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const API_BASE = API_URL;
 const CATEGORIES = ['Umrah', 'Hajj', 'International Tours', 'Domestic Tours'];
 const ENQUIRY_STATUSES = ['New', 'In Review', 'Contacted', 'Approved', 'Rejected', 'Confirmed'];
 
