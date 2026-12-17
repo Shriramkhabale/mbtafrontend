@@ -138,7 +138,7 @@ const copyApplicationDetailsToClipboard = (app) => {
     `Submitted By: ${app.userId || app.userMobile || 'Retailer'}`,
     `Status: ${(app.status || 'Submitted').toUpperCase()}`,
     `Service Type: ${app.applicationType || 'Manual New PAN'}`,
-    `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}`,
+    `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString('en-GB') : 'N/A'}`,
     app.nsdlReceiptNumber ? `NSDL Receipt / Remark: ${app.nsdlReceiptNumber}` : '',
     app.adminRemarks ? `Admin Remarks: ${app.adminRemarks}` : '',
     ``,
@@ -2692,7 +2692,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
                               {/* SUBMITTED DATE */}
                               <td style={{ padding: '8px 6px', color: '#475569' }}>
-                                <div style={{ fontWeight: '700', fontSize: '11px', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleDateString()}</div>
+                                <div style={{ fontWeight: '700', fontSize: '11px', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleDateString('en-GB')}</div>
                                 <div style={{ fontSize: '10px', color: '#64748b', whiteSpace: 'nowrap' }}>{new Date(app.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                               </td>
 
@@ -3354,7 +3354,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                   <div key={document._id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: isLightTheme ? '#f8fafc' : 'rgba(255,255,255,0.06)', padding: '8px 12px', borderRadius: '6px', border: isLightTheme ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.08)' }}>
                                     <div>
                                       <strong style={{ color: valColor, fontSize: '12px' }}>{document.name || 'Additional document'}</strong>
-                                      <div style={{ fontSize: '10.5px', color: labelColor, marginTop: '1px' }}>Uploaded {document.uploadedAt ? new Date(document.uploadedAt).toLocaleString() : 'recently'}</div>
+                                      <div style={{ fontSize: '10.5px', color: labelColor, marginTop: '1px' }}>Uploaded {document.uploadedAt ? new Date(document.uploadedAt).toLocaleString('en-GB') : 'recently'}</div>
                                     </div>
                                     <button type="button" onClick={() => window.open(document.dataUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '5px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>View</button>
                                   </div>

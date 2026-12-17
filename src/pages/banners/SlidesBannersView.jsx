@@ -314,7 +314,7 @@ const SlidesBannersView = () => {
                     <td style={{ padding: '10px' }}>{d.format} • {d.outputSize}</td>
                     <td style={{ padding: '10px', fontWeight: 700 }}>{d.amountPaid > 0 ? `₹${d.amountPaid}` : 'Free'}</td>
                     <td style={{ padding: '10px', fontWeight: 700 }}>{d.paymentStatus}</td>
-                    <td style={{ padding: '10px', color: '#64748b' }}>{new Date(d.createdAt).toLocaleString()}</td>
+                    <td style={{ padding: '10px', color: '#64748b' }}>{new Date(d.createdAt).toLocaleString('en-GB')}</td>
                   </tr>
                 ))}
               </tbody>

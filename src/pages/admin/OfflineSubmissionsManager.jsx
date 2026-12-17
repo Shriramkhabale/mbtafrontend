@@ -18,7 +18,7 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
 
   // Filters state
   const [retailerFilter, setRetailerFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('In Process');
   const [typeFilter, setTypeFilter] = useState('All');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -541,7 +541,7 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                         </td>
 
                         <td style={{ padding: '10px 12px', fontSize: '11.5px', color: '#64748b' }}>
-                          <div>{new Date(app.createdAt).toLocaleDateString()}</div>
+                          <div>{new Date(app.createdAt).toLocaleDateString('en-GB')}</div>
                           <div style={{ fontWeight: 700, color: '#059669', fontSize: '12px' }}>
                             ₹{app.feeAmount || 0}
                           </div>
@@ -645,7 +645,7 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                   Application Details: <span style={{ fontFamily: 'monospace', color: '#ea580c' }}>{selectedAppForDetails.ackNumber}</span>
                 </h3>
                 <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                  {selectedAppForDetails.applicationType} • Submitted on {new Date(selectedAppForDetails.createdAt).toLocaleString()}
+                  {selectedAppForDetails.applicationType} • Submitted on {new Date(selectedAppForDetails.createdAt).toLocaleString('en-GB')}
                 </div>
               </div>
               <button
@@ -693,13 +693,32 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                               {key.replace(/([A-Z])/g, ' $1')}
                             </td>
                             <td style={{ padding: '8px 12px', color: '#0f172a' }}>
-                              {isDoc ? (
-                                <a href={val} target="_blank" rel="noreferrer" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}>
-                                  📎 View / Download Document
-                                </a>
-                              ) : (
-                                String(val || '—')
-                              )}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                <span>
+                                  {isDoc ? (
+                                    <a href={val} target="_blank" rel="noreferrer" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}>
+                                      📎 View / Download Document
+                                    </a>
+                                  ) : (
+                                    String(val || '—')
+                                  )}
+                                </span>
+                                {val !== undefined && val !== null && String(val).trim() !== '' && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      const btn = e.currentTarget;
+                                      navigator.clipboard?.writeText(String(val));
+                                      const orig = btn.textContent;
+                                      btn.textContent = '✓ Copied';
+                                      setTimeout(() => { btn.textContent = orig; }, 1200);
+                                    }}
+                                    style={{ padding: '3px 8px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#f8fafc', color: '#334155', fontSize: '11px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                  >
+                                    📋 Copy
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );

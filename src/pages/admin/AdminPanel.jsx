@@ -24,6 +24,7 @@ import AdminSlidesBannersManager from './AdminSlidesBannersManager';
 import AdminReferralManager from './AdminReferralManager';
 import AdminGroupBookingManager from './AdminGroupBookingManager';
 import AdminHolidayPackageManager from './AdminHolidayPackageManager';
+import AdminMarketplaceManager from './AdminMarketplaceManager';
 import PdfFormManager from './PdfFormManager';
 import { StatusApiHistoryPanel, StatusApiFeePanel } from './StatusApiAdminPanels';
 
@@ -212,7 +213,7 @@ const copyApplicationDetailsToClipboard = (app) => {
     const verName = d.verifierName || d.raName || app.fatherName || '—';
     const verCap = d.verifierCapacity || d.designation || d.designationofsignatory || 'DIRECTOR';
     const verPlace = d.verifierPlace || d.place || district || '—';
-    const verDate = d.verifierDate || d.date || (app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—');
+    const verDate = d.verifierDate || d.date || (app.createdAt ? new Date(app.createdAt).toLocaleDateString('en-GB') : '—');
     const officeAddr = [(d.officeAddress && d.officeAddress.flatNo) || d.flatNo, (d.officeAddress && d.officeAddress.premises) || d.premises, (d.officeAddress && d.officeAddress.roadStreet) || d.roadStreet, (d.officeAddress && d.officeAddress.areaTaluka) || d.areaTaluka, (d.officeAddress && d.officeAddress.district) || district, (d.officeAddress && d.officeAddress.state) || state, ((d.officeAddress && d.officeAddress.pincode) || d.pincode) ? `- ${(d.officeAddress && d.officeAddress.pincode) || d.pincode}` : ''].filter(Boolean).join(', ');
 
     text = [
@@ -224,7 +225,7 @@ const copyApplicationDetailsToClipboard = (app) => {
       `Status: ${(app.status || 'Submitted').toUpperCase()}`,
       `Service Type: ${app.applicationType || 'Manual New PAN'}`,
       `Fee Amount: ₹${app.feeAmount || 107}`,
-      `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}`,
+      `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString('en-GB') : 'N/A'}`,
       app.nsdlReceiptNumber ? `NSDL Receipt / Remark: ${app.nsdlReceiptNumber}` : '',
       app.adminRemarks ? `Admin Remarks: ${app.adminRemarks}` : '',
       '',
@@ -283,7 +284,7 @@ const copyApplicationDetailsToClipboard = (app) => {
       `PAN Card Type: ${d.panType || app.panType || 'Physical PAN Card & e-PAN'}`,
       `Category: ${catStr || 'INDIVIDUAL'}`,
       `Fee Amount: ₹${app.feeAmount || 107}`,
-      `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString() : 'N/A'}`,
+      `Date Submitted: ${app.createdAt ? new Date(app.createdAt).toLocaleString('en-GB') : 'N/A'}`,
       app.nsdlReceiptNumber ? `NSDL Receipt / Remark: ${app.nsdlReceiptNumber}` : '',
       app.adminRemarks ? `Admin Remarks: ${app.adminRemarks}` : '',
       '',
@@ -362,7 +363,7 @@ const copyApplicationDetailsToClipboard = (app) => {
       `Verifier Name: ${d.verifierName || fullName}`,
       `Capacity: ${d.verifierCapacity || d.designationofsignatory || 'HIMSELF'}`,
       `Place: ${d.verifierPlace || district || '—'}`,
-      `Date: ${d.verifierDate || (app.createdAt ? new Date(app.createdAt).toLocaleDateString() : '—')}`,
+      `Date: ${d.verifierDate || (app.createdAt ? new Date(app.createdAt).toLocaleDateString('en-GB') : '—')}`,
       `===============================`
     ].filter(line => line !== false && line !== undefined && line !== '').join('\n');
   }
@@ -462,7 +463,7 @@ const FeesLedgerTab = ({ title, icon, color, applicationType, transactions = [],
     const headers = ['S.No', 'Date & Time', 'Retailer ID', 'Type', 'Amount (Rs)', 'Balance Before (Rs)', 'Balance After (Rs)', 'Description', 'Reference No', 'Status'];
     const rows = filtered.map((tx, i) => [
       i + 1,
-      tx.createdAt ? `"${new Date(tx.createdAt).toLocaleString()}"` : '-',
+      tx.createdAt ? `"${new Date(tx.createdAt).toLocaleString('en-GB')}"` : '-',
       `"${tx.userId || '-'}"`,
       `"${tx.transactionType || '-'}"`,
       parseFloat(tx.amount || 0).toFixed(2),
@@ -499,7 +500,7 @@ const FeesLedgerTab = ({ title, icon, color, applicationType, transactions = [],
         .total{margin-top:14px;font-size:14px;font-weight:800;color:${color}}
       </style></head><body>
       <h2>${icon} ${title}</h2>
-      <div class="meta">Generated: ${new Date().toLocaleString()} | Total Transactions: <strong>${filtered.length}</strong></div>
+      <div class="meta">Generated: ${new Date().toLocaleString('en-GB')} | Total Transactions: <strong>${filtered.length}</strong></div>
       <div class="summary">
         <div class="sum-card"><strong>Total Debit (Deducted):</strong> <span class="debit">₹${totalDebit.toFixed(2)}</span></div>
         <div class="sum-card"><strong>Total Credit (Refunded):</strong> <span class="credit">₹${totalCredit.toFixed(2)}</span></div>
@@ -510,7 +511,7 @@ const FeesLedgerTab = ({ title, icon, color, applicationType, transactions = [],
         <tbody>
           ${filtered.map((tx, i) => `<tr>
             <td>${i + 1}</td>
-            <td>${tx.createdAt ? new Date(tx.createdAt).toLocaleString() : '-'}</td>
+            <td>${tx.createdAt ? new Date(tx.createdAt).toLocaleString('en-GB') : '-'}</td>
             <td><strong>${tx.userId || '-'}</strong></td>
             <td><span class="${tx.transactionType === 'Credit' ? 'credit' : 'debit'}">${tx.transactionType || '-'}</span></td>
             <td class="${tx.transactionType === 'Credit' ? 'credit' : 'debit'}">${tx.transactionType === 'Credit' ? '+' : '-'} ₹${parseFloat(tx.amount || 0).toFixed(2)}</td>
@@ -654,7 +655,7 @@ const FeesLedgerTab = ({ title, icon, color, applicationType, transactions = [],
                       onMouseEnter={e => e.currentTarget.style.background = hoverBg}
                       onMouseLeave={e => e.currentTarget.style.background = rowBg}>
                       <td style={{ padding: '10px 14px', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 600 }}>{startIndex + i + 1}</td>
-                      <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', fontSize: '12.5px', fontWeight: 600, color: isDark ? '#f1f5f9' : '#1e293b' }}>{tx.createdAt ? new Date(tx.createdAt).toLocaleString() : '-'}</td>
+                      <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', fontSize: '12.5px', fontWeight: 600, color: isDark ? '#f1f5f9' : '#1e293b' }}>{tx.createdAt ? new Date(tx.createdAt).toLocaleString('en-GB') : '-'}</td>
                       <td style={{ padding: '10px 14px', fontWeight: 700, color: isDark ? '#f8fafc' : '#1e293b' }}>{tx.userId || '-'}</td>
                       <td style={{ padding: '10px 14px' }}>
                         <span style={{
@@ -1587,7 +1588,7 @@ const AdminPanel = () => {
     applications: []
   });
   const [panSearchQuery, setPanSearchQuery] = useState('');
-  const [panStatusFilter, setPanStatusFilter] = useState('All');
+  const [panStatusFilter, setPanStatusFilter] = useState('In Process');
   const [panServiceTypeFilter, setPanServiceTypeFilter] = useState('All');
   const [panRetailerFilter, setPanRetailerFilter] = useState('All');
   const [showRetailerBreakdown, setShowRetailerBreakdown] = useState(false);
@@ -1601,7 +1602,7 @@ const AdminPanel = () => {
   const [selectedPanAppForModal, setSelectedPanAppForModal] = useState(null);
   const [selectedPanAppDocuments, setSelectedPanAppDocuments] = useState(null);
   const [editingPanAppStatus, setEditingPanAppStatus] = useState(null);
-  const [newStatusVal, setNewStatusVal] = useState('Submitted');
+  const [newStatusVal, setNewStatusVal] = useState('Success');
   const [newStatusRemarks, setNewStatusRemarks] = useState('');
   const [newReceiptFileUrl, setNewReceiptFileUrl] = useState('');
   const [newNsdlReceiptNumber, setNewNsdlReceiptNumber] = useState('');
@@ -2804,7 +2805,7 @@ const AdminPanel = () => {
     }
     const headers = ['Date', 'User ID', 'Transaction Type', 'Amount (INR)', 'Balance Before (INR)', 'Balance After (INR)', 'Description', 'Reference Number', 'Status'];
     const rows = transactions.map(t => [
-      new Date(t.createdAt).toLocaleString(),
+      new Date(t.createdAt).toLocaleString('en-GB'),
       t.userId,
       t.transactionType,
       t.amount,
@@ -2842,7 +2843,7 @@ const AdminPanel = () => {
 
     const tableRowsHtml = transactions.map(t => `
       <tr>
-        <td>${new Date(t.createdAt).toLocaleString()}</td>
+        <td>${new Date(t.createdAt).toLocaleString('en-GB')}</td>
         <td>${t.userId}</td>
         <td><span class="badge ${t.transactionType.toLowerCase()}">${t.transactionType}</span></td>
         <td class="amount text-right">₹${parseFloat(t.amount).toFixed(2)}</td>
@@ -2894,7 +2895,7 @@ const AdminPanel = () => {
             <p>MB Mitra Wallet Transaction Logs</p>
           </div>
           <div class="meta-info">
-            <strong>Generated:</strong> ${new Date().toLocaleString()}<br/>
+            <strong>Generated:</strong> ${new Date().toLocaleString('en-GB')}<br/>
             <strong>Total Records:</strong> ${transactions.length}
           </div>
         </div>
@@ -4379,7 +4380,7 @@ const AdminPanel = () => {
       `"${(u.role || 'customer').toUpperCase()}"`,
       `"${(u.status || 'Approved').toUpperCase()}"`,
       parseFloat(u.walletBalance || 0).toFixed(2),
-      u.createdAt ? `"${new Date(u.createdAt).toLocaleString()}"` : '""'
+      u.createdAt ? `"${new Date(u.createdAt).toLocaleString('en-GB')}"` : '""'
     ]);
     const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const link = document.createElement('a');
@@ -4406,7 +4407,7 @@ const AdminPanel = () => {
         .rejected{color:#dc2626;font-weight:bold}
       </style></head><body>
       <h2>👥 MB Mitra - Users & Retailers Directory</h2>
-      <div class="meta">Generated: ${new Date().toLocaleString()} | Total Users in Report: <strong>${filteredAndSortedUsers.length}</strong></div>
+      <div class="meta">Generated: ${new Date().toLocaleString('en-GB')} | Total Users in Report: <strong>${filteredAndSortedUsers.length}</strong></div>
       <table>
         <thead>
           <tr>
@@ -4431,7 +4432,7 @@ const AdminPanel = () => {
             <td>${(u.role || 'customer').toUpperCase()}</td>
             <td>₹${parseFloat(u.walletBalance || 0).toFixed(2)}</td>
             <td class="${(u.status || 'Approved').toLowerCase()}">${(u.status || 'Approved').toUpperCase()}</td>
-            <td>${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '-'}</td>
+            <td>${u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-GB') : '-'}</td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -5078,6 +5079,7 @@ const AdminPanel = () => {
     { id: 'referEarn', label: 'Refer & Earn', icon: '🎁' },
     { id: 'groupBooking', label: 'Group Booking', icon: '🚌' },
     { id: 'holidayPackages', label: 'Holiday Packages', icon: '🌴' },
+    { id: 'marketplace', label: 'Buy & Sell Marketplace', icon: '🛒' },
     { id: 'payInHistory', label: 'Pay-In History', icon: '📥' },
     { id: 'payOutHistory', label: 'Pay-Out History', icon: '📤' },
     { id: 'ledgerHistory', label: 'Ledger History', icon: '📒' },
@@ -5156,6 +5158,7 @@ const AdminPanel = () => {
     { id: 'referEarn', label: 'Refer & Earn', icon: '🎁' },
     { id: 'groupBooking', label: 'Group Booking', icon: '🚌' },
     { id: 'holidayPackages', label: 'Holiday Packages', icon: '🌴' },
+    { id: 'marketplace', label: 'Buy & Sell Marketplace', icon: '🛒' },
     { id: 'users', label: 'User Management', icon: '👥' },
     { id: 'customerManagement', label: 'Customer Management', icon: '📇', adminOnly: true },
     { id: 'staffMembers', label: 'Staff Management', icon: '👔', adminOnly: true },
@@ -7827,8 +7830,8 @@ const AdminPanel = () => {
             <div className="admin-panel-grid" style={{ gridTemplateColumns: '1fr', gap: '20px' }}>
 
               {/* Sleek Header & KPI Summary Badges Bar */}
-              <div className="admin-card" style={{ background: '#fff', borderRadius: '14px', padding: '18px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+              <div className="admin-card" style={{ background: '#fff', borderRadius: '14px', padding: '18px 24px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.03)', width: '100%', boxSizing: 'border-box', textAlign: 'left' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#eff6ff', color: '#1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>
                       📇
@@ -8067,7 +8070,7 @@ const AdminPanel = () => {
                                 {ret.correctionCount}
                               </td>
                               <td style={{ padding: '10px 14px', color: '#64748b', fontSize: '12px' }}>
-                                {ret.latestSubmission ? new Date(ret.latestSubmission).toLocaleString() : 'No submissions yet'}
+                                {ret.latestSubmission ? new Date(ret.latestSubmission).toLocaleString('en-GB') : 'No submissions yet'}
                               </td>
                               <td style={{ padding: '10px 14px', textAlign: 'center' }}>
                                 <button
@@ -8107,7 +8110,7 @@ const AdminPanel = () => {
                 </div>
 
                 {/* FILTER & GENERATE REPORT card — matches Ledger style */}
-                <div className="ledger-filter-card" style={{ marginBottom: '12px', fontSize: '12px' }}>
+                <div className="ledger-filter-card" style={{ marginBottom: '12px', fontSize: '12px', marginLeft: 0, marginRight: 'auto', textAlign: 'left' }}>
                   <div
                     className="ledger-filter-header"
                     onClick={() => setPanShowFilters(v => !v)}
@@ -8188,7 +8191,6 @@ const AdminPanel = () => {
                             <option value="In Process">In Process</option>
                             <option value="All">All Statuses</option>
                             <option value="Success">Success</option>
-                            <option value="Pending">Pending</option>
                             <option value="Hold">Hold</option>
                             <option value="Annexure">Annexure</option>
                             <option value="Dispatch">Dispatch</option>
@@ -8631,7 +8633,7 @@ const AdminPanel = () => {
                                             const url = URL.createObjectURL(blob);
                                             const a = document.createElement('a');
                                             a.href = url;
-                                            a.download = `${app.ackNumber || app._id || 'Approval'}.pdf`;
+                                            a.download = `${(fullApp.nsdlAckNo || app.nsdlAckNo || app.nsdlReceiptNumber || app.ackNumber || app._id || 'Approval').toString().trim()}.pdf`;
                                             document.body.appendChild(a);
                                             a.click();
                                             document.body.removeChild(a);
@@ -8651,6 +8653,67 @@ const AdminPanel = () => {
                                   </td>
                                   <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                                     <div style={{ display: 'inline-flex', gap: '5px', alignItems: 'center', justifyContent: 'center' }}>
+
+                                      {/* Download/View Receipt if already uploaded OR Upload & Send Receipt button */}
+                                      {hasStaffActionAccess('panSubmissions.receipt') && (
+                                        app.receiptUrl ? (
+                                          <button
+                                            onClick={async (e) => {
+                                              e.stopPropagation();
+                                              const win = window.open('about:blank', '_blank');
+                                              try {
+                                                const fullUrl = app.receiptUrl.startsWith('http') || app.receiptUrl.startsWith('data:')
+                                                  ? app.receiptUrl
+                                                  : `${API_URL}${app.receiptUrl.startsWith('/') ? '' : '/'}${app.receiptUrl}`;
+                                                const resp = await fetch(fullUrl);
+                                                const buf = await resp.arrayBuffer();
+                                                const bytes = new Uint8Array(buf);
+                                                const isPdf = bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+                                                let pdfBytes = bytes;
+                                                if (!isPdf) {
+                                                  const { PDFDocument } = await import('pdf-lib');
+                                                  const doc = await PDFDocument.create();
+                                                  const isPng = bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
+                                                  const img = isPng ? await doc.embedPng(buf) : await doc.embedJpg(buf);
+                                                  const page = doc.addPage([595.28, 841.89]);
+                                                  const scale = Math.min(555 / img.width, 800 / img.height, 1);
+                                                  const w = img.width * scale;
+                                                  const h = img.height * scale;
+                                                  page.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
+                                                  pdfBytes = await doc.save();
+                                                }
+                                                const blobUrl = URL.createObjectURL(new Blob([pdfBytes], { type: 'application/pdf' }));
+                                                if (win) win.location.href = blobUrl;
+                                                else window.open(blobUrl, '_blank');
+                                              } catch (err) {
+                                                if (win) win.close();
+                                                console.error('View receipt PDF error:', err);
+                                              }
+                                            }}
+                                            style={{ padding: '5px 9px', background: '#059669', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700 }}
+                                            title="View approved receipt sent to retailer"
+                                          >
+                                            📄 View Receipt
+                                          </button>
+                                        ) : (
+                                          <button
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setEditingPanAppStatus(app);
+                                              setNewStatusVal('Success');
+                                              setNewStatusRemarks(app.adminRemarks || '');
+                                              setNewNsdlReceiptNumber(app.nsdlReceiptNumber || app.ackNumber || '');
+                                              setNewNsdlAckNo(app.nsdlAckNo || app.nsdlReceiptNumber || '');
+                                              setNewTid(app.tid || '');
+                                              setNewReceiptFileUrl('');
+                                            }}
+                                            style={{ padding: '5px 9px', background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700 }}
+                                            title={`Upload approved receipt PDF/Image to send to retailer (${app.userId})`}
+                                          >
+                                            📤 Send Receipt
+                                          </button>
+                                        )
+                                      )}
 
                                       {/* Details Button */}
                                       {hasStaffActionAccess('panSubmissions.view') && (
@@ -8700,7 +8763,7 @@ const AdminPanel = () => {
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             setEditingPanAppStatus(app);
-                                            setNewStatusVal(app.status || 'Submitted');
+                                            setNewStatusVal('Success');
                                             setNewStatusRemarks(app.adminRemarks || '');
                                             setNewNsdlReceiptNumber(app.nsdlReceiptNumber || app.ackNumber || '');
                                             setNewNsdlAckNo(app.nsdlAckNo || app.nsdlReceiptNumber || '');
@@ -8712,39 +8775,6 @@ const AdminPanel = () => {
                                         >
                                           ✏️ Status
                                         </button>
-                                      )}
-
-                                      {/* Download/View Receipt if already uploaded OR Upload & Send Receipt button */}
-                                      {hasStaffActionAccess('panSubmissions.receipt') && (
-                                        app.receiptUrl ? (
-                                          <button
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              window.open(app.receiptUrl, '_blank');
-                                            }}
-                                            style={{ padding: '5px 9px', background: '#059669', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700 }}
-                                            title="View approved receipt sent to retailer"
-                                          >
-                                            📄 View Receipt
-                                          </button>
-                                        ) : (
-                                          <button
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              setEditingPanAppStatus(app);
-                                              setNewStatusVal(app.status === 'Submitted' ? 'Approved' : (app.status || 'Approved'));
-                                              setNewStatusRemarks(app.adminRemarks || '');
-                                              setNewNsdlReceiptNumber(app.nsdlReceiptNumber || app.ackNumber || '');
-                                              setNewNsdlAckNo(app.nsdlAckNo || app.nsdlReceiptNumber || '');
-                                              setNewTid(app.tid || '');
-                                              setNewReceiptFileUrl('');
-                                            }}
-                                            style={{ padding: '5px 9px', background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', color: 'white', border: 'none', borderRadius: '5px', fontSize: '11.5px', cursor: 'pointer', fontWeight: 700 }}
-                                            title={`Upload approved receipt PDF/Image to send to retailer (${app.userId})`}
-                                          >
-                                            📤 Send Receipt
-                                          </button>
-                                        )
                                       )}
 
                                       {/* Export Excel Button */}
@@ -9042,6 +9072,40 @@ const AdminPanel = () => {
                               disabled={!hasStaffActionAccess('panForms.editTab')}
                               className="pan-form-control"
                             />
+                          </div>
+                          <div>
+                            <label className="pan-input-label">Card Image</label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                disabled={!hasStaffActionAccess('panForms.editTab')}
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  const fd = new FormData();
+                                  fd.append('file', file);
+                                  fd.append('module', 'offline-work-card');
+                                  try {
+                                    const res = await fetch(`${API_URL}/api/files/upload`, { method: 'POST', body: fd });
+                                    const data = await res.json();
+                                    if (data.success && data.url) {
+                                      handleUpdateTabHeader('cardImage', data.url);
+                                    }
+                                  } catch (err) {
+                                    console.error('Card image upload failed:', err);
+                                  }
+                                }}
+                                className="pan-form-control"
+                              />
+                              {currentTab.cardImage && (
+                                <img
+                                  src={currentTab.cardImage.startsWith('http') ? currentTab.cardImage : `${API_URL}${currentTab.cardImage}`}
+                                  alt=""
+                                  style={{ width: '36px', height: '36px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                                />
+                              )}
+                            </div>
                           </div>
                           <div style={{ gridColumn: 'span 2' }}>
                             <label className="pan-input-label">Subtitle Instructions / Description</label>
@@ -9708,7 +9772,7 @@ const AdminPanel = () => {
                             <td>
                               <div>Req: ₹{req.amount}</div>
                               <div style={{ color: '#059669', fontSize: '12px' }}>App: ₹{req.approvedAmount || 0}</div>
-                              <div style={{ color: '#6b7280', fontSize: '12px' }}>{new Date(req.paymentDate).toLocaleDateString()}</div>
+                              <div style={{ color: '#6b7280', fontSize: '12px' }}>{new Date(req.paymentDate).toLocaleDateString('en-GB')}</div>
                             </td>
                             <td>
                               <span className={`status-badge ${statusClass}`}>{req.status}</span>
@@ -10194,7 +10258,7 @@ const AdminPanel = () => {
 
                               {/* Registered Date */}
                               <td style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap' }}>
-                                {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
+                                {u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-GB') : '—'}
                               </td>
 
                               {/* Services Access */}
@@ -11053,7 +11117,7 @@ const AdminPanel = () => {
                           ) : (
                             paginatedLedger.map(tx => (
                               <tr key={tx._id}>
-                                <td style={{ whiteSpace: 'nowrap', padding: '12px', fontSize: '13px', color: '#1e293b', fontWeight: 600 }}>{new Date(tx.createdAt).toLocaleString()}</td>
+                                <td style={{ whiteSpace: 'nowrap', padding: '12px', fontSize: '13px', color: '#1e293b', fontWeight: 600 }}>{new Date(tx.createdAt).toLocaleString('en-GB')}</td>
                                 <td style={{ padding: '12px', fontSize: '13px' }}><strong>{tx.userId}</strong></td>
                                 <td style={{ padding: '12px', fontSize: '13px' }}>
                                   <span className={`status-badge ${tx.transactionType === 'Credit' ? 'status-approved' : 'status-rejected'}`} style={{ padding: '4px 8px', fontSize: '11px' }}>
@@ -11172,6 +11236,7 @@ const AdminPanel = () => {
           {activeTab === 'referEarn' && <AdminReferralManager />}
           {activeTab === 'groupBooking' && <AdminGroupBookingManager />}
           {activeTab === 'holidayPackages' && <AdminHolidayPackageManager />}
+          {activeTab === 'marketplace' && <AdminMarketplaceManager />}
 
           {/* Staff Management Tab (Admin Only) */}
           {activeTab === 'staffMembers' && userRole === 'admin' && (() => {
@@ -11913,7 +11978,7 @@ const AdminPanel = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span style={{ color: '#94a3b8', fontSize: '11px' }}>Submitted:</span>
                           <span style={{ color: '#cbd5e1', fontSize: '11px' }}>
-                            {selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleString() : 'N/A'}
+                            {selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleString('en-GB') : 'N/A'}
                           </span>
                         </div>
                       </div>
@@ -11963,7 +12028,7 @@ const AdminPanel = () => {
                                 {renderField('Signatory Name', d.verifierName || d.raName || selectedPanAppForModal.fatherName)}
                                 {renderField('Capacity / Designation', d.verifierCapacity || d.designation || d.designationofsignatory || 'DIRECTOR')}
                                 {renderField('Verification Place', d.verifierPlace || d.place || district)}
-                                {renderField('Verification Date', d.verifierDate || d.date || (selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleDateString() : '—'))}
+                                {renderField('Verification Date', d.verifierDate || d.date || (selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleDateString('en-GB') : '—'))}
                               </div>
                             </div>
                           </div>
@@ -12091,7 +12156,7 @@ const AdminPanel = () => {
                                 {renderField('Verifier Name', d.verifierName || fullName)}
                                 {renderField('Capacity', d.verifierCapacity || d.designationofsignatory || 'HIMSELF')}
                                 {renderField('Verification Place', d.verifierPlace || district)}
-                                {renderField('Verification Date', d.verifierDate || (selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleDateString() : '—'))}
+                                {renderField('Verification Date', d.verifierDate || (selectedPanAppForModal.createdAt ? new Date(selectedPanAppForModal.createdAt).toLocaleDateString('en-GB') : '—'))}
                               </div>
                             </div>
                           </div>
@@ -12264,7 +12329,7 @@ const AdminPanel = () => {
                             <div key={document._id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', background: 'rgba(255,255,255,0.06)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.08)' }}>
                               <div>
                                 <strong style={{ color: '#f8fafc', fontSize: '12px' }}>{document.name || 'Additional document'}</strong>
-                                <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '1px' }}>Uploaded {document.uploadedAt ? new Date(document.uploadedAt).toLocaleString() : 'recently'}</div>
+                                <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '1px' }}>Uploaded {document.uploadedAt ? new Date(document.uploadedAt).toLocaleString('en-GB') : 'recently'}</div>
                               </div>
                               <button type="button" onClick={() => window.open(document.dataUrl, '_blank')} style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '5px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>View</button>
                             </div>
@@ -12357,7 +12422,7 @@ const AdminPanel = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {photoUrl && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px', border: '1px solid #dbeafe', borderRadius: '9px', background: '#f8fbff' }}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><img src={photoUrl} alt="Applicant" style={{ width: '54px', height: '64px', objectFit: 'cover', border: '1px solid #cbd5e1', borderRadius: '5px' }} /><strong style={{ color: '#1e3a8a', fontSize: '13px' }}>Applicant Photo</strong></div><button type="button" onClick={() => handleViewPanDocument(selectedPanAppDocuments._id, 'photo')} style={{ border: 'none', background: '#2563eb', color: '#fff', padding: '7px 12px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>View</button></div>}
                   {signatureUrl && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px', border: '1px solid #dbeafe', borderRadius: '9px', background: '#f8fbff' }}><div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><img src={signatureUrl} alt="Signature" style={{ width: '100px', height: '38px', objectFit: 'contain', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '5px' }} /><strong style={{ color: '#1e3a8a', fontSize: '13px' }}>Applicant Signature</strong></div><button type="button" onClick={() => handleViewPanDocument(selectedPanAppDocuments._id, 'signature')} style={{ border: 'none', background: '#2563eb', color: '#fff', padding: '7px 12px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>View</button></div>}
-                  {documents.map((document, index) => <div key={document._id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '10px', border: '1px solid #dbeafe', borderRadius: '9px', background: '#f8fbff' }}><div><strong style={{ color: '#1e3a8a', fontSize: '13px' }}>{document.name || 'Additional document'}</strong><div style={{ color: '#64748b', fontSize: '11px', marginTop: '3px' }}>{document.uploadedAt ? new Date(document.uploadedAt).toLocaleString() : 'Uploaded recently'}</div></div><button type="button" onClick={() => handleViewPanDocument(selectedPanAppDocuments._id, document._id)} style={{ border: 'none', background: '#2563eb', color: '#fff', padding: '7px 12px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>View</button></div>)}
+                  {documents.map((document, index) => <div key={document._id || index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '10px', border: '1px solid #dbeafe', borderRadius: '9px', background: '#f8fbff' }}><div><strong style={{ color: '#1e3a8a', fontSize: '13px' }}>{document.name || 'Additional document'}</strong><div style={{ color: '#64748b', fontSize: '11px', marginTop: '3px' }}>{document.uploadedAt ? new Date(document.uploadedAt).toLocaleString('en-GB') : 'Uploaded recently'}</div></div><button type="button" onClick={() => handleViewPanDocument(selectedPanAppDocuments._id, document._id)} style={{ border: 'none', background: '#2563eb', color: '#fff', padding: '7px 12px', borderRadius: '6px', fontWeight: 700, cursor: 'pointer' }}>View</button></div>)}
                 </div>
               );
             })()}
@@ -12410,7 +12475,6 @@ const AdminPanel = () => {
                 >
                   <option value="In Process">In Process</option>
                   <option value="Success">Success</option>
-                  <option value="Pending">Pending</option>
                   <option value="Hold">Hold</option>
                   <option value="Annexure">Annexure</option>
                   <option value="Dispatch">Dispatch</option>
@@ -12465,59 +12529,6 @@ const AdminPanel = () => {
                     }}
                   />
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                    TID (Transaction ID)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Enter TID (e.g. 10 digits)..."
-                    value={newTid}
-                    onChange={(e) => setNewTid(e.target.value)}
-                    maxLength={30}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      border: '1.5px solid #16a34a',
-                      borderRadius: '8px',
-                      fontSize: '13px',
-                      fontFamily: 'monospace',
-                      fontWeight: 700,
-                      color: '#15803d',
-                      background: '#f0fdf4',
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* NSDL Receipt / Ack Slip Remark */}
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  NSDL Receipt / Ack Slip Remark (Send to Retailer)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter NSDL receipt number or ack slip remark..."
-                  value={newNsdlReceiptNumber}
-                  onChange={(e) => setNewNsdlReceiptNumber(e.target.value)}
-                  maxLength={50}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    border: '1.5px solid #0284c7',
-                    borderRadius: '8px',
-                    fontSize: '13px',
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    color: '#0369a1',
-                    background: '#f0f9ff',
-                    boxSizing: 'border-box'
-                  }}
-                />
-                <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
-                  💡 This receipt number / remark will be sent to retailer and displayed under the <strong>NSDL ACK NO / RECEIPT</strong> in their application history.
-                </span>
               </div>
 
               {/* Upload Approved Receipt PDF / Ack Slip */}
@@ -12531,6 +12542,7 @@ const AdminPanel = () => {
                 <input
                   type="file"
                   accept="application/pdf,image/*"
+                  disabled={!String(newNsdlAckNo || '').trim()}
                   onChange={(e) => {
                     const file = e.target.files[0];
                     if (file) {
@@ -13617,7 +13629,7 @@ const AdminPanel = () => {
                   { label: 'Shop / Firm Name', value: selectedUserForModal.shopName || 'Not provided', icon: '🏪' },
                   { label: 'Business Address', value: selectedUserForModal.businessAddress || 'Not provided', icon: '📍' },
                   { label: 'Account Role', value: (selectedUserForModal.role || 'customer').toUpperCase(), icon: '🛡️' },
-                  { label: 'Registration Date', value: selectedUserForModal.createdAt ? new Date(selectedUserForModal.createdAt).toLocaleString() : 'Not available', icon: '📅' },
+                  { label: 'Registration Date', value: selectedUserForModal.createdAt ? new Date(selectedUserForModal.createdAt).toLocaleString('en-GB') : 'Not available', icon: '📅' },
                 ].map((item, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 16px', borderBottom: i < 5 ? '1px solid #f1f5f9' : 'none', fontSize: '13px' }}>
                     <span style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>

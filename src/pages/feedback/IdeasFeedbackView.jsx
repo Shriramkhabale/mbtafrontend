@@ -621,7 +621,7 @@ const IdeasFeedbackView = () => {
                         <td style={{ padding: '10px', fontWeight: 700, color: '#0f172a' }}>{s.submissionId}</td>
                         <td style={{ padding: '10px', color: '#334155' }}>{s.category}</td>
                         <td style={{ padding: '10px', color: '#0f172a', fontWeight: 600 }}>{s.subject}</td>
-                        <td style={{ padding: '10px', color: '#64748b' }}>{new Date(s.createdAt).toLocaleString()}</td>
+                        <td style={{ padding: '10px', color: '#64748b' }}>{new Date(s.createdAt).toLocaleString('en-GB')}</td>
                         <td style={{ padding: '10px', color: '#475569' }}>{s.source === 'shared_link' ? 'Shared Link' : 'Direct'}</td>
                         <td style={{ padding: '10px' }}>
                           <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '11.5px', fontWeight: 700, background: badge.bg, color: badge.color }}>
@@ -695,7 +695,7 @@ const IdeasFeedbackView = () => {
                   <div key={lnk.linkId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12.5px' }}>
                     <div>
                       <strong>{lnk.linkId}</strong> • {lnk.submissionCount || 0} submissions
-                      <div style={{ fontSize: '11px', color: '#64748b' }}>{new Date(lnk.createdAt).toLocaleDateString()}</div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>{new Date(lnk.createdAt).toLocaleDateString('en-GB')}</div>
                     </div>
                     <button
                       type="button"
@@ -732,9 +732,18 @@ const IdeasFeedbackView = () => {
               </div>
               <div style={{ display: 'grid', gap: '8px', fontSize: '13.5px', color: '#334155' }}>
                 <div><strong>Type:</strong> {viewItem.category}</div>
+                {(viewItem.submitterName || viewItem.retailerName) && (
+                  <div><strong>Submitted By:</strong> {viewItem.submitterName || viewItem.retailerName}</div>
+                )}
+                {(viewItem.submitterMobile || viewItem.retailerMobile) && (
+                  <div><strong>Mobile:</strong> {viewItem.submitterMobile || viewItem.retailerMobile}</div>
+                )}
+                {viewItem.submitterEmail && (
+                  <div><strong>Email:</strong> {viewItem.submitterEmail}</div>
+                )}
                 <div><strong>Subject:</strong> {viewItem.subject}</div>
                 <div><strong>Status:</strong> {viewItem.status}</div>
-                <div><strong>Submitted:</strong> {new Date(viewItem.createdAt).toLocaleString()}</div>
+                <div><strong>Submitted:</strong> {new Date(viewItem.createdAt).toLocaleString('en-GB')}</div>
                 <div><strong>Details:</strong><p style={{ margin: '4px 0', whiteSpace: 'pre-line', background: '#f8fafc', padding: '10px', borderRadius: '8px' }}>{viewItem.details}</p></div>
                 {viewItem.attachmentPath && (
                   <div>
@@ -749,7 +758,7 @@ const IdeasFeedbackView = () => {
                     <strong style={{ color: brandOrange }}>Admin Response:</strong>
                     <p style={{ margin: '4px 0', color: '#0f172a' }}>{viewItem.adminResponse}</p>
                     {viewItem.respondedAt && (
-                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>Responded on {new Date(viewItem.respondedAt).toLocaleString()}</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>Responded on {new Date(viewItem.respondedAt).toLocaleString('en-GB')}</div>
                     )}
                   </div>
                 )}

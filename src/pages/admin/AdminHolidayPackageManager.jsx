@@ -348,7 +348,7 @@ export default function AdminHolidayPackageManager() {
                       <td style={tdStyle}>{eq.packageName}</td>
                       <td style={tdStyle}>{eq.members}</td>
                       <td style={tdStyle}>{eq.preferredMonth}</td>
-                      <td style={tdStyle}>{new Date(eq.createdAt).toLocaleDateString()}</td>
+                      <td style={tdStyle}>{new Date(eq.createdAt).toLocaleDateString('en-GB')}</td>
                       <td style={tdStyle}><strong>{eq.status}</strong></td>
                       <td style={tdStyle}>
                         <button

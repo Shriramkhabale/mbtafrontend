@@ -1502,6 +1502,7 @@ const ToolsView = ({
           blob = await res.blob();
         }
 
+        blob = await filterAadhaarPdfBlob(blob, filename);
         Swal.close();
         const blobUrl = window.URL.createObjectURL(blob);
 

@@ -108,7 +108,7 @@ const LedgerView = ({ currentUser = 'RETAILER_USER_001', inlineMode = false, use
 
     const headers = ['Date & Time', 'Transaction Type', 'Description', 'Reference Number', 'Amount (INR)', 'Balance After (INR)', 'Status'];
     const rows = transactions.map(tx => [
-      `"${new Date(tx.createdAt).toLocaleString()}"`,
+      `"${new Date(tx.createdAt).toLocaleString('en-GB')}"`,
       `"${tx.transactionType}"`,
       `"${(tx.description || '').replace(/"/g, '""')}"`,
       `"${tx.referenceNumber}"`,
@@ -157,7 +157,7 @@ const LedgerView = ({ currentUser = 'RETAILER_USER_001', inlineMode = false, use
         <body>
           <h2>My Wallet Ledger Report</h2>
           <div class="meta">
-            User: <strong>${currentUser}</strong> | Generated On: ${new Date().toLocaleString()} <br/>
+            User: <strong>${currentUser}</strong> | Generated On: ${new Date().toLocaleString('en-GB')} <br/>
             Local Wallet Balance: <strong>₹${parseFloat(walletBalance || 0).toFixed(2)}</strong> | PaySprint UAT Balance: <strong>₹${parseFloat(paySprintBalance || 0).toFixed(2)}</strong>
           </div>
           <table>
@@ -174,7 +174,7 @@ const LedgerView = ({ currentUser = 'RETAILER_USER_001', inlineMode = false, use
             <tbody>
               ${transactions.map(tx => `
                 <tr>
-                  <td>${new Date(tx.createdAt).toLocaleString()}</td>
+                  <td>${new Date(tx.createdAt).toLocaleString('en-GB')}</td>
                   <td>${tx.description || '-'}</td>
                   <td>${tx.referenceNumber}</td>
                   <td>${tx.transactionType}</td>
@@ -394,7 +394,7 @@ const LedgerView = ({ currentUser = 'RETAILER_USER_001', inlineMode = false, use
                 return (
                   <div key={tx._id || tx.id || idx} className="ledger-table-row">
                     <div className="col-date">
-                      <div className="date-main">{new Date(tx.createdAt).toLocaleDateString()}</div>
+                      <div className="date-main">{new Date(tx.createdAt).toLocaleDateString('en-GB')}</div>
                       <div className="time-sub">{new Date(tx.createdAt).toLocaleTimeString()}</div>
                     </div>
 

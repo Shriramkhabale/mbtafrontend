@@ -39,7 +39,7 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
   const [historySearch, setHistorySearch] = useState('');
   const [historyFromDate, setHistoryFromDate] = useState('');
   const [historyToDate, setHistoryToDate] = useState('');
-  const [historyStatusFilter, setHistoryStatusFilter] = useState('All');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState('In Process');
   const [historyPageSize, setHistoryPageSize] = useState(10);
   const [loadingTabs, setLoadingTabs] = useState(true);
 
@@ -542,8 +542,15 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
                 onClick={() => setActiveTabId(tab.id)}
                 title={`Open ${tab.label}`}
               >
-                <div className="offline-service-card-visual">
-                  {offlineServiceCardImages[tab.id] ? (
+                <div className="offline-service-card-visual" style={tab.cardImage ? { padding: 0, overflow: 'hidden' } : undefined}>
+                  {tab.cardImage ? (
+                    <img
+                      className="offline-service-card-image"
+                      src={tab.cardImage.startsWith('http') ? tab.cardImage : `${API_URL}${tab.cardImage}`}
+                      alt=""
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  ) : offlineServiceCardImages[tab.id] ? (
                     <img
                       className="offline-service-card-image"
                       src={offlineServiceCardImages[tab.id]}
@@ -634,6 +641,7 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
               onChange={(e) => setHistoryStatusFilter(e.target.value)}
               style={{ padding: '7px 12px', borderRadius: '10px', border: '1.5px solid #fdba74', background: '#ffffff', fontSize: '13px', fontWeight: 700, color: '#0f172a' }}
             >
+              <option value="In Process">In Process</option>
               <option value="All">All Statuses</option>
               <option value="Submitted">Submitted</option>
               <option value="In Progress">In Progress</option>
@@ -695,7 +703,11 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
                     if (historyStatusFilter !== 'All') {
                       const s = (app.status || 'Submitted').toLowerCase();
                       const f = historyStatusFilter.toLowerCase();
-                      if (s !== f) return false;
+                      if (f === 'in process') {
+                        if (!['submitted', 'in progress', 'pending', 'in process'].includes(s)) return false;
+                      } else if (s !== f) {
+                        return false;
+                      }
                     }
                     if (historyFromDate) {
                       const start = new Date(historyFromDate);

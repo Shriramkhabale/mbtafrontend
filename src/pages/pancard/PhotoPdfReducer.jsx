@@ -667,7 +667,7 @@ export const PhotoPdfReducer = ({ theme = 'light', onBack }) => {
                 <div className="meta-item">
                   <span className="meta-label">Original Size:</span>
                   <span className="meta-value original-size">
-                    {formatBytes(selectedFile.size)} ({selectedFile.size.toLocaleString()} Bytes)
+                    {formatBytes(selectedFile.size)} ({selectedFile.size.toLocaleString('en-GB')} Bytes)
                   </span>
                 </div>
                 <div className="meta-item">

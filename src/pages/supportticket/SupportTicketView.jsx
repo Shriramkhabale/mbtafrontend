@@ -1321,7 +1321,7 @@ export default function SupportTicketView({ userPermissions }) {
                   {myTickets.map(ticket => {
                     const statusClass = (ticket.status || 'open').toLowerCase().replace(/\s+/g, '-');
                     const priorityClass = (ticket.priority || 'normal').toLowerCase();
-                    const dateStr = ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString() : '';
+                    const dateStr = ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString('en-GB') : '';
 
                     return (
                       <tr key={ticket.ticketId || ticket._id}>
@@ -1375,7 +1375,7 @@ export default function SupportTicketView({ userPermissions }) {
                   {selectedTicketDetail.ticketId}
                 </h3>
                 <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                  Submitted on {new Date(selectedTicketDetail.createdAt).toLocaleString()}
+                  Submitted on {new Date(selectedTicketDetail.createdAt).toLocaleString('en-GB')}
                 </div>
               </div>
               <button

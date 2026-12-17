@@ -104,8 +104,8 @@ const ETDSResultPage = () => {
             <p><strong>Provider acknowledgment:</strong> {result.providerAcknowledgementNumber}</p>
           )}
           {publicRef && <p><strong>Reference:</strong> {publicRef}</p>}
-          {result?.createdAt && <p><strong>Submitted:</strong> {new Date(result.createdAt).toLocaleString()}</p>}
-          {result?.updatedAt && <p><strong>Last updated:</strong> {new Date(result.updatedAt).toLocaleString()}</p>}
+          {result?.createdAt && <p><strong>Submitted:</strong> {new Date(result.createdAt).toLocaleString('en-GB')}</p>}
+          {result?.updatedAt && <p><strong>Last updated:</strong> {new Date(result.updatedAt).toLocaleString('en-GB')}</p>}
           {timedOut && (
             <p role="status">
               The provider has not returned a final status yet. Keep this reference and contact support if needed.

@@ -98,7 +98,14 @@ const AdminFeedbackManager = () => {
                 {filtered.map((it) => (
                   <tr key={it._id} style={{ borderBottom: '1px solid #f1f5f9', textAlign: 'left' }}>
                     <td style={{ padding: '10px', fontWeight: 700, textAlign: 'left', whiteSpace: 'nowrap' }}>{it.submissionId}</td>
-                    <td style={{ padding: '10px', textAlign: 'left', whiteSpace: 'nowrap' }}>{it.retailerName || it.retailerMobile || 'Retailer'}</td>
+                    <td style={{ padding: '10px', textAlign: 'left', whiteSpace: 'nowrap' }}>
+                      {it.submitterName || it.retailerName || 'Retailer'}
+                      {(it.submitterMobile || it.retailerMobile || it.submitterEmail) && (
+                        <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '6px' }}>
+                          ({[it.submitterMobile || it.retailerMobile, it.submitterEmail].filter(Boolean).join(' • ')})
+                        </span>
+                      )}
+                    </td>
                     <td style={{ padding: '10px', textAlign: 'left', whiteSpace: 'nowrap' }}>{it.category}</td>
                     <td style={{ padding: '10px', fontWeight: 600, textAlign: 'left' }}>{it.subject}</td>
                     <td style={{ padding: '10px', textAlign: 'left', whiteSpace: 'nowrap' }}>{it.source === 'shared_link' ? 'Shared Link' : 'Direct'}</td>

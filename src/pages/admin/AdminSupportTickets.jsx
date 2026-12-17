@@ -323,7 +323,7 @@ export default function AdminSupportTickets({ onStatsUpdate }) {
                         </span>
                       </td>
                       <td style={{ padding: '12px 16px', fontSize: '12px', color: '#64748b' }}>
-                        {new Date(ticket.createdAt).toLocaleDateString()}
+                        {new Date(ticket.createdAt).toLocaleDateString('en-GB')}
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <span style={{
@@ -565,7 +565,7 @@ export default function AdminSupportTickets({ onStatsUpdate }) {
                     <div key={i} style={{ padding: '8px 12px', background: '#f8fafc', borderLeft: '3px solid #ea580c', borderRadius: '0 6px 6px 0', fontSize: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <strong>{act.action}</strong>
-                        <span style={{ color: '#94a3b8' }}>{new Date(act.timestamp).toLocaleString()}</span>
+                        <span style={{ color: '#94a3b8' }}>{new Date(act.timestamp).toLocaleString('en-GB')}</span>
                       </div>
                       <div style={{ color: '#64748b' }}>By: {act.performedBy} ({act.performedByRole})</div>
                       {act.remarks && <div style={{ color: '#1e293b', marginTop: '2px' }}>"{act.remarks}"</div>}

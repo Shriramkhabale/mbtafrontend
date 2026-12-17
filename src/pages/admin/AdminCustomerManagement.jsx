@@ -748,7 +748,7 @@ export default function AdminCustomerManagement({ hasStaffActionAccess = () => t
                   <div className="admin-cust-info-card">
                     <span className="admin-cust-info-label">Registered Date</span>
                     <span className="admin-cust-info-value">
-                      {activeProfileCustomer.createdAt ? new Date(activeProfileCustomer.createdAt).toLocaleString() : '—'}
+                      {activeProfileCustomer.createdAt ? new Date(activeProfileCustomer.createdAt).toLocaleString('en-GB') : '—'}
                     </span>
                   </div>
 
@@ -815,7 +815,7 @@ export default function AdminCustomerManagement({ hasStaffActionAccess = () => t
                               </div>
                               <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
                                 {doc.fileSize ? `${(doc.fileSize / 1024).toFixed(1)} KB • ` : ''}
-                                {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : ''}
+                                {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString('en-GB') : ''}
                               </div>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
@@ -864,12 +864,12 @@ export default function AdminCustomerManagement({ hasStaffActionAccess = () => t
                           <div>
                             <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{item.description}</strong>
                             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px' }}>
-                              Created: {new Date(item.createdAt).toLocaleDateString()}
+                              Created: {new Date(item.createdAt).toLocaleDateString('en-GB')}
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                             <span style={{ fontSize: '16px', fontWeight: 800, color: '#16a34a' }}>
-                              ₹{Number(item.amount || 0).toLocaleString()}
+                              ₹{Number(item.amount || 0).toLocaleString('en-GB')}
                             </span>
                             <span className={`admin-cust-status-badge status-${(item.status || 'pending').toLowerCase().replace(' ', '')}`}>
                               <span className="admin-cust-status-dot"></span>
@@ -911,10 +911,10 @@ export default function AdminCustomerManagement({ hasStaffActionAccess = () => t
                                   {b.billNumber}
                                 </span>
                               </td>
-                              <td>{new Date(b.billDate).toLocaleDateString()}</td>
+                              <td>{new Date(b.billDate).toLocaleDateString('en-GB')}</td>
                               <td>{b.workDescription || '—'}</td>
                               <td style={{ fontWeight: 800, color: '#16a34a' }}>
-                                ₹{Number(b.amount || 0).toLocaleString()}
+                                ₹{Number(b.amount || 0).toLocaleString('en-GB')}
                               </td>
                               <td style={{ textAlign: 'center' }}>
                                 <div style={{ display: 'inline-flex', gap: '8px' }}>

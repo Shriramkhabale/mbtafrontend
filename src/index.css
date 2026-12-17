@@ -407,3 +407,24 @@ body,
     overflow-y: auto !important;
   }
 }
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html, body {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  img, svg, table, .admin-card, .modern-table-container {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
