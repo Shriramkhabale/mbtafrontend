@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-
 import { useNavigate, useLocation } from 'react-router-dom';
-
-import { useNavigate } from 'react-router-dom';
-
 import { API_URL } from '../../utils/apiClient';
 
 const API_BASE = API_URL;
