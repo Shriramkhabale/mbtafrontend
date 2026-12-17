@@ -74,7 +74,7 @@ export const StatusApiHistoryPanel = ({ apiFetch }) => {
               {items.map((item) => (
                 <tr key={item._id || item.referenceNumber} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '10px 12px', color: '#334155' }}>
-                    {item.createdAt ? new Date(item.createdAt).toLocaleString() : '-'}
+                    {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB') : '-'}
                   </td>
                   <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>{item.userId}</td>
                   <td style={{ padding: '10px 12px', color: '#0f172a' }}>{item.description}</td>

@@ -738,7 +738,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       // --- SHEET 1: Task Summary ---
       const summaryRows = [
         ['MB MITRA CRM — TASK MANAGEMENT EXECUTIVE SUMMARY'],
-        [`Generated On: ${new Date().toLocaleString()}`, `Retailer ID: ${activeRetailerId}`],
+        [`Generated On: ${new Date().toLocaleString('en-GB')}`, `Retailer ID: ${activeRetailerId}`],
         [],
         ['Metric', 'Count / Value'],
         ['Total Tasks', stats.total || exportTasks.length],
@@ -805,9 +805,9 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
           t.startTime || '',
           t.dueDate || '',
           t.dueTime || '',
-          t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '',
+          t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB') : '',
           t.createdByName || t.createdBy?.name || (t.createdByRole === 'employee' ? (t.createdByUid || 'Employee') : 'Retailer'),
-          t.completedAt ? new Date(t.completedAt).toLocaleDateString() : '',
+          t.completedAt ? new Date(t.completedAt).toLocaleDateString('en-GB') : '',
           t.completedByName || '',
           t.completionRemarks || '',
           t.notes || ''
@@ -2513,7 +2513,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 <div className="detail-section completion-banner">
                   <h4 className="detail-section-title text-success">✅ Task Completion Record</h4>
                   <p>
-                    <strong>Completed At:</strong> {viewingTask.completedAt ? new Date(viewingTask.completedAt).toLocaleString() : 'N/A'}
+                    <strong>Completed At:</strong> {viewingTask.completedAt ? new Date(viewingTask.completedAt).toLocaleString('en-GB') : 'N/A'}
                   </p>
                   <p>
                     <strong>Completed By:</strong> {viewingTask.completedByName || viewingTask.completedByUid || 'User'}
@@ -2592,7 +2592,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                               <strong>{item.toStatus}</strong>
                             </span>
                             <span className="timeline-time">
-                              {item.changedAt ? new Date(item.changedAt).toLocaleString() : ''}
+                              {item.changedAt ? new Date(item.changedAt).toLocaleString('en-GB') : ''}
                             </span>
                           </div>
                           <span className="timeline-actor">

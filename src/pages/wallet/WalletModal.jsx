@@ -920,7 +920,7 @@ const WalletModal = ({ isOpen, onClose, currentUser, initialTab = 'directPayment
                           className={`quick-amount-btn ${Number(directPaymentAmount) === amt ? 'selected' : ''}`}
                           onClick={() => setDirectPaymentAmount(String(amt))}
                         >
-                          + ₹{amt.toLocaleString()}
+                          + ₹{amt.toLocaleString('en-GB')}
                         </button>
                       ))}
                     </div>
@@ -1023,7 +1023,7 @@ const WalletModal = ({ isOpen, onClose, currentUser, initialTab = 'directPayment
                         <BoltIcon />
                         <span>
                           {directPaymentGateway === 'EkQR' ? 'Create QR Payment' : 'Generate PaySprint QR'}
-                          {' '} (₹{directPaymentAmount ? Number(directPaymentAmount).toLocaleString() : '0.00'})
+                          {' '} (₹{directPaymentAmount ? Number(directPaymentAmount).toLocaleString('en-GB') : '0.00'})
                         </span>
                       </>
                     )}
@@ -1400,7 +1400,7 @@ const WalletModal = ({ isOpen, onClose, currentUser, initialTab = 'directPayment
                     ) : (
                       <>
                         <PayoutIcon />
-                        <span>Transfer ₹{payoutAmount ? Number(payoutAmount).toLocaleString() : '0.00'} to Bank</span>
+                        <span>Transfer ₹{payoutAmount ? Number(payoutAmount).toLocaleString('en-GB') : '0.00'} to Bank</span>
                       </>
                     )}
                   </button>
@@ -1486,7 +1486,7 @@ const WalletModal = ({ isOpen, onClose, currentUser, initialTab = 'directPayment
                       className={`quick-amount-btn ${Number(reqForm.amount) === amt ? 'selected' : ''}`}
                       onClick={() => setReqForm({ ...reqForm, amount: String(amt) })}
                     >
-                      + ₹{amt.toLocaleString()}
+                      + ₹{amt.toLocaleString('en-GB')}
                     </button>
                   ))}
                 </div>
@@ -1518,7 +1518,7 @@ const WalletModal = ({ isOpen, onClose, currentUser, initialTab = 'directPayment
                 ) : (
                   <>
                     <SendIcon />
-                    <span>{reqForm.amount ? `Submit ₹${Number(reqForm.amount).toLocaleString()} Requisition Request` : 'Submit Requisition Request'}</span>
+                    <span>{reqForm.amount ? `Submit ₹${Number(reqForm.amount).toLocaleString('en-GB')} Requisition Request` : 'Submit Requisition Request'}</span>
                   </>
                 )}
               </button>
@@ -1653,7 +1653,7 @@ const WalletModal = ({ isOpen, onClose, currentUser, initialTab = 'directPayment
                         return (
                           <tr key={tx._id || idx}>
                             <td>
-                              <div className="tx-date-main">{new Date(tx.createdAt).toLocaleDateString()}</div>
+                              <div className="tx-date-main">{new Date(tx.createdAt).toLocaleDateString('en-GB')}</div>
                               <div className="tx-time-sub">{new Date(tx.createdAt).toLocaleTimeString()}</div>
                             </td>
                             <td>

@@ -1,3 +1,4 @@
+import React, { createContext, useContext } from 'react';
 import {
   ALL_INDIAN_STATES,
   INDIAN_STATES_DISTRICTS,
@@ -8,28 +9,39 @@ import {
 } from '../../utils/indiaData';
 import StampSignatureMerger from './StampSignatureMerger';
 
-const TextField = ({ label, name, value, onChange, required = false, type = 'text', placeholder, uppercase = false }) => (
+const FieldConfigContext = createContext(null);
 
-  <div className="form-group-pro">
-    <label className="form-label-pro">{label} {required && <span className="req-star">*</span>}</label>
-    <input
-      className={`form-input-pro ${uppercase ? 'uppercase-text' : ''}`}
-      type={type}
-      name={name}
-      value={value || ''}
-      onChange={onChange}
-      placeholder={placeholder || label}
-      required={required}
-    />
-  </div>
-);
+const TextField = ({ label, name, value, onChange, required = false, type = 'text', placeholder, uppercase = false }) => {
+  const cfg = useContext(FieldConfigContext)?.(name);
+  if (cfg?.hidden) return null;
+  const effRequired = cfg?.required !== undefined ? cfg.required : required;
+  return (
+    <div className="form-group-pro" style={cfg?.order !== undefined ? { order: cfg.order } : undefined}>
+      <label className="form-label-pro">{cfg?.label || label} {effRequired && <span className="req-star">*</span>}</label>
+      <input
+        className={`form-input-pro ${uppercase ? 'uppercase-text' : ''}`}
+        type={type}
+        name={name}
+        value={value || ''}
+        onChange={onChange}
+        placeholder={placeholder || cfg?.label || label}
+        required={effRequired}
+      />
+    </div>
+  );
+};
 
-const SelectField = ({ label, name, value, onChange, children, required = false }) => (
-  <div className="form-group-pro">
-    <label className="form-label-pro">{label} {required && <span className="req-star">*</span>}</label>
-    <select className="form-select-pro" name={name} value={value || ''} onChange={onChange} required={required}>{children}</select>
-  </div>
-);
+const SelectField = ({ label, name, value, onChange, children, required = false }) => {
+  const cfg = useContext(FieldConfigContext)?.(name);
+  if (cfg?.hidden) return null;
+  const effRequired = cfg?.required !== undefined ? cfg.required : required;
+  return (
+    <div className="form-group-pro" style={cfg?.order !== undefined ? { order: cfg.order } : undefined}>
+      <label className="form-label-pro">{cfg?.label || label} {effRequired && <span className="req-star">*</span>}</label>
+      <select className="form-select-pro" name={name} value={value || ''} onChange={onChange} required={effRequired}>{children}</select>
+    </div>
+  );
+};
 
 const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload, isSubmitting, customFields = [], tabs = [], onBack }) => {
   const isIndividual = !data.category || data.category === 'INDIVIDUAL';
@@ -41,7 +53,15 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
     description: 'Request changes or corrections to an existing PAN record for Individual (Form 93) or Non-Individual Entities (Form 94).'
   };
 
+  const getFieldConfig = (fieldName) => {
+    if (!Array.isArray(tabObj.fields)) return null;
+    const idx = tabObj.fields.findIndex(f => f.name === fieldName);
+    if (idx === -1) return null;
+    return { ...tabObj.fields[idx], order: idx };
+  };
+
   return (
+    <FieldConfigContext.Provider value={getFieldConfig}>
     <form onSubmit={onSubmit} className="manual-pan-form">
       {/* Top Header Row (Exact match for Screenshot 2 / New Pan Application) */}
       <div className="manual-pan-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
@@ -192,6 +212,70 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
               <TextField label="MOBILE NO." name="mobileNumber" value={data.mobileNumber} onChange={onChange} required type="tel" placeholder="MOBILE NO." />
               <TextField label="EMAIL ID" name="email" value={data.email} onChange={onChange} required type="email" />
             </div>
+            {(() => {
+              if ((data.category || 'INDIVIDUAL') !== 'INDIVIDUAL' || !data.dob) return null;
+              const dobDate = new Date(data.dob);
+              if (Number.isNaN(dobDate.getTime())) return null;
+              const today = new Date();
+              let age = today.getFullYear() - dobDate.getFullYear();
+              const m = today.getMonth() - dobDate.getMonth();
+              if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+              if (age >= 18) return null;
+              return (
+                <div style={{
+                  gridColumn: '1 / -1',
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  border: '1.5px solid rgba(239, 68, 68, 0.35)',
+                  borderRadius: '14px',
+                  padding: '16px 20px',
+                  marginTop: '14px',
+                  marginBottom: '8px',
+                  boxShadow: '0 8px 25px rgba(239, 68, 68, 0.1)'
+                }}>
+                  <div style={{ color: '#f87171', fontWeight: '800', fontSize: '14px', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(239, 68, 68, 0.2)', paddingBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span>👶</span> <span>UNDERAGE MINOR APPLICANT DETAILS (Age &lt; 18 Years)</span>
+                    </div>
+                    <span style={{ background: '#ef4444', color: '#fff', fontSize: '10px', padding: '3px 8px', borderRadius: '12px', fontWeight: '800' }}>
+                      MANDATORY FOR MINOR
+                    </span>
+                  </div>
+                  <div style={{ background: 'rgba(15, 23, 42, 0.5)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '12px', padding: '14px' }}>
+                    <div style={{ marginBottom: '8px', display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ color: '#38bdf8', fontWeight: '800', fontSize: '13px' }}>Parent / Guardian Aadhaar *</span>
+                      <span style={{
+                        background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                        color: '#fff',
+                        fontSize: '10px',
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        fontWeight: '800',
+                        letterSpacing: '0.4px'
+                      }}>
+                        PARENT / GUARDIAN AADHAAR
+                      </span>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onloadend = () => onChange({ target: { name: 'proofOfOtherUrl', value: reader.result } });
+                        reader.readAsDataURL(file);
+                      }}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontSize: '12.5px' }}
+                    />
+                    {data.proofOfOtherUrl && (
+                      <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#4ade80', fontWeight: 700 }}>
+                        ✓ Parent / Guardian Aadhaar uploaded
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Section 2: Address Details */}
@@ -735,6 +819,7 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
         {isSubmitting ? 'Submitting...' : '🚀 Submit Application'}
       </button>
     </form>
+    </FieldConfigContext.Provider>
   );
 };
 

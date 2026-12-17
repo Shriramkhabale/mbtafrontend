@@ -14,7 +14,7 @@ export default function AdminGroupBookingManager() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const [bookingTypeFilter, setBookingTypeFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('In Process');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
   const [msg, setMsg] = useState({ type: '', text: '' });

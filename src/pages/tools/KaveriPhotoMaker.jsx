@@ -9,10 +9,10 @@ const PREVIEW_H = Math.round((PREVIEW_W * TARGET_H) / TARGET_W); // 297 px (exac
 const formatBytes = (bytes) => {
   if (!bytes && bytes !== 0) return '-';
   if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB (${bytes.toLocaleString()} bytes)`;
+    return `${(bytes / 1024).toFixed(1)} KB (${bytes.toLocaleString('en-GB')} bytes)`;
   }
   const mb = (bytes / (1024 * 1024)).toFixed(2);
-  return `${mb} MB (${bytes.toLocaleString()} bytes)`;
+  return `${mb} MB (${bytes.toLocaleString('en-GB')} bytes)`;
 };
 
 // Validate PNG binary signature and IHDR width/height

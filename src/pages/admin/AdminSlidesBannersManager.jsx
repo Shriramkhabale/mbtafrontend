@@ -378,7 +378,7 @@ const AdminSlidesBannersManager = () => {
                     <td style={{ padding: '8px' }}>{r.amountPaid > 0 ? `₹${r.amountPaid}` : 'Free'}</td>
                     <td style={{ padding: '8px', fontWeight: 700 }}>{r.paymentStatus}</td>
                     <td style={{ padding: '8px', fontFamily: 'monospace', fontSize: '11.5px' }}>{r.paymentReference || '—'}</td>
-                    <td style={{ padding: '8px', color: '#64748b' }}>{new Date(r.createdAt).toLocaleString()}</td>
+                    <td style={{ padding: '8px', color: '#64748b' }}>{new Date(r.createdAt).toLocaleString('en-GB')}</td>
                   </tr>
                 ))}
               </tbody>

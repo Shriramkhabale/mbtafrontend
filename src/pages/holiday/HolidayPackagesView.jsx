@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { API_URL } from '../../utils/apiClient';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const API_BASE = API_URL;
 const CATEGORIES = ['All', 'Umrah', 'Hajj', 'International Tours', 'Domestic Tours'];
 
 const STATUS_COLORS = {
@@ -36,6 +37,7 @@ const resolveImg = (path) => {
 
 export default function HolidayPackagesView() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [viewMode, setViewMode] = useState('packages'); // 'packages' | 'enquiries'
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
@@ -92,6 +94,20 @@ export default function HolidayPackagesView() {
   useEffect(() => {
     fetchPackages();
   }, [fetchPackages]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const pkgId = params.get('pkg');
+    if (pkgId && packages.length > 0) {
+      const found = packages.find((p) => p._id === pkgId);
+      if (found) {
+        setSelectedDestination(found.destination || 'Other');
+        setSelectedPkg(found);
+        setActiveDetailTab('overview');
+        setActiveImageIdx(0);
+      }
+    }
+  }, [location.search, packages]);
 
   useEffect(() => {
     fetchMyEnquiries();
@@ -269,7 +285,7 @@ export default function HolidayPackagesView() {
                     <tr key={eq._id} style={{ borderTop: '1px solid #E2E8F0' }}>
                       <td style={tdStyle}><strong>{eq.requestId}</strong></td>
                       <td style={tdStyle}>{eq.packageName}</td>
-                      <td style={tdStyle}>{new Date(eq.createdAt).toLocaleDateString()}</td>
+                      <td style={tdStyle}>{new Date(eq.createdAt).toLocaleDateString('en-GB')}</td>
                       <td style={tdStyle}>{eq.members}</td>
                       <td style={tdStyle}>{eq.preferredMonth}</td>
                       <td style={tdStyle}>
@@ -522,6 +538,22 @@ export default function HolidayPackagesView() {
                       >
                         Show Interest
                       </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const link = `${window.location.origin}/holiday-packages?pkg=${pkg._id}`;
+                          navigator.clipboard?.writeText(link);
+                          const btn = e.currentTarget;
+                          const orig = btn.textContent;
+                          btn.textContent = '✓';
+                          setTimeout(() => { btn.textContent = orig; }, 1200);
+                        }}
+                        title="Copy Package Reference Link"
+                        style={{ padding: '8px 11px', borderRadius: '999px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#334155', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
+                      >
+                        🔗
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -701,7 +733,7 @@ export default function HolidayPackagesView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {(selectedEnquiry.updates || []).map((u, i) => (
                 <div key={i} style={{ background: '#F8FAFC', padding: '10px', borderRadius: '8px', fontSize: '12.5px', border: '1px solid #E2E8F0' }}>
-                  <div><strong>{u.newStatus}</strong> — {new Date(u.updatedAt).toLocaleString()}</div>
+                  <div><strong>{u.newStatus}</strong> — {new Date(u.updatedAt).toLocaleString('en-GB')}</div>
                   {u.remarks && <div style={{ color: '#475569', marginTop: '2px' }}>{u.remarks}</div>}
                 </div>
               ))}

@@ -56,6 +56,7 @@ function App() {
             <Route path="/refer-earn" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
           <Route path="/group-booking" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
           <Route path="/holiday-packages" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+          <Route path="/marketplace" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/feedback/:token" element={<PublicFeedbackPage />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />

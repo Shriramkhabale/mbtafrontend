@@ -27,9 +27,9 @@ const SERVICE_LOGS = {
 };
 
 const getRows = (service, record) => ({
-  date: record.createdAt ? new Date(record.createdAt).toLocaleString('en-IN', {
+  date: record.createdAt ? new Date(record.createdAt).toLocaleString('en-GB', {
     day: '2-digit',
-    month: 'short',
+    month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
@@ -264,7 +264,7 @@ const ServiceLogsPanel = ({ service }) => {
               <span>📋</span>
             </div>
           </div>
-          <div className="sl-kpi-value">{metrics.total.toLocaleString()}</div>
+          <div className="sl-kpi-value">{metrics.total.toLocaleString('en-GB')}</div>
           <div className="sl-kpi-footer">
             <span>All recorded submissions</span>
           </div>
@@ -295,7 +295,7 @@ const ServiceLogsPanel = ({ service }) => {
             </div>
           </div>
           <div className="sl-kpi-value" style={{ color: '#059669' }}>
-            {metrics.completed.toLocaleString()}
+            {metrics.completed.toLocaleString('en-GB')}
           </div>
           <div className="sl-kpi-footer">
             <span>Successfully processed</span>
@@ -311,7 +311,7 @@ const ServiceLogsPanel = ({ service }) => {
             </div>
           </div>
           <div className="sl-kpi-value" style={{ color: '#d97706' }}>
-            {metrics.pending.toLocaleString()}
+            {metrics.pending.toLocaleString('en-GB')}
           </div>
           <div className="sl-kpi-footer">
             <span>Awaiting processing</span>

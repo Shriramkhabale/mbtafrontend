@@ -541,6 +541,39 @@ const OfflineFormsManager = ({ hasStaffActionAccess = () => true }) => {
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                 </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>Card Image</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        fd.append('module', 'offline-work-card');
+                        try {
+                          const res = await fetch(`${API_URL}/api/files/upload`, { method: 'POST', body: fd });
+                          const data = await res.json();
+                          if (data.success && data.url) {
+                            handleUpdateTabHeader('cardImage', data.url);
+                          }
+                        } catch (err) {
+                          console.error('Card image upload failed:', err);
+                        }
+                      }}
+                      style={{ width: '100%', padding: '6px 8px', borderRadius: '8px', border: '1.5px solid #cbd5e1', fontSize: '12px', boxSizing: 'border-box' }}
+                    />
+                    {currentTab.cardImage && (
+                      <img
+                        src={currentTab.cardImage.startsWith('http') ? currentTab.cardImage : `${API_URL}${currentTab.cardImage}`}
+                        alt=""
+                        style={{ width: '36px', height: '36px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                      />
+                    )}
+                  </div>
+                </div>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>Subtitle Instructions / Description</label>
                   <input

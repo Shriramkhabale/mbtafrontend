@@ -1552,7 +1552,7 @@ export default function CustomerManagementView({ user, onBack, userPermissions }
                                 <div className="doc-info-wrap">
                                   <span className="doc-title" title={doc.name}>{doc.name}</span>
                                   <span className="doc-meta">
-                                    {(doc.fileSize / 1024).toFixed(1)} KB • {new Date(doc.uploadedAt).toLocaleDateString()}
+                                    {(doc.fileSize / 1024).toFixed(1)} KB • {new Date(doc.uploadedAt).toLocaleDateString('en-GB')}
                                   </span>
                                 </div>
                                 <div className="doc-actions-wrap">
@@ -1621,7 +1621,7 @@ export default function CustomerManagementView({ user, onBack, userPermissions }
                                 <div className="work-card-desc-group">
                                   <span className="work-card-desc">{item.description}</span>
                                   <span className="work-card-date">
-                                    📅 Recorded: {new Date(item.createdAt).toLocaleDateString()}
+                                    📅 Recorded: {new Date(item.createdAt).toLocaleDateString('en-GB')}
                                   </span>
                                 </div>
                                 <div className="work-card-amount-group">
@@ -1697,7 +1697,7 @@ export default function CustomerManagementView({ user, onBack, userPermissions }
                               <div className="bill-card-header">
                                 <div className="bill-num-badge">{b.billNumber}</div>
                                 <span className="bill-date">
-                                  📅 {new Date(b.billDate).toLocaleDateString()}
+                                  📅 {new Date(b.billDate).toLocaleDateString('en-GB')}
                                 </span>
                               </div>
 

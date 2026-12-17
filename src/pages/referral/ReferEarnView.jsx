@@ -258,7 +258,7 @@ const ReferEarnView = () => {
                     <td style={{ padding: '10px' }}>{r.inviteeMobile}</td>
                     <td style={{ padding: '10px' }}>{r.qualifyingMilestone}</td>
                     <td style={{ padding: '10px', fontWeight: 700 }}>{r.status}</td>
-                    <td style={{ padding: '10px', color: '#64748b' }}>{new Date(r.createdAt).toLocaleDateString()}</td>
+                    <td style={{ padding: '10px', color: '#64748b' }}>{new Date(r.createdAt).toLocaleDateString('en-GB')}</td>
                   </tr>
                 ))}
               </tbody>
