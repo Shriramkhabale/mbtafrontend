@@ -25,6 +25,7 @@ function App() {
             <Route path="/dashboard" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/ledger" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/wallet" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+            <Route path="/recharge" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/pancard" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/pan-card" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/pdf-form" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />

@@ -1268,6 +1268,24 @@ const AdminPanel = () => {
       ]
     },
     {
+      id: 'rechargeModule',
+      label: 'Recharge Services',
+      icon: '📱',
+      subPermissions: [
+        { id: 'recharge.view', label: 'Access Recharge Services', icon: '👁️' },
+        { id: 'recharge.mobilePrepaid', label: 'Mobile Prepaid Recharge', icon: '📞' },
+        { id: 'recharge.dth', label: 'DTH Recharge', icon: '📺' },
+        { id: 'recharge.postpaid', label: 'Postpaid Bills', icon: '💳' },
+        { id: 'recharge.electricity', label: 'Electricity Bills', icon: '⚡' },
+        { id: 'recharge.gas', label: 'Gas Bills', icon: '🔥' },
+        { id: 'recharge.fastag', label: 'FASTag Recharge', icon: '🛣️' },
+        { id: 'recharge.giftcard', label: 'Gift Cards', icon: '🎁' },
+        { id: 'recharge.history', label: 'Recharge History', icon: '📜' },
+        { id: 'recharge.complaint', label: 'Raise Complaints', icon: '📞' },
+        { id: 'recharge.dispute', label: 'Raise Disputes', icon: '⚠️' }
+      ]
+    },
+    {
       id: 'walletModule',
       label: 'Wallet & Fund Management',
       icon: '💼',
