@@ -20,6 +20,7 @@ import ReferEarnView from '../referral/ReferEarnView';
 import GroupBookingView from '../groupbooking/GroupBookingView';
 import HolidayPackagesView from '../holiday/HolidayPackagesView';
 import MarketplaceView from '../marketplace/MarketplaceView';
+import RechargeView from '../recharge/RechargeView';
 import NotificationBell from '../../context/NotificationBell';
 import { API_URL } from '../../utils/apiClient';
 import { DYNAMIC_LINK_MENUS, findDynamicMenu, getDynamicMenuForSidebarItem } from '../../utils/dynamicLinkMenus';
@@ -139,6 +140,7 @@ const Dashboard = () => {
   const isGroupBookingRoute = location.pathname.toLowerCase().startsWith('/group-booking');
   const isHolidayPackagesRoute = location.pathname.toLowerCase().startsWith('/holiday-packages');
   const isMarketplaceRoute = location.pathname.toLowerCase().startsWith('/marketplace');
+  const isRechargeRoute = location.pathname.toLowerCase() === '/recharge';
 
   const [userPermissions, setUserPermissions] = useState(getStoredUserPermissions);
 
@@ -1363,6 +1365,7 @@ const Dashboard = () => {
               const isCrm = l.includes('crm') || u === '/crm';
               const isWallet = l.includes('wallet') || u === '/wallet';
               const isLedger = l.includes('ledger') || l.includes('report') || u === '/ledger';
+              const isRecharge = l.includes('recharge') || u === '/recharge';
 
               // Check user service access permissions
               if (isPan && !hasUserAccess(userPermissions, 'panCard') && !hasUserAccess(userPermissions, 'pan.access')) return false;
@@ -1373,6 +1376,7 @@ const Dashboard = () => {
               if (isWallet && !hasUserAccess(userPermissions, 'walletModule') && !hasUserAccess(userPermissions, 'wallet.balance')) return false;
               if (isLedger && !hasUserAccess(userPermissions, 'ledgerModule') && !hasUserAccess(userPermissions, 'ledger.view') && !hasUserAccess(userPermissions, 'wallet.ledger')) return false;
               if (isDash && !hasUserAccess(userPermissions, 'dashboardNavModule') && !hasUserAccess(userPermissions, 'dashboard.view')) return false;
+              if (isRecharge && !hasUserAccess(userPermissions, 'rechargeModule') && !hasUserAccess(userPermissions, 'recharge.view')) return false;
               // Render all active menus configured in Admin Panel's Sidebar Menus
               return true;
             }).map((menu) => {
@@ -1383,6 +1387,7 @@ const Dashboard = () => {
               const isTools = menu.label && menu.label.toLowerCase().includes('tool');
               const isCrm = (menu.label && menu.label.toLowerCase().includes('crm')) || menu.url === '/crm';
               const isSupportTicket = (menu.label && (menu.label.toLowerCase().includes('support') || menu.label.toLowerCase().includes('ticket'))) || menu.url === '/support-ticket' || menu.url === '/raise-support-ticket';
+              const isRecharge = (menu.label && menu.label.toLowerCase().includes('recharge')) || menu.url === '/recharge';
               const matchedDyn = getDynamicMenuForSidebarItem(menu) || findDynamicMenu(menu.url || menu.label);
               const isQuick = !matchedDyn && (
                 menu.url === '/quick-links' ||
@@ -1391,7 +1396,7 @@ const Dashboard = () => {
               );
               const isDynSelected = matchedDyn && activeDynLinkMenu && matchedDyn.key === activeDynLinkMenu.key;
               const isUrlMatched = Boolean(menu.url && menu.url.trim() !== '' && location.pathname.toLowerCase() === menu.url.trim().toLowerCase());
-              const isSelected = isDynSelected ? true : (isUrlMatched ? true : (isPan ? isPanCardRoute : (isOffline ? isOfflineWorkRoute : (isTools ? isToolsRoute : (isQuick ? isQuickLinksRoute : (isCrm ? isCrmRoute : (isSupportTicket ? isSupportTicketRoute : (isDash ? !isStandaloneRoute : activeMenuId === menuId))))))));
+              const isSelected = isDynSelected ? true : (isUrlMatched ? true : (isPan ? isPanCardRoute : (isOffline ? isOfflineWorkRoute : (isTools ? isToolsRoute : (isQuick ? isQuickLinksRoute : (isCrm ? isCrmRoute : (isSupportTicket ? isSupportTicketRoute : (isRecharge ? isRechargeRoute : (isDash ? !isStandaloneRoute : activeMenuId === menuId)))))))));
 
               return (
                 <div
@@ -1414,6 +1419,8 @@ const Dashboard = () => {
                       navigate('/offline-work');
                     } else if (isQuick) {
                       navigate('/quick-links');
+                    } else if (menu.label && menu.label.toLowerCase().includes('recharge')) {
+                      navigate('/recharge');
                     } else if (menu.url && menu.url.trim() !== '') {
                       const targetUrl = menu.url.trim();
                       if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
@@ -1670,6 +1677,18 @@ const Dashboard = () => {
                 walletBalance={walletBalance}
                 onBalanceUpdate={(newBal) => setWalletBalance(newBal)}
                 onClose={() => navigate('/dashboard')}
+                userPermissions={userPermissions}
+              />
+            )
+          ) : isRechargeRoute ? (
+            (!hasUserAccess(userPermissions, 'rechargeModule') && !hasUserAccess(userPermissions, 'recharge.view')) ? (
+              <AccessRestrictedNotice title="Recharge Services" onBack={() => navigate('/dashboard')} />
+            ) : (
+              <RechargeView
+                theme={theme}
+                currentUser={localStorage.getItem('currentUser')}
+                walletBalance={walletBalance}
+                onBalanceUpdate={(newBal) => setWalletBalance(newBal)}
                 userPermissions={userPermissions}
               />
             )

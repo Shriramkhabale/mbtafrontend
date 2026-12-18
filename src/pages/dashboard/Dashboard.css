@@ -1053,7 +1053,9 @@ body {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 /* Top Header Tabs */
@@ -1942,9 +1944,10 @@ body {
   }
 
   .dashboard-container-new {
-    height: 100vh;
-    max-height: 100vh;
-    overflow-y: auto !important;
+    height: auto;
+    min-height: 100vh;
+    max-height: none;
+    overflow: visible;
   }
 
   .mobile-hamburger-btn {
@@ -1954,7 +1957,8 @@ body {
   .dash-main-new {
     padding: 12px;
     gap: 12px;
-    height: auto;
+    flex: 1 0 auto;
+    min-height: auto;
     overflow: visible;
     flex-direction: column;
   }
@@ -2160,7 +2164,8 @@ body {
     flex: 1;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .banner-area-new {
