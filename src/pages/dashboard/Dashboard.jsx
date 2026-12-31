@@ -20,7 +20,9 @@ import ReferEarnView from '../referral/ReferEarnView';
 import GroupBookingView from '../groupbooking/GroupBookingView';
 import HolidayPackagesView from '../holiday/HolidayPackagesView';
 import MarketplaceView from '../marketplace/MarketplaceView';
+import RetailerProfileModal from './RetailerProfileModal';
 import RechargeView from '../recharge/RechargeView';
+import JobUpdatesView from '../jobupdates/JobUpdatesView';
 import NotificationBell from '../../context/NotificationBell';
 import { API_URL } from '../../utils/apiClient';
 import { DYNAMIC_LINK_MENUS, findDynamicMenu, getDynamicMenuForSidebarItem } from '../../utils/dynamicLinkMenus';
@@ -56,6 +58,7 @@ const getMenuIcon = (label, url) => {
   if (l.includes('dash')) return <span className="icon-badge icon-orange">📊</span>;
   if (l.includes('adhar') || l.includes('aadhaar')) return <span className="icon-badge icon-purple">ID</span>;
   if (l.includes('pan')) return <span className="icon-badge icon-amber">💳</span>;
+  if (l.includes('job update')) return <span className="icon-badge icon-blue">💼</span>;
   if (l.includes('report') || l.includes('history')) return <span className="icon-badge icon-blue">📑</span>;
   if (l.includes('link') || l.includes('quick')) return <span className="icon-badge icon-teal">🔗</span>;
   if (l.includes('user') || l.includes('profile')) return <span className="icon-badge icon-teal">👤</span>;
@@ -140,6 +143,7 @@ const Dashboard = () => {
   const isGroupBookingRoute = location.pathname.toLowerCase().startsWith('/group-booking');
   const isHolidayPackagesRoute = location.pathname.toLowerCase().startsWith('/holiday-packages');
   const isMarketplaceRoute = location.pathname.toLowerCase().startsWith('/marketplace');
+  const isJobUpdatesRoute = location.pathname.toLowerCase() === '/job-updates';
   const isRechargeRoute = location.pathname.toLowerCase() === '/recharge';
 
   const [userPermissions, setUserPermissions] = useState(getStoredUserPermissions);
@@ -150,6 +154,7 @@ const Dashboard = () => {
 
   const [actionCardsData, setActionCardsData] = useState([]);
   const [topTabsData, setTopTabsData] = useState([]);
+  const [hasMoreTopTabs, setHasMoreTopTabs] = useState(false);
   const [sidebarMenuData, setSidebarMenuData] = useState([]);
   const [bannersData, setBannersData] = useState([]);
   const [activeMenuId, setActiveMenuId] = useState(null);
@@ -171,7 +176,7 @@ const Dashboard = () => {
       if (!m.url || !m.url.startsWith('/')) return false;
       const lowerUrl = (m.url || '').toLowerCase();
       const lowerLabel = (m.label || '').toLowerCase();
-      if (lowerUrl.includes('offline') || lowerLabel.includes('offline') || lowerUrl.includes('pan') || lowerLabel.includes('pan') || lowerUrl.includes('tool') || lowerLabel.includes('tool') || lowerUrl.includes('crm') || lowerLabel.includes('crm') || lowerUrl.includes('support') || lowerLabel.includes('support') || lowerUrl.includes('ticket') || lowerLabel.includes('ticket')) {
+      if (lowerUrl.includes('offline') || lowerLabel.includes('offline') || lowerUrl.includes('pan') || lowerLabel.includes('pan') || lowerUrl.includes('tool') || lowerLabel.includes('tool') || lowerUrl.includes('crm') || lowerLabel.includes('crm') || lowerUrl.includes('support') || lowerLabel.includes('support') || lowerUrl.includes('ticket') || lowerLabel.includes('ticket') || lowerUrl === '/job-updates' || lowerLabel === 'job updates') {
         return false;
       }
       const cleanPath = location.pathname.toLowerCase().replace(/\/+$/, '');
@@ -191,11 +196,12 @@ const Dashboard = () => {
   }, [location.pathname, sidebarMenuData]);
   const isDynLinkMenuRoute = Boolean(activeDynLinkMenu);
   const isStatusApiRoute = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api';
-  const isStandaloneRoute = isLedgerRoute || isWalletRoute || isPanCardRoute || isQuickLinksRoute || isPdfFormRoute || isDynLinkMenuRoute || isOfflineWorkRoute || isToolsRoute || isCrmRoute || isStatusApiRoute || isSupportTicketRoute;
+  const isStandaloneRoute = isLedgerRoute || isWalletRoute || isPanCardRoute || isQuickLinksRoute || isPdfFormRoute || isDynLinkMenuRoute || isOfflineWorkRoute || isToolsRoute || isCrmRoute || isStatusApiRoute || isSupportTicketRoute || isJobUpdatesRoute;
   const [activeCardId, setActiveCardId] = useState(null);
   const [activeBannerId, setActiveBannerId] = useState(null);
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showMyProfileModal, setShowMyProfileModal] = useState(false);
   const [showHelpSupportPopup, setShowHelpSupportPopup] = useState(false);
   const [showWalletPopover, setShowWalletPopover] = useState(false);
   const [walletRefreshing, setWalletRefreshing] = useState(false);
@@ -264,14 +270,10 @@ const Dashboard = () => {
     fetch(`${API_URL}/api/top-tabs`)
       .then(res => res.json())
       .then(data => {
-        let tabs = Array.isArray(data) ? [...data] : [];
-        if (!tabs.some(t => t.label && t.label.toLowerCase().includes('wallet point'))) {
-          tabs.unshift({ _id: 'tab_wallet_points', label: 'Wallet Points' });
-        }
-        if (!tabs.some(t => t.label && t.label.toLowerCase().includes('ledger'))) {
-          const insertIdx = tabs.findIndex(t => t.label && t.label.toLowerCase().includes('wallet point')) + 1;
-          tabs.splice(insertIdx > 0 ? insertIdx : 1, 0, { _id: 'tab_wallet_ledger', label: 'Wallet Ledger' });
-        }
+        const tabs = Array.isArray(data) ? data.filter(tab => {
+          const label = (tab.label || '').toLowerCase();
+          return !label.includes('wallet point') && !label.includes('wallet ledger');
+        }) : [];
         setTopTabsData(tabs);
         if (tabs.length > 0) setActiveTabId(tabs[0]._id || tabs[0].id);
       })
@@ -546,8 +548,33 @@ const Dashboard = () => {
   const [quickLinksData, setQuickLinksData] = useState([]);
   const [panTabsData, setPanTabsData] = useState([]);
   const [offlineTabsData, setOfflineTabsData] = useState([]);
+  const topTabsContainerRef = useRef(null);
+  const topTabsRef = useRef(null);
   const searchContainerRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    const container = topTabsContainerRef.current;
+    const scroller = topTabsRef.current;
+    if (!container || !scroller) {
+      setHasMoreTopTabs(false);
+      return undefined;
+    }
+
+    const updateOverflow = () => {
+      setHasMoreTopTabs(scroller.scrollWidth > container.clientWidth + 1);
+    };
+    updateOverflow();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateOverflow);
+      observer.observe(container);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', updateOverflow);
+    return () => window.removeEventListener('resize', updateOverflow);
+  }, [topTabsData, userPermissions]);
 
   // Focus input on expand & auto close on click outside
   useEffect(() => {
@@ -1237,6 +1264,12 @@ const Dashboard = () => {
                   💼 Load Wallet / Request
                 </button>
               )}
+              <button
+                className="dropdown-action-item"
+                onClick={() => { setShowProfileMenu(false); setShowMyProfileModal(true); }}
+              >
+                👤 My Profile
+              </button>
               {(hasUserAccess(userPermissions, 'ledgerModule') || hasUserAccess(userPermissions, 'ledger.view')) && (
                 <button
                   className="dropdown-action-item"
@@ -1366,6 +1399,7 @@ const Dashboard = () => {
               const isWallet = l.includes('wallet') || u === '/wallet';
               const isLedger = l.includes('ledger') || l.includes('report') || u === '/ledger';
               const isRecharge = l.includes('recharge') || u === '/recharge';
+              const isJobUpdates = u === '/job-updates' || l === 'job updates';
 
               // Check user service access permissions
               if (isPan && !hasUserAccess(userPermissions, 'panCard') && !hasUserAccess(userPermissions, 'pan.access')) return false;
@@ -1377,6 +1411,7 @@ const Dashboard = () => {
               if (isLedger && !hasUserAccess(userPermissions, 'ledgerModule') && !hasUserAccess(userPermissions, 'ledger.view') && !hasUserAccess(userPermissions, 'wallet.ledger')) return false;
               if (isDash && !hasUserAccess(userPermissions, 'dashboardNavModule') && !hasUserAccess(userPermissions, 'dashboard.view')) return false;
               if (isRecharge && !hasUserAccess(userPermissions, 'rechargeModule') && !hasUserAccess(userPermissions, 'recharge.view')) return false;
+              if (isJobUpdates && !hasUserAccess(userPermissions, 'jobUpdatesModule') && !hasUserAccess(userPermissions, 'jobUpdates.view')) return false;
               // Render all active menus configured in Admin Panel's Sidebar Menus
               return true;
             }).map((menu) => {
@@ -1388,6 +1423,7 @@ const Dashboard = () => {
               const isCrm = (menu.label && menu.label.toLowerCase().includes('crm')) || menu.url === '/crm';
               const isSupportTicket = (menu.label && (menu.label.toLowerCase().includes('support') || menu.label.toLowerCase().includes('ticket'))) || menu.url === '/support-ticket' || menu.url === '/raise-support-ticket';
               const isRecharge = (menu.label && menu.label.toLowerCase().includes('recharge')) || menu.url === '/recharge';
+              const isJobUpdates = menu.url === '/job-updates' || (menu.label && menu.label.toLowerCase() === 'job updates');
               const matchedDyn = getDynamicMenuForSidebarItem(menu) || findDynamicMenu(menu.url || menu.label);
               const isQuick = !matchedDyn && (
                 menu.url === '/quick-links' ||
@@ -1396,7 +1432,7 @@ const Dashboard = () => {
               );
               const isDynSelected = matchedDyn && activeDynLinkMenu && matchedDyn.key === activeDynLinkMenu.key;
               const isUrlMatched = Boolean(menu.url && menu.url.trim() !== '' && location.pathname.toLowerCase() === menu.url.trim().toLowerCase());
-              const isSelected = isDynSelected ? true : (isUrlMatched ? true : (isPan ? isPanCardRoute : (isOffline ? isOfflineWorkRoute : (isTools ? isToolsRoute : (isQuick ? isQuickLinksRoute : (isCrm ? isCrmRoute : (isSupportTicket ? isSupportTicketRoute : (isRecharge ? isRechargeRoute : (isDash ? !isStandaloneRoute : activeMenuId === menuId)))))))));
+              const isSelected = isDynSelected ? true : (isUrlMatched ? true : (isPan ? isPanCardRoute : (isOffline ? isOfflineWorkRoute : (isTools ? isToolsRoute : (isQuick ? isQuickLinksRoute : (isCrm ? isCrmRoute : (isSupportTicket ? isSupportTicketRoute : (isRecharge ? isRechargeRoute : (isJobUpdates ? isJobUpdatesRoute : (isDash ? !isStandaloneRoute : activeMenuId === menuId))))))))));
 
               return (
                 <div
@@ -1411,6 +1447,8 @@ const Dashboard = () => {
                       navigate('/crm');
                     } else if (isSupportTicket || menu.url === '/support-ticket' || menu.url === '/raise-support-ticket') {
                       navigate('/support-ticket');
+                    } else if (isJobUpdates) {
+                      navigate('/job-updates');
                     } else if (matchedDyn) {
                       navigate(matchedDyn.route);
                     } else if (isPan) {
@@ -1495,37 +1533,77 @@ const Dashboard = () => {
             });
             if (visibleTopTabs.length === 0) return null;
             return (
-              <div className="top-tabs-new">
-                {visibleTopTabs.map((tab) => {
-                  const tabId = tab._id || tab.id;
-                  const label = (tab.label || '').toLowerCase();
-                  const isSelected =
-                    (isWalletRoute && label.includes('wallet')) ||
-                    (isLedgerRoute && label.includes('ledger')) ||
-                    (!isStandaloneRoute && activeTabId === tabId);
+              <div className="top-tabs-scroll-container" ref={topTabsContainerRef}>
+                <div className="top-tabs-new" ref={topTabsRef}>
+                  {visibleTopTabs.map((tab) => {
+                    const tabId = tab._id || tab.id;
+                    const label = (tab.label || '').toLowerCase();
+                    const isSelected =
+                      (isWalletRoute && label.includes('wallet')) ||
+                      (isLedgerRoute && label.includes('ledger')) ||
+                      (!isStandaloneRoute && activeTabId === tabId);
 
-                  return (
-                    <button
-                      key={tabId}
-                      className={`tab-btn-new ${isSelected ? 'active' : ''}`}
-                      onClick={() => {
-                        setActiveTabId(tabId);
-                        if (label.includes('ledger') || label.includes('report')) {
-                          navigate('/ledger');
-                        } else if (label.includes('wallet')) {
-                          navigate('/wallet');
-                        } else {
-                          navigate('/dashboard');
-                          if (tab.url) window.open(tab.url, '_blank');
-                        }
-                      }}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      {getTabIcon(tab.label)}
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
+                    return (
+                      <button
+                        key={tabId}
+                        className={`tab-btn-new ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          setActiveTabId(tabId);
+                          if (label.includes('ledger') || label.includes('report')) {
+                            navigate('/ledger');
+                          } else if (label.includes('wallet')) {
+                            navigate('/wallet');
+                          } else if (tab.url) {
+                            const rawUrl = tab.url.trim();
+                            if (rawUrl.startsWith('/')) {
+                              navigate(rawUrl);
+                            } else {
+                              try {
+                                const parsed = new URL(rawUrl);
+                                if (
+                                  parsed.hostname === window.location.hostname ||
+                                  parsed.hostname === 'one.mbmitra.in' ||
+                                  parsed.hostname === 'mbmitra.in'
+                                ) {
+                                  navigate(`${parsed.pathname}${parsed.search}${parsed.hash}`);
+                                } else {
+                                  window.open(rawUrl, '_blank');
+                                }
+                              } catch {
+                                navigate('/dashboard');
+                              }
+                            }
+                          } else {
+                            navigate('/dashboard');
+                          }
+                        }}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {getTabIcon(tab.label)}
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {hasMoreTopTabs && (
+                  <button
+                    type="button"
+                    className="top-tabs-more"
+                    aria-label="Show more dashboard tabs"
+                    onClick={() => {
+                      const tabsScroller = topTabsRef.current;
+                      if (!tabsScroller) return;
+                      const maxScroll = tabsScroller.scrollWidth - tabsScroller.clientWidth;
+                      if (maxScroll <= 0) return;
+                      const nextScroll = tabsScroller.scrollLeft >= maxScroll - 1
+                        ? 0
+                        : Math.min(tabsScroller.scrollLeft + tabsScroller.clientWidth * 0.8, maxScroll);
+                      tabsScroller.scrollTo({ left: nextScroll, behavior: 'smooth' });
+                    }}
+                  >
+                    More <span aria-hidden="true">›</span>
+                  </button>
+                )}
               </div>
             );
           })()}
@@ -1708,6 +1786,12 @@ const Dashboard = () => {
             <HolidayPackagesView />
           ) : isMarketplaceRoute ? (
             <MarketplaceView />
+          ) : isJobUpdatesRoute ? (
+            (!hasUserAccess(userPermissions, 'jobUpdatesModule') && !hasUserAccess(userPermissions, 'jobUpdates.view')) ? (
+              <AccessRestrictedNotice title="Job Updates" onBack={() => navigate('/dashboard')} />
+            ) : (
+              <JobUpdatesView />
+            )
           ) : isDynLinkMenuRoute ? (() => {
             const isStatusApiPortal = location.pathname.toLowerCase().replace(/\/+$/, '') === '/status-api' ||
               activeDynLinkMenu.key.toLowerCase() === 'statusapi' ||
@@ -1795,7 +1879,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && !isIdeasFeedbackRoute && !isVideoTrainingRoute && !isSlidesBannersRoute && !isReferEarnRoute && !isGroupBookingRoute && !isHolidayPackagesRoute && !isMarketplaceRoute && (
+      {!isLedgerRoute && !isWalletRoute && !isPanCardRoute && !isPdfFormRoute && !location.pathname.startsWith('/offline-work') && !location.pathname.startsWith('/quick-links') && !location.pathname.startsWith('/tools') && !location.pathname.startsWith('/crm') && !location.pathname.startsWith('/support-ticket') && !isIdeasFeedbackRoute && !isVideoTrainingRoute && !isSlidesBannersRoute && !isReferEarnRoute && !isGroupBookingRoute && !isHolidayPackagesRoute && !isMarketplaceRoute && !isJobUpdatesRoute && (
         <div
           style={{
             margin: '0 14px 4px',
@@ -1913,6 +1997,12 @@ const Dashboard = () => {
         </div>
       )}
 
+      {showMyProfileModal && (
+        <RetailerProfileModal
+          userId={(() => { try { return JSON.parse(localStorage.getItem('user') || '{}')?.userId || ''; } catch { return ''; } })()}
+          onClose={() => setShowMyProfileModal(false)}
+        />
+      )}
     </div>
   );
 };

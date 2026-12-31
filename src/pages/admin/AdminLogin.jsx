@@ -60,7 +60,9 @@ const AdminLogin = () => {
         const tokenData = await tokenRes.json();
         if (tokenData.success && tokenData.token) {
           sessionStorage.setItem('adminSessionToken', tokenData.token);
+          sessionStorage.setItem('sessionToken', tokenData.token);
           localStorage.setItem('adminSessionToken', tokenData.token);
+          localStorage.setItem('sessionToken', tokenData.token);
         }
       } catch (err) {
         console.warn('Admin session token pre-fetch deferred:', err);
@@ -90,6 +92,12 @@ const AdminLogin = () => {
       const data = await response.json();
 
       if (response.ok && data.success) {
+        if (data.token) {
+          sessionStorage.setItem('adminSessionToken', data.token);
+          sessionStorage.setItem('sessionToken', data.token);
+          localStorage.setItem('adminSessionToken', data.token);
+          localStorage.setItem('sessionToken', data.token);
+        }
         sessionStorage.setItem('adminAuth', 'true');
         sessionStorage.setItem('currentUser', data.staff.username);
         sessionStorage.setItem('staffName', data.staff.name);

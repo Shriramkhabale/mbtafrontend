@@ -43,6 +43,51 @@ const SelectField = ({ label, name, value, onChange, children, required = false 
   );
 };
 
+const getFocusableElements = (container) => Array.from(container.querySelectorAll(
+  'input:not([type="hidden"]):not([type="file"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+)).filter((element) => (
+  element.tabIndex >= 0 &&
+  element.getClientRects().length > 0 &&
+  window.getComputedStyle(element).visibility !== 'hidden'
+));
+
+const handleFormTabNavigation = (event) => {
+  if (event.key !== 'Tab') return;
+
+  const form = event.currentTarget;
+  const controls = getFocusableElements(form);
+  const currentIndex = controls.indexOf(event.target);
+  if (currentIndex < 0) return;
+
+  const direction = event.shiftKey ? -1 : 1;
+  const visualControls = [...controls].sort((a, b) => {
+    const aRect = a.getBoundingClientRect();
+    const bRect = b.getBoundingClientRect();
+    return aRect.top - bRect.top || aRect.left - bRect.left;
+  });
+  const visualIndex = visualControls.indexOf(event.target);
+  const nextVisualControl = visualControls[visualIndex + direction];
+  const nextDomControl = controls[currentIndex + direction];
+
+  if (nextVisualControl) {
+    if (nextVisualControl !== nextDomControl) {
+      event.preventDefault();
+      nextVisualControl.focus();
+    }
+    return;
+  }
+
+  const documentControls = getFocusableElements(document);
+  const documentIndex = documentControls.indexOf(event.target);
+  for (let index = documentIndex + direction; index >= 0 && index < documentControls.length; index += direction) {
+    if (!form.contains(documentControls[index])) {
+      event.preventDefault();
+      documentControls[index].focus();
+      return;
+    }
+  }
+};
+
 const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload, isSubmitting, customFields = [], tabs = [], onBack }) => {
   const isIndividual = !data.category || data.category === 'INDIVIDUAL';
   const tabObj = (Array.isArray(tabs) ? tabs.find(t => t.id === 'epan_correction' || t.id === 'manual_pan_correction') : null) || {
@@ -62,7 +107,7 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
 
   return (
     <FieldConfigContext.Provider value={getFieldConfig}>
-    <form onSubmit={onSubmit} className="manual-pan-form">
+    <form onSubmit={onSubmit} onKeyDown={handleFormTabNavigation} className="manual-pan-form">
       {/* Top Header Row (Exact match for Screenshot 2 / New Pan Application) */}
       <div className="manual-pan-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
         <h3 style={{ margin: 0, color: '#0284c7', fontSize: '18px', fontWeight: '800' }}>
@@ -156,32 +201,57 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
               <span className="form-section-icon">☑️</span>
               <h4 className="form-section-title" style={{ color: '#ea580c' }}>Select Fields to Update / Correct (Tick Boxes)</h4>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', padding: '6px 0' }}>
-              <label className="pan-correction-tick-label">
-                <input type="checkbox" name="nameCorrection" checked={Boolean(data.nameCorrection)} onChange={(e) => onChange({ target: { name: 'nameCorrection', value: e.target.checked } })} />
-                <span>Correct Name</span>
-              </label>
-              <label className="pan-correction-tick-label">
-                <input type="checkbox" name="dobCorrection" checked={Boolean(data.dobCorrection)} onChange={(e) => onChange({ target: { name: 'dobCorrection', value: e.target.checked } })} />
-                <span>Correct Date of Birth</span>
-              </label>
-              <label className="pan-correction-tick-label">
-                <input type="checkbox" name="genderCorrection" checked={Boolean(data.genderCorrection)} onChange={(e) => onChange({ target: { name: 'genderCorrection', value: e.target.checked } })} />
-                <span>Correct Gender</span>
-              </label>
-              <label className="pan-correction-tick-label">
-                <input type="checkbox" name="addressCorrection" checked={Boolean(data.addressCorrection)} onChange={(e) => onChange({ target: { name: 'addressCorrection', value: e.target.checked } })} />
-                <span>Update Address</span>
-              </label>
-              <label className="pan-correction-tick-label">
-                <input type="checkbox" name="fatherCorrection" checked={Boolean(data.fatherCorrection)} onChange={(e) => onChange({ target: { name: 'fatherCorrection', value: e.target.checked } })} />
-                <span>Correct Parent Name</span>
-              </label>
-              <label className="pan-correction-tick-label">
-                <input type="checkbox" name="contactCorrection" checked={Boolean(data.contactCorrection)} onChange={(e) => onChange({ target: { name: 'contactCorrection', value: e.target.checked } })} />
-                <span>Update Mobile / Email</span>
-              </label>
-            </div>
+            {isIndividual ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', padding: '6px 0' }}>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="nameCorrection" checked={Boolean(data.nameCorrection)} onChange={(e) => onChange({ target: { name: 'nameCorrection', value: e.target.checked } })} />
+                  <span>Correct Name</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="dobCorrection" checked={Boolean(data.dobCorrection)} onChange={(e) => onChange({ target: { name: 'dobCorrection', value: e.target.checked } })} />
+                  <span>Correct Date of Birth</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="genderCorrection" checked={Boolean(data.genderCorrection)} onChange={(e) => onChange({ target: { name: 'genderCorrection', value: e.target.checked } })} />
+                  <span>Correct Gender</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="addressCorrection" checked={Boolean(data.addressCorrection)} onChange={(e) => onChange({ target: { name: 'addressCorrection', value: e.target.checked } })} />
+                  <span>Update Address</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="fatherCorrection" checked={Boolean(data.fatherCorrection)} onChange={(e) => onChange({ target: { name: 'fatherCorrection', value: e.target.checked } })} />
+                  <span>Correct Parent Name</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="contactCorrection" checked={Boolean(data.contactCorrection)} onChange={(e) => onChange({ target: { name: 'contactCorrection', value: e.target.checked } })} />
+                  <span>Update Mobile / Email</span>
+                </label>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', padding: '6px 0' }}>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="nameCorrection" checked={Boolean(data.nameCorrection)} onChange={(e) => onChange({ target: { name: 'nameCorrection', value: e.target.checked } })} />
+                  <span>Name</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="dobCorrection" checked={Boolean(data.dobCorrection)} onChange={(e) => onChange({ target: { name: 'dobCorrection', value: e.target.checked } })} />
+                  <span>Date of Incorporation</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="addressCorrection" checked={Boolean(data.addressCorrection)} onChange={(e) => onChange({ target: { name: 'addressCorrection', value: e.target.checked } })} />
+                  <span>Office Address</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="tinCorrection" checked={Boolean(data.tinCorrection)} onChange={(e) => onChange({ target: { name: 'tinCorrection', value: e.target.checked } })} />
+                  <span>Taxpayer Identification Number in the country of residence</span>
+                </label>
+                <label className="pan-correction-tick-label">
+                  <input type="checkbox" name="contactCorrection" checked={Boolean(data.contactCorrection)} onChange={(e) => onChange({ target: { name: 'contactCorrection', value: e.target.checked } })} />
+                  <span>Contact Details</span>
+                </label>
+              </div>
+            )}
           </div>
 
           {/* Section 1: Personal Details */}
@@ -396,8 +466,34 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
             IF CATEGORY IS NOT INDIVIDUAL -> RENDER NON-INDIVIDUAL CORRECTION FORM
            ========================================================================= */
         <div className="non-individual-form-wrapper" style={{ marginTop: '16px' }}>
-          <div className="pan-nonindiv-banner">
-            🏢 <strong>Request For Changes Or Correction in PAN Data [For Non-Individual]</strong>: Update of PAN Record for {data.category} (Company / Firm / Trust / Entity / Association of Persons / Body of Individuals / HUF / LLP).
+
+          <div className="form-section-card pan-correction-tick-card">
+            <div className="form-section-header">
+              <span className="form-section-icon">☑️</span>
+              <h4 className="form-section-title" style={{ color: '#ea580c' }}>Select Fields to Update / Correct (Tick Boxes)</h4>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', padding: '6px 0' }}>
+              <label className="pan-correction-tick-label">
+                <input type="checkbox" name="nameCorrection" checked={Boolean(data.nameCorrection)} onChange={(e) => onChange({ target: { name: 'nameCorrection', value: e.target.checked } })} />
+                <span>Name</span>
+              </label>
+              <label className="pan-correction-tick-label">
+                <input type="checkbox" name="dobCorrection" checked={Boolean(data.dobCorrection)} onChange={(e) => onChange({ target: { name: 'dobCorrection', value: e.target.checked } })} />
+                <span>Date of Incorporation</span>
+              </label>
+              <label className="pan-correction-tick-label">
+                <input type="checkbox" name="addressCorrection" checked={Boolean(data.addressCorrection)} onChange={(e) => onChange({ target: { name: 'addressCorrection', value: e.target.checked } })} />
+                <span>Office Address</span>
+              </label>
+              <label className="pan-correction-tick-label">
+                <input type="checkbox" name="tinCorrection" checked={Boolean(data.tinCorrection)} onChange={(e) => onChange({ target: { name: 'tinCorrection', value: e.target.checked } })} />
+                <span>Taxpayer Identification Number in the country of residence</span>
+              </label>
+              <label className="pan-correction-tick-label">
+                <input type="checkbox" name="contactCorrection" checked={Boolean(data.contactCorrection)} onChange={(e) => onChange({ target: { name: 'contactCorrection', value: e.target.checked } })} />
+                <span>Contact Details</span>
+              </label>
+            </div>
           </div>
 
           {/* PART A: ENTITY INFORMATION */}
@@ -674,7 +770,7 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
               <div className="file-upload-info-group">
                 <span className="file-upload-icon">👤</span>
                 <div>
-                  <div className="file-upload-title" style={{ fontSize: '12.5px' }}>Upload Applicant Photo *</div>
+                  <div className="file-upload-title" style={{ fontSize: '12.5px' }}>Upload Applicant Photo</div>
                   <div className="file-upload-subtitle" style={{ fontSize: '10.5px' }}>JPG, PNG photo</div>
                 </div>
               </div>
@@ -690,7 +786,7 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
                 <span className="file-upload-icon">✍️</span>
                 <div>
                   <div className="file-upload-title" style={{ fontSize: '12.5px' }}>
-                    Upload Applicant Signature *
+                    Upload Applicant Signature
                   </div>
                   <div className="file-upload-subtitle" style={{ fontSize: '10.5px' }}>JPG, PNG signature image</div>
                 </div>
@@ -741,7 +837,7 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
             <div className="file-upload-info-group">
               <span className="file-upload-icon">🪪</span>
               <div>
-                <div className="file-upload-title" style={{ fontSize: '12.5px' }}>Upload Identity Proof *</div>
+                <div className="file-upload-title" style={{ fontSize: '12.5px' }}>Upload Identity Proof</div>
                 <div className="file-upload-subtitle" style={{ fontSize: '10.5px' }}>Identity document (PDF/JPG)</div>
               </div>
             </div>
@@ -755,7 +851,7 @@ const PanCorrectionForm = ({ data, onChange, onFileChange, onSubmit, onDownload,
             <div className="file-upload-info-group">
               <span className="file-upload-icon">🏠</span>
               <div>
-                <div className="file-upload-title" style={{ fontSize: '12.5px' }}>Upload Address Proof *</div>
+                <div className="file-upload-title" style={{ fontSize: '12.5px' }}>Upload Address Proof</div>
                 <div className="file-upload-subtitle" style={{ fontSize: '10.5px' }}>Address document (PDF/JPG)</div>
               </div>
             </div>

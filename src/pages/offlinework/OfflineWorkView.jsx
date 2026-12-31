@@ -197,14 +197,6 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
     const mobileNumber = String(mobileValue || '').trim();
     const email = formData.email || formData.emailId || '';
 
-    if (!mobileNumber || mobileNumber.length < 10) {
-      return Swal.fire({
-        icon: 'warning',
-        title: 'Valid Mobile Number Required',
-        text: 'Please enter a valid 10-digit mobile number for notification and updates.'
-      });
-    }
-
     const feeAmount = typeof activeTab.fee === 'number' ? activeTab.fee : 0;
     const currentBal = Number(walletBalance || 0);
 
@@ -231,7 +223,7 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
         <div style="text-align: left; font-size: 14px; color: #334155; line-height: 1.6;">
           <p style="margin: 0 0 6px;"><b>Service:</b> ${activeTab.label}</p>
           <p style="margin: 0 0 6px;"><b>Applicant:</b> ${applicantName}</p>
-          <p style="margin: 0 0 6px;"><b>Mobile:</b> ${mobileNumber}</p>
+          ${mobileNumber ? `<p style="margin: 0 0 6px;"><b>Mobile:</b> ${mobileNumber}</p>` : ''}
           <p style="margin: 0 0 6px;"><b>Application Fee:</b> ₹${feeAmount}</p>
         </div>
       `,
@@ -850,10 +842,12 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
                   <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 700 }}>SERVICE TYPE</span>
                   <b>{ackModalData.serviceName}</b>
                 </div>
-                <div>
-                  <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 700 }}>MOBILE NUMBER</span>
-                  <b>{ackModalData.mobileNumber}</b>
-                </div>
+                {ackModalData.mobileNumber && (
+                  <div>
+                    <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 700 }}>MOBILE NUMBER</span>
+                    <b>{ackModalData.mobileNumber}</b>
+                  </div>
+                )}
                 <div>
                   <span style={{ color: '#64748b', display: 'block', fontSize: '11px', fontWeight: 700 }}>FEE DEBITED</span>
                   <b style={{ color: '#ea580c' }}>₹{ackModalData.feePaid}</b>
@@ -862,14 +856,6 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
             </div>
 
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="offline-back-btn"
-                style={{ background: '#f1f5f9' }}
-              >
-                🖨️ Print Slip
-              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -983,7 +969,10 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
               {selectedAppForModal.details && Object.keys(selectedAppForModal.details).length > 0 ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
                   {Object.entries(selectedAppForModal.details).map(([k, v]) => {
-                    const isFileVal = typeof v === 'string' && (v.startsWith('data:') || v.startsWith('http'));
+                    const isFileVal = typeof v === 'string' && (v.startsWith('data:') || v.startsWith('http') || v.startsWith('r2://'));
+                    const fileHref = typeof v === 'string' && v.startsWith('r2://')
+                      ? `${API_URL}/api/offline-work/submissions/${selectedAppForModal._id}/attachment/${encodeURIComponent(k)}`
+                      : v;
                     return (
                       <div key={k} className="offline-modal-field-item" style={{ background: '#f8fafc', padding: '8px 10px', borderRadius: '8px', border: '1px solid #f1f5f9' }}>
                         <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', display: 'block' }}>
@@ -991,7 +980,7 @@ const OfflineWorkView = ({ currentUser, walletBalance, theme, userPermissions })
                         </span>
                         {isFileVal ? (
                           <a
-                            href={v}
+                            href={fileHref}
                             target="_blank"
                             rel="noreferrer"
                             style={{ fontSize: '12px', color: '#0284c7', fontWeight: 800, textDecoration: 'underline' }}

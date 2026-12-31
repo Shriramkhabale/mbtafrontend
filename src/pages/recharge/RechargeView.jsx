@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import './RechargeView.css';
 import { apiFetch } from '../../utils/apiClient';
 import Swal from 'sweetalert2';
@@ -36,8 +36,17 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
   const [plans, setPlans] = useState(null);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState('');
+  const [activePlanCategory, setActivePlanCategory] = useState('');
   const [selectedPlanKey, setSelectedPlanKey] = useState('');
   const [operatorSearch, setOperatorSearch] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('All');
+  const [historyFromDate, setHistoryFromDate] = useState('');
+  const [historyToDate, setHistoryToDate] = useState('');
+  const [detectingOperator, setDetectingOperator] = useState(false);
+  const [detectedOperatorMsg, setDetectedOperatorMsg] = useState('');
+  const [operatorDetectionError, setOperatorDetectionError] = useState('');
+  const operatorDetectionRequest = useRef(0);
   const [formData, setFormData] = useState({
     number: '',
     amount: '',
@@ -207,17 +216,86 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value,
-      ...(name === 'circlecode' && selectedPlanKey ? { amount: '' } : {})
-    }));
+    if (name === 'number') {
+      operatorDetectionRequest.current += 1;
+      setFormData(prev => ({
+        ...prev,
+        number: value,
+        ...(detectedOperatorMsg ? { operatorcode: '', circlecode: '0' } : {}),
+        ...(selectedPlanKey ? { amount: '' } : {})
+      }));
+      setPlans(null);
+      setPlansError('');
+      setSelectedPlanKey('');
+      setDetectedOperatorMsg('');
+      setOperatorDetectionError('');
+      setDetectingOperator(false);
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: value,
+        ...(name === 'circlecode' && selectedPlanKey ? { amount: '' } : {})
+      }));
+    }
     if (name === 'circlecode') {
       setPlans(null);
       setPlansError('');
       setSelectedPlanKey('');
     } else if (name === 'amount') {
       setSelectedPlanKey('');
+    }
+  };
+
+  /**
+   * Auto-detect operator & circle when a 10-digit mobile number is entered.
+   * Only runs on mobilePrepaid tab — other categories don't need auto-detect.
+   */
+  const handleNumberBlur = async (e) => {
+    const number = String(e.target.value || '').trim();
+    if (activeTab !== 'mobilePrepaid' || !/^\d{10}$/.test(number)) return;
+
+    const requestId = ++operatorDetectionRequest.current;
+    try {
+      setDetectingOperator(true);
+      setDetectedOperatorMsg('');
+      setOperatorDetectionError('');
+
+      const response = await apiFetch(
+        `/api/a1topup/detect-operator?number=${encodeURIComponent(number)}`,
+        { headers: getSessionHeaders() }
+      );
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Unable to detect operator and circle');
+      }
+
+      if (requestId !== operatorDetectionRequest.current) return;
+
+      const matchedCircle = circles.find((circle) => circle.code === result.circleCode);
+      if (!result.operatorCode || result.circleCode === '0') {
+        throw new Error('The detected operator or circle is not available for recharge.');
+      }
+      setFormData(prev => ({
+        ...prev,
+        operatorcode: result.operatorCode,
+        circlecode: result.circleCode
+      }));
+      setOperatorSearch('');
+      setPlans(null);
+      setPlansError('');
+      setSelectedPlanKey('');
+      setDetectedOperatorMsg(
+        `Detected: ${result.operatorName || result.operatorCode} · ${result.circleName || matchedCircle?.name || result.circleCode}`
+      );
+    } catch (error) {
+      if (requestId === operatorDetectionRequest.current) {
+        setOperatorDetectionError(error.message || 'Unable to detect operator and circle');
+      }
+    } finally {
+      if (requestId === operatorDetectionRequest.current) {
+        setDetectingOperator(false);
+      }
     }
   };
 
@@ -375,11 +453,17 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
             name="number"
             value={formData.number}
             onChange={handleInputChange}
+            onBlur={handleNumberBlur}
             placeholder="Enter phone number"
             maxLength="15"
             required
             className="form-input"
           />
+          {detectingOperator && <small role="status">Detecting operator and circle...</small>}
+          {detectedOperatorMsg && <small role="status">{detectedOperatorMsg}</small>}
+          {operatorDetectionError && (
+            <small className="operator-state-error" role="alert">{operatorDetectionError}</small>
+          )}
         </div>
 
         <div className="form-group operator-picker">
@@ -389,16 +473,6 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
               <span>{operators.length} providers</span>
             )}
           </div>
-
-          <input
-            type="search"
-            value={operatorSearch}
-            onChange={(event) => setOperatorSearch(event.target.value)}
-            placeholder="Search operators by name or code"
-            className="form-input operator-search"
-            aria-label="Search operators"
-            disabled={operatorsLoading || Boolean(operatorsError)}
-          />
 
           {operatorsLoading ? (
             <div className="operator-state">Loading provider catalogue...</div>
@@ -492,33 +566,69 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
                 {!plans.canSelect && ' Plan selection is disabled while recharge mode is live.'}
               </div>
             )}
-            {plans && Object.entries(plans.groups || {}).map(([groupName, groupPlans]) => (
-              Array.isArray(groupPlans) && groupPlans.length > 0 && (
-                <div className="plan-group" key={groupName}>
-                  <h4>{groupName}</h4>
-                  <div className="plan-grid">
-                    {groupPlans.map((plan, index) => {
-                      if (!plan || typeof plan !== 'object') return null;
-                      const planKey = `${groupName}-${index}`;
-                      const amount = Number(plan.rs ?? plan.amount);
+            {plans && (() => {
+              const nonEmptyGroups = Object.entries(plans.groups || {}).filter(
+                ([, gp]) => Array.isArray(gp) && gp.length > 0
+              );
+              if (nonEmptyGroups.length === 0) return null;
+              const currentCat = nonEmptyGroups.some(([name]) => name === activePlanCategory)
+                ? activePlanCategory
+                : nonEmptyGroups[0][0];
+              const activeGroup = nonEmptyGroups.find(([name]) => name === currentCat) || nonEmptyGroups[0];
+              return (
+                <>
+                  <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '6px 2px 12px', marginBottom: '6px' }}>
+                    {nonEmptyGroups.map(([groupName, gp]) => {
+                      const isAct = groupName === currentCat;
                       return (
                         <button
+                          key={groupName}
                           type="button"
-                          key={planKey}
-                          className={`plan-card${selectedPlanKey === planKey ? ' selected' : ''}`}
-                          disabled={!plans.canSelect || !Number.isFinite(amount) || amount < 10}
-                          onClick={() => selectPlan(plan, planKey)}
+                          onClick={() => setActivePlanCategory(groupName)}
+                          style={{
+                            padding: '8px 15px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            fontSize: '12.5px',
+                            fontWeight: 700,
+                            background: isAct ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#eff6ff',
+                            color: isAct ? '#ffffff' : '#334155',
+                            boxShadow: isAct ? '0 4px 12px rgba(102, 126, 234, 0.3)' : 'none',
+                          }}
                         >
-                          <strong>₹{Number.isFinite(amount) ? amount : '—'}</strong>
-                          <span>{plan.validity || 'Validity not specified'}</span>
-                          <small>{plan.desc || plan.description || 'Recharge pack'}</small>
+                          {groupName} ({gp.length})
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              )
-            ))}
+                  <div className="plan-group" key={activeGroup[0]}>
+                    <h4>{activeGroup[0]}</h4>
+                    <div className="plan-grid">
+                      {activeGroup[1].map((plan, index) => {
+                        if (!plan || typeof plan !== 'object') return null;
+                        const planKey = `${activeGroup[0]}-${index}`;
+                        const amount = Number(plan.rs ?? plan.amount);
+                        return (
+                          <button
+                            type="button"
+                            key={planKey}
+                            className={`plan-card${selectedPlanKey === planKey ? ' selected' : ''}`}
+                            disabled={!plans.canSelect || !Number.isFinite(amount) || amount < 10}
+                            onClick={() => selectPlan(plan, planKey)}
+                          >
+                            <strong>₹{Number.isFinite(amount) ? amount : '—'}</strong>
+                            <span>{plan.validity || 'Validity not specified'}</span>
+                            <small>{plan.desc || plan.description || 'Recharge pack'}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </section>
         )}
 
@@ -567,8 +677,70 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
       );
     }
 
+    const filteredHistory = rechargeHistory.filter((tx) => {
+      const q = historySearch.trim().toLowerCase();
+      if (q) {
+        const num = String(tx.number || '').toLowerCase();
+        const op = String(tx.operator || tx.operatorName || '').toLowerCase();
+        const tid = String(tx.transactionId || tx.txnid || tx._id || '').toLowerCase();
+        if (!num.includes(q) && !op.includes(q) && !tid.includes(q)) return false;
+      }
+      if (historyStatus !== 'All') {
+        if (String(tx.status || '').toLowerCase() !== historyStatus.toLowerCase()) return false;
+      }
+      if (historyFromDate) {
+        const txDate = new Date(tx.createdAt).toISOString().slice(0, 10);
+        if (txDate < historyFromDate) return false;
+      }
+      if (historyToDate) {
+        const txDate = new Date(tx.createdAt).toISOString().slice(0, 10);
+        if (txDate > historyToDate) return false;
+      }
+      return true;
+    });
+
     return (
       <div className="history-table">
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px', alignItems: 'center' }}>
+          <input
+            type="text"
+            placeholder="Search by Number, Operator or Transaction ID..."
+            value={historySearch}
+            onChange={(e) => setHistorySearch(e.target.value)}
+            style={{ flex: '1 1 220px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          />
+          <select
+            value={historyStatus}
+            onChange={(e) => setHistoryStatus(e.target.value)}
+            style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+          >
+            <option value="All">All Status</option>
+            <option value="Success">Success</option>
+            <option value="Pending">Pending</option>
+            <option value="Failed">Failed</option>
+          </select>
+          <input
+            type="date"
+            value={historyFromDate}
+            onChange={(e) => setHistoryFromDate(e.target.value)}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          />
+          <input
+            type="date"
+            value={historyToDate}
+            onChange={(e) => setHistoryToDate(e.target.value)}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+          />
+          {(historySearch || historyStatus !== 'All' || historyFromDate || historyToDate) && (
+            <button
+              type="button"
+              onClick={() => { setHistorySearch(''); setHistoryStatus('All'); setHistoryFromDate(''); setHistoryToDate(''); }}
+              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Reset
+            </button>
+          )}
+        </div>
         <table>
           <thead>
             <tr>
@@ -582,7 +754,7 @@ const RechargeView = ({ walletBalance = 0, onBalanceUpdate }) => {
             </tr>
           </thead>
           <tbody>
-            {rechargeHistory.map((transaction, idx) => (
+            {filteredHistory.map((transaction, idx) => (
               <tr key={idx}>
                 <td>{new Date(transaction.createdAt).toLocaleString('en-IN')}</td>
                 <td>{transaction.number}</td>

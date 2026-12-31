@@ -1189,19 +1189,19 @@ export default function SupportTicketView({ userPermissions }) {
                       For critical or urgent issues, contact our support team directly via Phone or WhatsApp.
                     </p>
                     <div className="contact-action-buttons">
-                      {/* Phone Support — Uses exact number 80954 84660 */}
-                      <a href="tel:8095484660" className="contact-btn-phone">
-                        <span>📞</span> Call: 80954 84660
+                      {/* Phone Support — Uses exact number 77779 92981 */}
+                      <a href="tel:7777992981" className="contact-btn-phone">
+                        <span>📞</span> Call: 77779 92981
                       </a>
 
-                      {/* WhatsApp Support — Uses exact number 80954 84660 */}
+                      {/* WhatsApp Support — Uses exact number 77779 92981 */}
                       <a
-                        href="https://wa.me/918095484660"
+                        href="https://wa.me/917777992981"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="contact-btn-whatsapp"
                       >
-                        <span>💬</span> WhatsApp: 80954 84660
+                        <span>💬</span> WhatsApp: 77779 92981
                       </a>
                     </div>
                   </div>

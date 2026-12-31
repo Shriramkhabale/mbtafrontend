@@ -15,8 +15,9 @@ import PanApplicationReceiptModal from './PanApplicationReceiptModal';
 import { Form49ADirectEditModal } from './Form49ADirectEditModal'; // eslint-disable-line no-unused-vars
 import { ALL_INDIAN_STATES, INDIAN_STATES_DISTRICTS, ALL_INDIAN_DISTRICTS, PROOF_OF_IDENTITY_OPTIONS, PROOF_OF_ADDRESS_OPTIONS, PROOF_OF_DOB_OPTIONS } from '../../utils/indiaData';
 import { AO_CODES_LIST, getAoCodesForDistrict } from '../../utils/aoCodeData';
-import { API_URL, apiFetch } from '../../utils/apiClient';
+import { API_URL, apiFetch, getSessionAuthHeaders } from '../../utils/apiClient';
 import { hasUserAccess, getStoredUserPermissions, getPanTabPermissionKey } from '../../utils/userPermissions';
+import { PAN_SERVICE_CARDS } from '../../utils/panServiceCards';
 
 const PAPERLESS_PAN_TABS = ['epan_kyc', 'epan_correction_otp', 'epan_sign_photo', 'epan_correction_sign_photo'];
 const EPAN_SERVICE_TABS = ['find_pan_aadhaar', ...PAPERLESS_PAN_TABS];
@@ -98,8 +99,128 @@ const Toast = {
   }
 };
 
+const PanExternalServiceImageCard = ({ card, href, fallbackBackground, isLightTheme }) => {
+  const openService = () => window.open(href, '_blank', 'noopener,noreferrer');
+  const handleKeyDown = event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openService();
+    }
+  };
+  const footer = {
+    nsdl_status: {
+      subtitle: 'Track Protean / NSDL',
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+      )
+    },
+    nsdl_download: {
+      subtitle: 'Download e-PAN',
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      )
+    },
+    nsdl_reprint: {
+      subtitle: 'Reprint PAN Card',
+      icon: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <line x1="2" y1="10" x2="22" y2="10" />
+        </svg>
+      )
+    }
+  }[card.cardId];
+
+  return (
+    <div
+      className="pan-overview-card"
+      onClick={openService}
+      onKeyDown={handleKeyDown}
+      role="button"
+      tabIndex={0}
+      aria-label={card.title}
+      style={{
+        padding: 0,
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        cursor: 'pointer',
+        height: '142px',
+        minHeight: '142px',
+        maxHeight: '142px',
+        boxSizing: 'border-box',
+        border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
+        borderRadius: '14px',
+        background: fallbackBackground,
+        boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
+      }}
+    >
+      <div style={{ position: 'relative', width: '100%', height: '92px', flexShrink: 0, overflow: 'hidden', background: fallbackBackground }}>
+        {card.imageUrl && (
+          <img
+            src={card.imageUrl}
+            alt=""
+            aria-hidden="true"
+            onError={event => { event.currentTarget.style.display = 'none'; }}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        )}
+      </div>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        padding: '0 12px',
+        height: '48px',
+        background: isLightTheme ? '#ffffff' : '#0f172a',
+        borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
+        boxSizing: 'border-box',
+        flexShrink: 0
+      }}>
+        <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
+          {footer.icon}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
+          <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {card.title}
+          </span>
+          <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
+            {footer.subtitle}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const downloadReceiptToPc = (url) => {
   if (!url) return;
+  if (String(url).includes('/api/pancard/application/')) {
+    const viewer = window.open('about:blank', '_blank');
+    if (!viewer) {
+      showCustomToast('Popup blocked', 'Please allow popups to view the receipt.', 'error');
+      return;
+    }
+    fetch(url, { headers: getSessionAuthHeaders() })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Unable to load receipt.');
+        const objectUrl = URL.createObjectURL(await response.blob());
+        viewer.location.href = objectUrl;
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      })
+      .catch((error) => {
+        viewer.close();
+        showCustomToast('Receipt unavailable', error.message || 'Unable to load receipt.', 'error');
+      });
+    return;
+  }
   try {
     window.open(url, '_blank');
   } catch (e) {
@@ -503,6 +624,36 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const navigate = useNavigate();
   const location = useLocation();
   const [tabs, setTabs] = useState([]);
+  const [panServiceCardOverrides, setPanServiceCardOverrides] = useState([]);
+
+  const getPanServiceCard = cardId => {
+    const defaultCard = PAN_SERVICE_CARDS.find(card => card.cardId === cardId);
+    const override = panServiceCardOverrides.find(card => card.cardId === cardId);
+    if (!defaultCard) return { title: '', imageUrl: '' };
+    return {
+      ...defaultCard,
+      title: typeof override?.title === 'string' && override.title.trim()
+        ? override.title.trim()
+        : defaultCard.title,
+      imageUrl: override?.imageUrl || defaultCard.imageUrl
+    };
+  };
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/pancard/service-cards')
+      .then(response => {
+        if (!response.ok) throw new Error(`Request failed (${response.status})`);
+        return response.json();
+      })
+      .then(data => {
+        if (active && data.success && Array.isArray(data.cards)) {
+          setPanServiceCardOverrides(data.cards);
+        }
+      })
+      .catch(error => console.error('Error fetching PAN service card settings:', error));
+    return () => { active = false; };
+  }, []);
 
   const effectivePermissions = propUserPermissions || getStoredUserPermissions();
   const canAccessPanTab = (tabId) => {
@@ -548,6 +699,12 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [historyList, setHistoryList] = useState([]);
   const [historySubTab, setHistorySubTab] = useState('pancard');
+  const [statusApiSearch, setStatusApiSearch] = useState('');
+  const [statusApiFrom, setStatusApiFrom] = useState('');
+  const [statusApiTo, setStatusApiTo] = useState('');
+  const [statusApiServiceFilter, setStatusApiServiceFilter] = useState('All');
+  const [statusApiStatusFilter, setStatusApiStatusFilter] = useState('All');
+  const [statusApiPageSize, setStatusApiPageSize] = useState(10);
   const [statusApiHistoryList, setStatusApiHistoryList] = useState(() => {
     try {
       const raw = localStorage.getItem('mbmitra_status_api_history');
@@ -1378,10 +1535,6 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
     if (isIndiv) {
       if (!correctionData.aadhaarNumber || (!correctionData.lastName && !correctionData.nameAsPerAadhaar) || !correctionData.mobileNumber || !correctionData.email) {
         Toast.fire({ icon: 'error', title: 'Please complete Aadhaar Number, Name, Mobile Number and Email.' });
-        return;
-      }
-      if (!correctionData.photoUrl || !correctionData.signatureUrl) {
-        Toast.fire({ icon: 'error', title: 'Please upload both Applicant Photo and Signature.' });
         return;
       }
     } else {
@@ -3046,11 +3199,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
             {/* Service Cards Grid (Compact Size) */}
             <div className="pan-landing-overview-grid">
-              {canAccessPanTab('manual_new_pan') && matchesServiceQuery('New PAN Application') && (
+              {canAccessPanTab('manual_new_pan') && (matchesServiceQuery('New PAN Application') || matchesServiceQuery(getPanServiceCard('manual_new_pan').title)) && (
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('manual_new_pan')}
-                  title="New PAN Application"
+                  title={getPanServiceCard('manual_new_pan').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3065,8 +3218,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-manual-new-banner.jpg"
-                      alt="New PAN Application"
+                      src={getPanServiceCard('manual_new_pan').imageUrl}
+                      alt={getPanServiceCard('manual_new_pan').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3100,22 +3253,19 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Manual New PAN
-                      </span>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Application
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('manual_new_pan').title}
                       </span>
                     </div>
                   </div>
                 </div>
               )}
 
-              {canAccessPanTab('epan_correction') && matchesServiceQuery('PAN Correction') && (
+              {canAccessPanTab('epan_correction') && (matchesServiceQuery('PAN Correction') || matchesServiceQuery(getPanServiceCard('epan_correction').title)) && (
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_correction')}
-                  title="PAN Correction"
+                  title={getPanServiceCard('epan_correction').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3130,8 +3280,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-manual-correction-banner.jpg"
-                      alt="PAN Correction"
+                      src={getPanServiceCard('epan_correction').imageUrl}
+                      alt={getPanServiceCard('epan_correction').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3162,11 +3312,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Manual PAN
-                      </span>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Correction & Reprint
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('epan_correction').title}
                       </span>
                     </div>
                   </div>
@@ -3178,7 +3325,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_kyc')}
-                  title="E-Pan Kyc"
+                  title={getPanServiceCard('epan_kyc').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3193,8 +3340,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-paperless-kyc-banner.jpg"
-                      alt="E-Pan Kyc"
+                      src={getPanServiceCard('epan_kyc').imageUrl}
+                      alt={getPanServiceCard('epan_kyc').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3227,11 +3374,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        E-PAN KYC -
-                      </span>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        New PAN
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('epan_kyc').title}
                       </span>
                     </div>
                   </div>
@@ -3243,7 +3387,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_correction_otp')}
-                  title="E-Pan Correction"
+                  title={getPanServiceCard('epan_correction_otp').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3258,8 +3402,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-paperless-corr-banner.jpg"
-                      alt="E-Pan Correction"
+                      src={getPanServiceCard('epan_correction_otp').imageUrl}
+                      alt={getPanServiceCard('epan_correction_otp').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3290,11 +3434,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        E-PAN KYC -
-                      </span>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Correction
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('epan_correction_otp').title}
                       </span>
                     </div>
                   </div>
@@ -3306,7 +3447,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_sign_photo')}
-                  title="EPan (Sign&Photo)"
+                  title={getPanServiceCard('epan_sign_photo').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3321,8 +3462,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-paperless-photo-banner.jpg"
-                      alt="EPan (Sign&Photo)"
+                      src={getPanServiceCard('epan_sign_photo').imageUrl}
+                      alt={getPanServiceCard('epan_sign_photo').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3353,8 +3494,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        E-Sign New PAN
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('epan_sign_photo').title}
                       </span>
                     </div>
                   </div>
@@ -3366,7 +3507,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('epan_correction_sign_photo')}
-                  title="E Pan Correction photo with sign"
+                  title={getPanServiceCard('epan_correction_sign_photo').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3381,8 +3522,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-paperless-corr-sign-banner.jpg"
-                      alt="E Pan Correction photo with sign"
+                      src={getPanServiceCard('epan_correction_sign_photo').imageUrl}
+                      alt={getPanServiceCard('epan_correction_sign_photo').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3414,11 +3555,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        E-Sign PAN
-                      </span>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Correction
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('epan_correction_sign_photo').title}
                       </span>
                     </div>
                   </div>
@@ -3426,11 +3564,11 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
               )}
 
               {/* Find My PAN */}
-              {canAccessPanTab('find_pan_aadhaar') && matchesServiceQuery('Find My PAN') && (
+              {canAccessPanTab('find_pan_aadhaar') && (matchesServiceQuery('Find My PAN') || matchesServiceQuery(getPanServiceCard('find_pan_aadhaar').title)) && (
                 <div
                   className="pan-overview-card"
                   onClick={() => switchTab('find_pan_aadhaar')}
-                  title="Find My PAN"
+                  title={getPanServiceCard('find_pan_aadhaar').title}
                   style={{
                     padding: 0,
                     overflow: 'hidden',
@@ -3445,8 +3583,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 >
                   <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                     <img
-                      src="/pan-find-pan-banner.jpg"
-                      alt="Find My PAN"
+                      src={getPanServiceCard('find_pan_aadhaar').imageUrl}
+                      alt={getPanServiceCard('find_pan_aadhaar').title}
                       className="pan-card-top-img"
                       style={{
                         width: '100%',
@@ -3477,8 +3615,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </svg>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        Find PAN Card
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {getPanServiceCard('find_pan_aadhaar').title}
                       </span>
                     </div>
                   </div>
@@ -3488,7 +3626,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
 
               {/* Status API Individual Service Cards (Extracted to main dashboard) */}
               {canAccessPanTab('status_api') && STATUS_API_SERVICES.map(service => {
-                if (!matchesServiceQuery(service.label) && !matchesServiceQuery(service.badge) && !matchesServiceQuery('Status API')) {
+                const configuredCard = getPanServiceCard(service.id);
+                if (!matchesServiceQuery(service.label) && !matchesServiceQuery(service.badge) &&
+                  !matchesServiceQuery('Status API') && !matchesServiceQuery(configuredCard.title)) {
                   return null;
                 }
                 const serviceCardMeta = {
@@ -3564,6 +3704,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                 };
                 if (serviceCardMeta[service.id]) {
                   const meta = serviceCardMeta[service.id];
+                  const card = configuredCard;
                   return (
                     <div
                       key={service.id}
@@ -3574,7 +3715,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       }}
                       role="button"
                       tabIndex={0}
-                      title={service.label}
+                      title={card.title}
                       style={{
                         padding: 0,
                         overflow: 'hidden',
@@ -3589,8 +3730,8 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     >
                       <div className="pan-card-image-wrap" style={{ width: '100%', height: '94px', flexShrink: 0, overflow: 'hidden' }}>
                         <img
-                          src={meta.banner}
-                          alt={service.label}
+                          src={card.imageUrl}
+                          alt={card.title}
                           className="pan-card-top-img"
                           style={{
                             width: '100%',
@@ -3618,14 +3759,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                           {meta.icon}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                          <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {meta.line1}
+                          <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                            {card.title}
                           </span>
-                          {meta.line2 && (
-                            <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {meta.line2}
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -3686,169 +3822,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                   </div>
                 );
               })}
-              <div
-                className="pan-overview-card"
-                onClick={() => window.open('https://tin.tin.proteantech.in/pantan/StatusTrack.html', '_blank', 'noopener,noreferrer')}
-                role="button"
-                tabIndex={0}
-                title="NSDL PAN Card Status"
-                style={{
-                  padding: 0,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
-                  borderRadius: '14px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
-                }}
-              >
-                <div style={{ height: '92px', background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#ea580c', textTransform: 'uppercase', letterSpacing: '0.5px' }}>PROTEAN / NSDL</span>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>PAN Card<br />Status Track</span>
-                  </div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(234,88,12,0.18)', fontSize: '22px' }}>🔍</div>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '0 12px',
-                    height: '48px',
-                    background: isLightTheme ? '#ffffff' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxSizing: 'border-box',
-                    flexShrink: 0
-                  }}
-                >
-                  <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      NSDL PAN Card Status
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
-                      Track Protean / NSDL
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div
-                className="pan-overview-card"
-                onClick={() => window.open('https://onlineservices.proteantech.in/paam/requestAndDownloadEPAN.html', '_blank', 'noopener,noreferrer')}
-                role="button"
-                tabIndex={0}
-                title="NSDL PAN Card Download"
-                style={{
-                  padding: 0,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
-                  borderRadius: '14px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
-                }}
-              >
-                <div style={{ height: '92px', background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>PROTEAN / NSDL</span>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Download<br />e-PAN Card</span>
-                  </div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(29,78,216,0.18)', fontSize: '22px' }}>📥</div>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '0 12px',
-                    height: '48px',
-                    background: isLightTheme ? '#ffffff' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxSizing: 'border-box',
-                    flexShrink: 0
-                  }}
-                >
-                  <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="7 10 12 15 17 10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      NSDL PAN Card Download
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
-                      Download e-PAN
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div
-                className="pan-overview-card"
-                onClick={() => window.open('https://onlineservices.proteantech.in/paam/ReprintEPan.html', '_blank', 'noopener,noreferrer')}
-                role="button"
-                tabIndex={0}
-                title="NSDL PAN Card Reprint"
-                style={{
-                  padding: 0,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
-                  borderRadius: '14px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
-                }}
-              >
-                <div style={{ height: '92px', background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 55%, #a7f3d0 100%)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.5px' }}>PROTEAN / NSDL</span>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Reprint<br />PAN Card</span>
-                  </div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(4,120,87,0.18)', fontSize: '22px' }}>🪪</div>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '0 12px',
-                    height: '48px',
-                    background: isLightTheme ? '#ffffff' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxSizing: 'border-box',
-                    flexShrink: 0
-                  }}
-                >
-                  <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="2" y="5" width="20" height="14" rx="2" />
-                      <line x1="2" y1="10" x2="22" y2="10" />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      NSDL PAN Card Reprint
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
-                      Reprint PAN Card
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <PanExternalServiceImageCard card={getPanServiceCard('nsdl_status')} href="https://tin.tin.proteantech.in/pantan/StatusTrack.html" fallbackBackground="linear-gradient(135deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%)" isLightTheme={isLightTheme} />
+              <PanExternalServiceImageCard card={getPanServiceCard('nsdl_download')} href="https://onlineservices.proteantech.in/paam/requestAndDownloadEPAN.html" fallbackBackground="linear-gradient(135deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%)" isLightTheme={isLightTheme} />
+              <PanExternalServiceImageCard card={getPanServiceCard('nsdl_reprint')} href="https://onlineservices.proteantech.in/paam/ReprintEPan.html" fallbackBackground="linear-gradient(135deg, #ecfdf5 0%, #d1fae5 55%, #a7f3d0 100%)" isLightTheme={isLightTheme} />
             </div>
 
             {/* Quick PAN Resizer Action Cards Row (Exact Match to Reference UI) */}
@@ -4192,169 +4168,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     </div>
                   );
                 })}
-              <div
-                className="pan-overview-card"
-                onClick={() => window.open('https://tin.tin.proteantech.in/pantan/StatusTrack.html', '_blank', 'noopener,noreferrer')}
-                role="button"
-                tabIndex={0}
-                title="NSDL PAN Card Status"
-                style={{
-                  padding: 0,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
-                  borderRadius: '14px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
-                }}
-              >
-                <div style={{ height: '92px', background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#ea580c', textTransform: 'uppercase', letterSpacing: '0.5px' }}>PROTEAN / NSDL</span>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>PAN Card<br />Status Track</span>
-                  </div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(234,88,12,0.18)', fontSize: '22px' }}>🔍</div>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '0 12px',
-                    height: '48px',
-                    background: isLightTheme ? '#ffffff' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxSizing: 'border-box',
-                    flexShrink: 0
-                  }}
-                >
-                  <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      NSDL PAN Card Status
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
-                      Track Protean / NSDL
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div
-                className="pan-overview-card"
-                onClick={() => window.open('https://onlineservices.proteantech.in/paam/requestAndDownloadEPAN.html', '_blank', 'noopener,noreferrer')}
-                role="button"
-                tabIndex={0}
-                title="NSDL PAN Card Download"
-                style={{
-                  padding: 0,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
-                  borderRadius: '14px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
-                }}
-              >
-                <div style={{ height: '92px', background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>PROTEAN / NSDL</span>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Download<br />e-PAN Card</span>
-                  </div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(29,78,216,0.18)', fontSize: '22px' }}>📥</div>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '0 12px',
-                    height: '48px',
-                    background: isLightTheme ? '#ffffff' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxSizing: 'border-box',
-                    flexShrink: 0
-                  }}
-                >
-                  <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="7 10 12 15 17 10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      NSDL PAN Card Download
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
-                      Download e-PAN
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div
-                className="pan-overview-card"
-                onClick={() => window.open('https://onlineservices.proteantech.in/paam/ReprintEPan.html', '_blank', 'noopener,noreferrer')}
-                role="button"
-                tabIndex={0}
-                title="NSDL PAN Card Reprint"
-                style={{
-                  padding: 0,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  border: isLightTheme ? '1px solid #fed7aa' : '1px solid rgba(251, 146, 60, 0.25)',
-                  borderRadius: '14px',
-                  background: isLightTheme ? '#ffffff' : '#0f172a',
-                  boxShadow: isLightTheme ? '0 4px 12px rgba(15, 23, 42, 0.05)' : '0 4px 12px rgba(0, 0, 0, 0.2)'
-                }}
-              >
-                <div style={{ height: '92px', background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 55%, #a7f3d0 100%)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', boxSizing: 'border-box' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.5px' }}>PROTEAN / NSDL</span>
-                    <span style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>Reprint<br />PAN Card</span>
-                  </div>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(4,120,87,0.18)', fontSize: '22px' }}>🪪</div>
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '0 12px',
-                    height: '48px',
-                    background: isLightTheme ? '#ffffff' : '#0f172a',
-                    borderTop: isLightTheme ? '1px solid #ffedd5' : '1px solid rgba(255, 255, 255, 0.08)',
-                    boxSizing: 'border-box',
-                    flexShrink: 0
-                  }}
-                >
-                  <div style={{ width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c', flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="2" y="5" width="20" height="14" rx="2" />
-                      <line x1="2" y1="10" x2="22" y2="10" />
-                    </svg>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: '1.2', minWidth: 0 }}>
-                    <span style={{ fontSize: '12px', fontWeight: '700', color: isLightTheme ? '#0f172a' : '#f8fafc', lineHeight: '1.25', letterSpacing: '-0.1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      NSDL PAN Card Reprint
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', lineHeight: '1.2' }}>
-                      Reprint PAN Card
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <PanExternalServiceImageCard card={getPanServiceCard('nsdl_status')} href="https://tin.tin.proteantech.in/pantan/StatusTrack.html" fallbackBackground="linear-gradient(135deg, #fff7ed 0%, #ffedd5 55%, #fed7aa 100%)" isLightTheme={isLightTheme} />
+              <PanExternalServiceImageCard card={getPanServiceCard('nsdl_download')} href="https://onlineservices.proteantech.in/paam/requestAndDownloadEPAN.html" fallbackBackground="linear-gradient(135deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%)" isLightTheme={isLightTheme} />
+              <PanExternalServiceImageCard card={getPanServiceCard('nsdl_reprint')} href="https://onlineservices.proteantech.in/paam/ReprintEPan.html" fallbackBackground="linear-gradient(135deg, #ecfdf5 0%, #d1fae5 55%, #a7f3d0 100%)" isLightTheme={isLightTheme} />
             </div>
 
             {/* Official Note Banner */}
@@ -4476,20 +4292,71 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                   <div style={{ textAlign: 'center', padding: '32px 16px', color: isLightTheme ? '#64748b' : '#94a3b8', fontSize: '13px', fontWeight: '600' }}>
                     No Status API history found yet.
                   </div>
-                ) : (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                      <thead>
-                        <tr style={{ borderBottom: isLightTheme ? '1px solid #e2e8f0' : '1px solid #334155', color: isLightTheme ? '#475569' : '#94a3b8', textAlign: 'left' }}>
-                          <th style={{ padding: '8px 10px' }}>Date & Time</th>
-                          <th style={{ padding: '8px 10px' }}>Service Name</th>
-                          <th style={{ padding: '8px 10px' }}>Parameters</th>
-                          <th style={{ padding: '8px 10px' }}>Status</th>
-                          <th style={{ padding: '8px 10px' }}>Message</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {statusApiHistoryList.map((item, idx) => (
+                ) : (() => {
+                  const uniqueServices = Array.from(new Set(statusApiHistoryList.map((i) => i.serviceName).filter(Boolean)));
+                  const filteredStatusApi = statusApiHistoryList.filter((item) => {
+                    const q = statusApiSearch.trim().toLowerCase();
+                    if (q) {
+                      const sName = String(item.serviceName || '').toLowerCase();
+                      const msg = String(item.message || item.refId || '').toLowerCase();
+                      const params = String(item.parameters || '').toLowerCase();
+                      if (!sName.includes(q) && !msg.includes(q) && !params.includes(q)) return false;
+                    }
+                    if (statusApiServiceFilter !== 'All' && item.serviceName !== statusApiServiceFilter) return false;
+                    if (statusApiStatusFilter !== 'All' && String(item.status || '').toLowerCase() !== statusApiStatusFilter.toLowerCase()) return false;
+                    if (statusApiFrom && item.createdAt && new Date(item.createdAt).toISOString().slice(0, 10) < statusApiFrom) return false;
+                    if (statusApiTo && item.createdAt && new Date(item.createdAt).toISOString().slice(0, 10) > statusApiTo) return false;
+                    return true;
+                  }).slice(0, statusApiPageSize);
+
+                  return (
+                    <>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px', alignItems: 'center' }}>
+                        <input
+                          type="text"
+                          placeholder="🔍 Search by Service Name, Ref or Message..."
+                          value={statusApiSearch}
+                          onChange={(e) => setStatusApiSearch(e.target.value)}
+                          style={{ flex: '1 1 220px', padding: '7px 12px', borderRadius: '8px', border: '1px solid #fdba74', fontSize: '12.5px', background: isLightTheme ? '#fff' : '#0f172a', color: isLightTheme ? '#0f172a' : '#f8fafc' }}
+                        />
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #fdba74', fontSize: '12px', background: isLightTheme ? '#fff' : '#0f172a' }}>
+                          <span>From:</span>
+                          <input type="date" value={statusApiFrom} onChange={(e) => setStatusApiFrom(e.target.value)} style={{ border: 'none', background: 'transparent', fontSize: '12px', color: 'inherit', outline: 'none' }} />
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #fdba74', fontSize: '12px', background: isLightTheme ? '#fff' : '#0f172a' }}>
+                          <span>To:</span>
+                          <input type="date" value={statusApiTo} onChange={(e) => setStatusApiTo(e.target.value)} style={{ border: 'none', background: 'transparent', fontSize: '12px', color: 'inherit', outline: 'none' }} />
+                        </label>
+                        <select value={statusApiServiceFilter} onChange={(e) => setStatusApiServiceFilter(e.target.value)} style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #fdba74', fontSize: '12px', fontWeight: 600, background: isLightTheme ? '#fff' : '#0f172a', color: 'inherit' }}>
+                          <option value="All">All Service Types</option>
+                          {uniqueServices.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                        <select value={statusApiStatusFilter} onChange={(e) => setStatusApiStatusFilter(e.target.value)} style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #fdba74', fontSize: '12px', fontWeight: 600, background: isLightTheme ? '#fff' : '#0f172a', color: 'inherit' }}>
+                          <option value="All">All Status</option>
+                          <option value="Success">Success</option>
+                          <option value="Pending">Pending</option>
+                          <option value="Failed">Failed</option>
+                        </select>
+                        <select value={statusApiPageSize} onChange={(e) => setStatusApiPageSize(Number(e.target.value))} style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #fdba74', fontSize: '12px', fontWeight: 600, background: isLightTheme ? '#fff' : '#0f172a', color: 'inherit' }}>
+                          <option value={10}>10 per page</option>
+                          <option value={25}>25 per page</option>
+                          <option value={50}>50 per page</option>
+                          <option value={100}>100 per page</option>
+                        </select>
+                      </div>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                          <thead>
+                            <tr style={{ borderBottom: isLightTheme ? '1px solid #e2e8f0' : '1px solid #334155', color: isLightTheme ? '#475569' : '#94a3b8', textAlign: 'left' }}>
+                              <th style={{ padding: '8px 10px' }}>Date & Time</th>
+                              <th style={{ padding: '8px 10px' }}>Service Name</th>
+                              <th style={{ padding: '8px 10px' }}>Parameters</th>
+                              <th style={{ padding: '8px 10px' }}>Status</th>
+                              <th style={{ padding: '8px 10px' }}>Message</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredStatusApi.map((item, idx) => (
                           <tr key={item.id || idx} style={{ borderBottom: isLightTheme ? '1px solid #f1f5f9' : '1px solid #1e293b', color: isLightTheme ? '#1e293b' : '#e2e8f0' }}>
                             <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                               {item.createdAt ? new Date(item.createdAt).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
@@ -4507,7 +4374,9 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       </tbody>
                     </table>
                   </div>
-                )}
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <>
@@ -5059,7 +4928,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        downloadReceiptToPc(app.receiptUrl, app.nsdlAckNo || app.ackNumber || 'PAN_Receipt');
+                                        downloadReceiptToPc(
+                                          app.receiptUrl.startsWith('r2://') ? `${API_URL}/api/pancard/application/${app._id}/document/receipt` : app.receiptUrl,
+                                          app.nsdlAckNo || app.ackNumber || 'PAN_Receipt'
+                                        );
                                       }}
                                       title="Click to view / download approved NSDL receipt"
                                       style={{
@@ -5618,7 +5490,10 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                                   {selectedAppForModal.receiptUrl && (
                                     <button
                                       type="button"
-                                      onClick={() => downloadReceiptToPc(selectedAppForModal.receiptUrl, selectedAppForModal.ackNumber || 'PAN')}
+                                      onClick={() => downloadReceiptToPc(
+                                        selectedAppForModal.receiptUrl.startsWith('r2://') ? `${API_URL}/api/pancard/application/${selectedAppForModal._id}/document/receipt` : selectedAppForModal.receiptUrl,
+                                        selectedAppForModal.ackNumber || 'PAN'
+                                      )}
                                       style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: '#fff', border: 'none', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800', cursor: 'pointer', boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)' }}
                                     >
                                       📄 View Approved Receipt
@@ -6202,7 +6077,20 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
               </div>
             </div>
 
-            <form onSubmit={handleManualSubmit} className="manual-pan-form">
+            <form
+              onSubmit={handleManualSubmit}
+              className="manual-pan-form"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'submit' && e.target.type !== 'button') {
+                  e.preventDefault();
+                  const fields = Array.from(e.currentTarget.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])'));
+                  const idx = fields.indexOf(e.target);
+                  if (idx > -1 && idx + 1 < fields.length) {
+                    fields[idx + 1].focus();
+                  }
+                }
+              }}
+            >
               {/* Dynamic Ordered Form Fields (Reflecting Admin Drag & Drop Order) */}
               <div className="manual-pan-dynamic-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '16px 14px', marginBottom: '24px' }}>
                 {getOrderedFieldsForCurrentForm().map(field => renderSingleField(field))}
@@ -6434,7 +6322,20 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
           </div>
         ) : (
           /* E-KYC / CORRECTION FORM DISPLAY */
-          <form className="pancard-form" onSubmit={handleManualSubmit}>
+          <form
+            className="pancard-form"
+            onSubmit={handleManualSubmit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'submit' && e.target.type !== 'button') {
+                e.preventDefault();
+                const fields = Array.from(e.currentTarget.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])'));
+                const idx = fields.indexOf(e.target);
+                if (idx > -1 && idx + 1 < fields.length) {
+                  fields[idx + 1].focus();
+                }
+              }
+            }}
+          >
             <div className="tab-form-section animated-tab-form" key={activeTab}>
               <div className="pancard-form-split-wrapper">
 

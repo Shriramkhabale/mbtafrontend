@@ -686,7 +686,10 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                     <tbody>
                       {Object.entries(selectedAppForDetails.details).map(([key, val], idx) => {
-                        const isDoc = typeof val === 'string' && (val.startsWith('http') || val.startsWith('data:image') || val.startsWith('data:application'));
+                        const isDoc = typeof val === 'string' && (val.startsWith('http') || val.startsWith('r2://') || val.startsWith('data:image') || val.startsWith('data:application'));
+                        const docHref = typeof val === 'string' && val.startsWith('r2://')
+                          ? `${API_URL}/api/offline-work/submissions/${selectedAppForDetails._id}/attachment/${encodeURIComponent(key)}`
+                          : val;
                         return (
                           <tr key={key} style={{ background: idx % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                             <td style={{ padding: '8px 12px', fontWeight: 600, color: '#475569', width: '35%', textTransform: 'capitalize' }}>
@@ -696,7 +699,7 @@ const OfflineSubmissionsManager = ({ hasStaffActionAccess = () => true, users = 
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                                 <span>
                                   {isDoc ? (
-                                    <a href={val} target="_blank" rel="noreferrer" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}>
+                                    <a href={docHref} target="_blank" rel="noreferrer" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}>
                                       📎 View / Download Document
                                     </a>
                                   ) : (

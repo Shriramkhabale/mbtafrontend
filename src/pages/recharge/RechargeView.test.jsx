@@ -14,6 +14,7 @@ const operatorsResponse = {
     success: true,
     operators: {
       MOBILE_PREPAID: {
+        A: { name: 'Airtel', category: 'prepaid' },
         RC: { name: 'Reliance Jio', category: 'prepaid' }
       }
     }
@@ -26,6 +27,7 @@ const circlesResponse = {
     success: true,
     circles: [
       { code: '0', name: 'Unknown / Pan India' },
+      { code: '13', name: 'Andhra Pradesh', planCircleCode: '49' },
       { code: '5', name: 'Delhi', planCircleCode: '10' },
       { code: '1', name: 'Punjab', planCircleCode: '02' }
     ]
@@ -43,6 +45,37 @@ test('loads operators from the backend catalogue and allows selecting one', asyn
   fireEvent.click(operator);
 
   expect(operator).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('detects and selects the operator and circle when the mobile number loses focus', async () => {
+  sessionStorage.setItem('sessionToken', 'retailer-session-token');
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(operatorsResponse)
+    .mockResolvedValueOnce(circlesResponse)
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        operatorCode: 'A',
+        operatorName: 'AIRTEL',
+        circleName: 'Andhra Pradesh',
+        circleCode: '13'
+      })
+    });
+
+  render(<RechargeView />);
+  const numberInput = await screen.findByPlaceholderText('Enter phone number');
+  fireEvent.change(numberInput, { target: { value: '8125943396' } });
+  fireEvent.blur(numberInput);
+
+  expect(await screen.findByText('Detected: AIRTEL · Andhra Pradesh')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Airtel/i })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('combobox')).toHaveValue('13');
+
+  const detectCall = global.fetch.mock.calls.find(([url]) =>
+    url.includes('/api/a1topup/detect-operator')
+  );
+  expect(detectCall[1].headers.Authorization).toBe('Bearer retailer-session-token');
 });
 
 test('sends recharge with the retailer session token and parses the API response', async () => {

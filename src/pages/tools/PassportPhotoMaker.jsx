@@ -78,6 +78,7 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
   const [output, setOutput] = useState(null);
   const [showPrintSheet, setShowPrintSheet] = useState(false);
   const [sheetCopies, setSheetCopies] = useState(8);
+  const [copies4x6, setCopies4x6] = useState(8);
 
   useEffect(() => {
     return () => {
@@ -224,12 +225,9 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
     const gapX = Math.floor((sheetW - cols * photoW) / (cols + 1));
     const gapY = Math.floor((sheetH - rows * photoH) / (rows + 1));
 
-    const canvas = document.createElement('canvas');
-    canvas.width = sheetW;
-    canvas.height = sheetH;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, sheetW, sheetH);
+    const totalCopies = Math.max(1, Number(copies4x6) || 8);
+    const perPage = cols * rows; // 8 per 4x6 sheet
+    const totalPages = Math.ceil(totalCopies / perPage);
 
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
@@ -238,22 +236,49 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
       el.src = output.jpgUrl;
     });
 
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const x = gapX + c * (photoW + gapX);
-        const y = gapY + r * (photoH + gapY);
-        ctx.drawImage(img, x, y, photoW, photoH);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x, y, photoW, photoH);
+    const renderPageCanvas = (countOnPage) => {
+      const cnv = document.createElement('canvas');
+      cnv.width = sheetW;
+      cnv.height = sheetH;
+      const c = cnv.getContext('2d');
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 0, sheetW, sheetH);
+      let drawn = 0;
+      for (let r = 0; r < rows && drawn < countOnPage; r++) {
+        for (let col = 0; col < cols && drawn < countOnPage; col++) {
+          const x = gapX + col * (photoW + gapX);
+          const y = gapY + r * (photoH + gapY);
+          c.drawImage(img, x, y, photoW, photoH);
+          c.strokeStyle = '#cbd5e1';
+          c.lineWidth = 1;
+          c.strokeRect(x, y, photoW, photoH);
+          drawn++;
+        }
       }
-    }
+      return cnv;
+    };
 
     if (fmt === 'PDF') {
       const pdf = new jsPDF('l', 'in', [6, 4]);
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 6, 4);
+      for (let p = 0; p < totalPages; p++) {
+        if (p > 0) pdf.addPage([6, 4], 'l');
+        const countOnPage = Math.min(perPage, totalCopies - p * perPage);
+        const pageCanvas = renderPageCanvas(countOnPage);
+        pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 6, 4);
+      }
       pdf.save('passport-4x6-print-sheet.pdf');
     } else {
+      const canvas = document.createElement('canvas');
+      canvas.width = sheetW;
+      canvas.height = sheetH * totalPages;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let p = 0; p < totalPages; p++) {
+        const countOnPage = Math.min(perPage, totalCopies - p * perPage);
+        const pageCanvas = renderPageCanvas(countOnPage);
+        ctx.drawImage(pageCanvas, 0, p * sheetH);
+      }
       const rawBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.96));
       const dpiBlob = await embed300DpiJpeg(rawBlob);
       const dpiUrl = URL.createObjectURL(dpiBlob);
@@ -620,6 +645,17 @@ const PassportPhotoMaker = ({ onClose, theme = 'light' }) => {
                   >
                     🖨️ {showPrintSheet ? 'Hide A4 Print Sheet' : 'A4 Print Sheet (35×45 mm)'}
                   </button>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 700, color: '#0f172a', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '6px 10px' }}>
+                    4×6 Copies:
+                    <input
+                      type="number"
+                      min="1"
+                      max="200"
+                      value={copies4x6}
+                      onChange={(e) => setCopies4x6(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
+                      style={{ width: '56px', padding: '3px 6px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 700, textAlign: 'center' }}
+                    />
+                  </label>
                   <button
                     type="button"
                     onClick={() => handleDownload4x6Sheet('JPG')}

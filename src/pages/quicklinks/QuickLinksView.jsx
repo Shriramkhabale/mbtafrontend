@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import './QuickLinksView.css';
 import { API_URL } from '../../utils/apiClient';
+import openQuickLink from '../../utils/openQuickLink';
 import MyLinksSection from './MyLinksSection';
 import { ALL_LINK_MENUS, DYNAMIC_LINK_MENUS, getDynamicMenuForSidebarItem, getCustomMenuIcons } from '../../utils/dynamicLinkMenus';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
@@ -17,6 +19,7 @@ const QuickLinksView = ({
   sidebarMenus: propSidebarMenus,
   userPermissions: propUserPermissions
 }) => {
+  const navigate = useNavigate();
   const effectivePermissions = propUserPermissions || getStoredUserPermissions();
   const [selectedCategory, setSelectedCategory] = useState(menuKey || 'quickLinks');
   const [menuTabs, setMenuTabs] = useState(ALL_LINK_MENUS);
@@ -220,12 +223,10 @@ const QuickLinksView = ({
       return;
     }
 
-    // Otherwise, normal web link -> open in new window
-    if (fullUrl.startsWith('http://') || fullUrl.startsWith('https://')) {
-      window.open(fullUrl, '_blank', 'noopener,noreferrer');
-    } else {
-      window.open(fullUrl, '_blank');
-    }
+    const destination = rawUrl.startsWith('/') && !rawUrl.startsWith('/uploads/')
+      ? rawUrl
+      : fullUrl;
+    openQuickLink(destination, navigate);
   };
 
   useEffect(() => {

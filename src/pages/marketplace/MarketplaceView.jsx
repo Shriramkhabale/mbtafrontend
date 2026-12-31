@@ -443,6 +443,8 @@ export default function MarketplaceView() {
                   <th style={thStyle}>Product</th>
                   <th style={thStyle}>Expected Price</th>
                   <th style={thStyle}>Stock</th>
+                  <th style={thStyle}>Admin Commission</th>
+                  <th style={thStyle}>Retailer Payout</th>
                   <th style={thStyle}>Status</th>
                   <th style={thStyle}>Admin Remarks</th>
                 </tr>
@@ -454,6 +456,16 @@ export default function MarketplaceView() {
                     <td style={tdStyle}>{sr.productName}</td>
                     <td style={tdStyle}>₹{Number(sr.expectedPrice || 0).toFixed(2)}</td>
                     <td style={tdStyle}>{sr.stock}</td>
+                    <td style={tdStyle}>
+                      {sr.status === 'Published' || sr.status === 'Approved'
+                        ? `₹${Number(sr.adminCommissionAmount || 0).toFixed(2)}`
+                        : '—'}
+                    </td>
+                    <td style={tdStyle}>
+                      {sr.status === 'Published' || sr.status === 'Approved'
+                        ? <strong style={{ color: '#065F46' }}>₹{Number(sr.retailerPayout || 0).toFixed(2)}</strong>
+                        : '—'}
+                    </td>
                     <td style={tdStyle}><strong>{sr.status}</strong></td>
                     <td style={tdStyle}>{sr.adminRemarks || '—'}</td>
                   </tr>

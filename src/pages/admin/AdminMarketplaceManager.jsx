@@ -40,6 +40,17 @@ export default function AdminMarketplaceManager() {
   const [prodImages, setProdImages] = useState([]);
   const [catForm, setCatForm] = useState({ name: '', icon: '🛍️', subcategories: '' });
   const [reviewReq, setReviewReq] = useState(null);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [editProdForm, setEditProdForm] = useState({
+    title: '',
+    categoryName: '',
+    sellingPrice: '',
+    stock: '',
+    description: '',
+    specifications: '',
+    isActive: true,
+    isFeatured: false,
+  });
   const [reviewData, setReviewData] = useState({
     finalListingPrice: '',
     commissionType: 'percentage',
@@ -105,12 +116,34 @@ export default function AdminMarketplaceManager() {
 
   const handleReviewSell = async (action) => {
     if (!reviewReq) return;
-    await fetch(`${API_BASE}/api/marketplace/admin/sell-requests/${reviewReq._id}/review`, {
+    const response = await fetch(`${API_BASE}/api/marketplace/admin/sell-requests/${reviewReq._id}/review`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...reviewData }),
     });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      window.alert(data.message || 'Unable to update sell request.');
+      return;
+    }
     setReviewReq(null);
+    fetchAll();
+  };
+
+  const handleUpdateProduct = async (event) => {
+    event.preventDefault();
+    if (!editingProduct) return;
+    const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${editingProduct._id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editProdForm),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      window.alert(data.message || 'Unable to update product.');
+      return;
+    }
+    setEditingProduct(null);
     fetchAll();
   };
 
@@ -200,7 +233,63 @@ export default function AdminMarketplaceManager() {
                     <td style={td}>{p.categoryName}</td>
                     <td style={td}>₹{p.sellingPrice}</td>
                     <td style={td}>{p.stock}</td>
-                    <td style={td}><button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/products/${p._id}`, { method: 'DELETE' }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer' }}>Delete</button></td>
+                    <td style={td}>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(p);
+                            setEditProdForm({
+                              title: p.title || '',
+                              categoryName: p.categoryName || '',
+                              sellingPrice: String(p.sellingPrice ?? 0),
+                              stock: String(p.stock ?? 0),
+                              description: p.description || '',
+                              specifications: p.specifications || '',
+                              isActive: p.isActive !== false,
+                              isFeatured: Boolean(p.isFeatured),
+                            });
+                          }}
+                          style={{ background: '#EFF6FF', color: '#1E3A8A', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontWeight: 600 }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${p._id}`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ isActive: p.isActive === false }),
+                            });
+                            const data = await response.json();
+                            if (!response.ok || !data.success) {
+                              window.alert(data.message || 'Unable to update product status.');
+                              return;
+                            }
+                            fetchAll();
+                          }}
+                          style={{ background: p.isActive !== false ? '#ECFDF5' : '#F1F5F9', color: p.isActive !== false ? '#065F46' : '#475569', border: 'none', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontWeight: 600 }}
+                        >
+                          {p.isActive !== false ? 'Active' : 'Inactive'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${p._id}`, { method: 'DELETE' });
+                            const data = await response.json();
+                            if (!response.ok) {
+                              window.alert(data.message || 'Unable to delete product.');
+                              return;
+                            }
+                            fetchAll();
+                          }}
+                          style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer' }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -313,22 +402,69 @@ export default function AdminMarketplaceManager() {
         </div>
       )}
 
-      {reviewReq && (
+      {reviewReq && (() => {
+        const salePrice = Number(reviewData.finalListingPrice || 0);
+        const commissionValue = Number(reviewData.commissionValue || 0);
+        const adminCommission = reviewData.commissionType === 'fixed'
+          ? Math.min(commissionValue, salePrice)
+          : Number(((salePrice * commissionValue) / 100).toFixed(2));
+        const retailerPayout = Number(Math.max(0, salePrice - adminCommission).toFixed(2));
+        return (
         <div style={backdrop}>
           <div style={modal}>
-            <h3 style={{ marginTop: 0 }}>Review Sell Request — {reviewReq.requestId}</h3>
-            <p style={{ fontSize: '13px' }}><strong>{reviewReq.productName}</strong> ({reviewReq.category}) by {reviewReq.retailerName}</p>
+            <h3 style={{ marginTop: 0, color: '#1E3A8A' }}>Review Sell Request — {reviewReq.requestId}</h3>
+            <p style={{ fontSize: '13px', margin: '0 0 12px' }}>
+              <strong>{reviewReq.productName}</strong> ({reviewReq.category}) by <strong>{reviewReq.retailerName}</strong> ({reviewReq.userId})
+            </p>
             <div style={{ display: 'grid', gap: '10px' }}>
-              <input type="number" placeholder="Final Listing Price (₹)" value={reviewData.finalListingPrice} onChange={(e) => setReviewData({ ...reviewData, finalListingPrice: e.target.value })} style={inp} />
-              <input type="number" placeholder="Confirmed Stock" value={reviewData.stock} onChange={(e) => setReviewData({ ...reviewData, stock: e.target.value })} style={inp} />
+              <input type="number" min="1" placeholder="Final Listing Price (₹)" value={reviewData.finalListingPrice} onChange={(e) => setReviewData({ ...reviewData, finalListingPrice: e.target.value })} style={inp} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <select value={reviewData.commissionType} onChange={(e) => setReviewData({ ...reviewData, commissionType: e.target.value })} style={inp}>
+                  <option value="percentage">Percentage (%)</option>
+                  <option value="fixed">Fixed (₹)</option>
+                </select>
+                <input type="number" min="0" max={reviewData.commissionType === 'percentage' ? 100 : undefined} placeholder="Commission Value" value={reviewData.commissionValue} onChange={(e) => setReviewData({ ...reviewData, commissionValue: e.target.value })} style={inp} />
+              </div>
+              <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '10px 12px', fontSize: '12.5px', display: 'grid', gap: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Product Sale Price:</span><strong>₹{salePrice.toLocaleString('en-IN')}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#B45309' }}><span>Admin Commission:</span><strong>₹{adminCommission.toLocaleString('en-IN')}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#065F46' }}><span>Retailer Receives:</span><strong>₹{retailerPayout.toLocaleString('en-IN')}</strong></div>
+              </div>
+              <input type="number" min="0" placeholder="Confirmed Stock" value={reviewData.stock} onChange={(e) => setReviewData({ ...reviewData, stock: e.target.value })} style={inp} />
               <input type="text" placeholder="Admin Remarks" value={reviewData.adminRemarks} onChange={(e) => setReviewData({ ...reviewData, adminRemarks: e.target.value })} style={inp} />
             </div>
             <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
               <button type="button" onClick={() => handleReviewSell('approve')} style={{ ...btnPrim, background: '#16A34A' }}>Approve &amp; Publish</button>
+              <button type="button" onClick={() => handleReviewSell('info')} style={{ ...btnPrim, background: '#D97706' }}>Request Additional Info</button>
               <button type="button" onClick={() => handleReviewSell('changes')} style={{ ...btnPrim, background: '#D97706' }}>Request Changes</button>
               <button type="button" onClick={() => handleReviewSell('reject')} style={{ ...btnPrim, background: '#DC2626' }}>Reject</button>
               <button type="button" onClick={() => setReviewReq(null)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFF' }}>Close</button>
             </div>
+          </div>
+        </div>
+        );
+      })()}
+
+      {editingProduct && (
+        <div style={backdrop}>
+          <div style={modal}>
+            <h3 style={{ marginTop: 0, color: '#1E3A8A' }}>Edit Product</h3>
+            <form onSubmit={handleUpdateProduct} style={{ display: 'grid', gap: '10px' }}>
+              <input type="text" required placeholder="Product Title" value={editProdForm.title} onChange={(e) => setEditProdForm({ ...editProdForm, title: e.target.value })} style={inp} />
+              <input type="text" placeholder="Category" value={editProdForm.categoryName} onChange={(e) => setEditProdForm({ ...editProdForm, categoryName: e.target.value })} style={inp} />
+              <input type="number" required min="0" placeholder="Selling Price (₹)" value={editProdForm.sellingPrice} onChange={(e) => setEditProdForm({ ...editProdForm, sellingPrice: e.target.value })} style={inp} />
+              <input type="number" required min="0" placeholder="Stock" value={editProdForm.stock} onChange={(e) => setEditProdForm({ ...editProdForm, stock: e.target.value })} style={inp} />
+              <textarea rows={2} placeholder="Description" value={editProdForm.description} onChange={(e) => setEditProdForm({ ...editProdForm, description: e.target.value })} style={inp} />
+              <textarea rows={2} placeholder="Specifications" value={editProdForm.specifications} onChange={(e) => setEditProdForm({ ...editProdForm, specifications: e.target.value })} style={inp} />
+              <div style={{ display: 'flex', gap: '14px', fontSize: '13px' }}>
+                <label><input type="checkbox" checked={editProdForm.isActive} onChange={(e) => setEditProdForm({ ...editProdForm, isActive: e.target.checked })} /> Active</label>
+                <label><input type="checkbox" checked={editProdForm.isFeatured} onChange={(e) => setEditProdForm({ ...editProdForm, isFeatured: e.target.checked })} /> Featured</label>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="submit" style={btnPrim}>Save Changes</button>
+                <button type="button" onClick={() => setEditingProduct(null)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFF' }}>Close</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

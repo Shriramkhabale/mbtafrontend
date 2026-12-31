@@ -42,6 +42,14 @@ export const getApiBaseUrl = () => {
 
 export const API_URL = getApiBaseUrl();
 
+export const getSessionAuthHeaders = () => {
+  if (typeof window === 'undefined') return {};
+  const token =
+    window.localStorage.getItem('sessionToken') ||
+    window.sessionStorage.getItem('sessionToken');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 export const apiFetch = (path, options) => {
   const base = getApiBaseUrl();
   const cleanPath = path.startsWith('/') ? path : `/${path}`;

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Swal from 'sweetalert2';
 import { apiFetch } from '../../utils/apiClient';
+import { resolveEmployeePhotoUrl } from '../../utils/employeePhoto';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
 import './EmployeeManagementView.css';
 
@@ -44,6 +45,8 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null); // null for Add, employee obj for Edit
   const [formData, setFormData] = useState({});
+  const [profilePhotoFile, setProfilePhotoFile] = useState(null);
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const [submittingForm, setSubmittingForm] = useState(false);
 
@@ -135,6 +138,11 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
     fetchFields();
   }, [fetchFields]);
 
+  useEffect(() => {
+    if (!profilePhotoPreview.startsWith('blob:')) return undefined;
+    return () => URL.revokeObjectURL(profilePhotoPreview);
+  }, [profilePhotoPreview]);
+
   // Compute KPI statistics
   const kpiStats = useMemo(() => {
     const total = employees.length;
@@ -188,6 +196,8 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
     });
 
     setFormData(initialData);
+    setProfilePhotoFile(null);
+    setProfilePhotoPreview('');
     setFormErrors({});
     setIsAddEditModalOpen(true);
   };
@@ -208,7 +218,7 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
       joiningDate: emp.joiningDate ? new Date(emp.joiningDate).toISOString().split('T')[0] : '',
       designation: emp.designation || 'Staff',
       department: emp.department || 'Operations',
-      profilePhoto: emp.profilePhoto || '',
+      profilePhoto: emp.photo || emp.profilePhoto || '',
       emergencyContact: emp.emergencyContact || '',
       status: emp.status || 'Active',
       loginEnabled: emp.loginEnabled !== false,
@@ -224,8 +234,36 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
     });
 
     setFormData(initialData);
+    setProfilePhotoFile(null);
+    setProfilePhotoPreview('');
     setFormErrors({});
     setIsAddEditModalOpen(true);
+  };
+
+  const handleProfilePhotoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setProfilePhotoFile(null);
+      setProfilePhotoPreview('');
+      setFormErrors(prev => ({ ...prev, profilePhoto: 'Choose a JPG, PNG, or WEBP image.' }));
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfilePhotoFile(null);
+      setProfilePhotoPreview('');
+      setFormErrors(prev => ({ ...prev, profilePhoto: 'Photo must be 5 MB or smaller.' }));
+      e.target.value = '';
+      return;
+    }
+    setFormErrors(prev => {
+      const next = { ...prev };
+      delete next.profilePhoto;
+      return next;
+    });
+    setProfilePhotoFile(file);
+    setProfilePhotoPreview(URL.createObjectURL(file));
   };
 
   // Form input change handlers
@@ -320,10 +358,27 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
 
     try {
       setSubmittingForm(true);
+      let photo = formData.profilePhoto || '';
+      if (profilePhotoFile) {
+        const photoForm = new FormData();
+        photoForm.append('photo', profilePhotoFile);
+        photoForm.append('retailerId', activeRetailerId);
+        const photoResponse = await apiFetch('/api/crm/employees/upload-photo', {
+          method: 'POST',
+          body: photoForm,
+        });
+        const photoData = await photoResponse.json();
+        if (!photoResponse.ok || !photoData.success || !photoData.photoUrl) {
+          throw new Error(photoData.message || 'Failed to upload employee photo.');
+        }
+        photo = photoData.photoUrl;
+      }
       const payload = {
         ...formData,
+        photo,
         retailerId: activeRetailerId
       };
+      delete payload.profilePhoto;
 
       let url = '/api/crm/employees';
       let method = 'POST';
@@ -1068,8 +1123,8 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
                       <td>
                         <div className="emp-name-cell">
                           <div className="emp-avatar">
-                            {emp.profilePhoto ? (
-                              <img src={emp.profilePhoto} alt={emp.fullName} onError={(e) => { e.target.style.display = 'none'; }} />
+                            {(emp.photo || emp.profilePhoto) ? (
+                              <img src={resolveEmployeePhotoUrl(emp.photo || emp.profilePhoto)} alt={emp.fullName} onError={(e) => { e.target.style.display = 'none'; }} />
                             ) : (
                               initial
                             )}
@@ -1359,15 +1414,51 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
                   {formErrors.pinCode && <span className="emp-error-text">{formErrors.pinCode}</span>}
                 </div>
 
-                {/* Profile Photo URL */}
-                <div className="emp-form-group">
-                  <label className="emp-form-label">Profile Photo URL (Optional)</label>
+                {/* Profile Photo */}
+                <div className="emp-form-group full-width">
+                  <label className="emp-form-label" htmlFor="employee-profile-photo">Profile Photo (Optional)</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                    {(profilePhotoPreview || formData.profilePhoto) && (
+                      <img
+                        src={resolveEmployeePhotoUrl(profilePhotoPreview || formData.profilePhoto)}
+                        alt="Employee profile preview"
+                        style={{ width: '72px', height: '72px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #cbd5e1' }}
+                      />
+                    )}
+                    <input
+                      id="employee-profile-photo"
+                      type="file"
+                      className="emp-form-input"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleProfilePhotoFileChange}
+                    />
+                    {(profilePhotoPreview || formData.profilePhoto) && (
+                      <button
+                        type="button"
+                        className="crm-emp-btn"
+                        onClick={() => {
+                          setProfilePhotoFile(null);
+                          setProfilePhotoPreview('');
+                          handleInputChange('profilePhoto', '');
+                        }}
+                      >
+                        Remove photo
+                      </button>
+                    )}
+                  </div>
+                  {formErrors.profilePhoto && <span className="emp-error-text">{formErrors.profilePhoto}</span>}
+                  <label className="emp-form-label" htmlFor="employee-profile-photo-url" style={{ marginTop: '10px' }}>Or use a photo URL</label>
                   <input
+                    id="employee-profile-photo-url"
                     type="url"
                     className="emp-form-input"
                     placeholder="https://... photo link"
                     value={formData.profilePhoto || ''}
-                    onChange={(e) => handleInputChange('profilePhoto', e.target.value)}
+                    onChange={(e) => {
+                      setProfilePhotoFile(null);
+                      setProfilePhotoPreview('');
+                      handleInputChange('profilePhoto', e.target.value);
+                    }}
                   />
                 </div>
               </div>
@@ -1573,8 +1664,8 @@ export default function EmployeeManagementView({ user, onBack, userPermissions }
             <div className="crm-emp-modal-header">
               <div className="modal-title-wrap">
                 <div className="emp-avatar" style={{ width: '44px', height: '44px', fontSize: '18px' }}>
-                  {viewingEmployee.profilePhoto ? (
-                    <img src={viewingEmployee.profilePhoto} alt={viewingEmployee.fullName} />
+                  {(viewingEmployee.photo || viewingEmployee.profilePhoto) ? (
+                    <img src={resolveEmployeePhotoUrl(viewingEmployee.photo || viewingEmployee.profilePhoto)} alt={viewingEmployee.fullName} />
                   ) : (
                     (viewingEmployee.fullName || 'E').charAt(0).toUpperCase()
                   )}

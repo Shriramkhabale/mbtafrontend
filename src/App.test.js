@@ -18,6 +18,15 @@ test('renders the authenticated dashboard on the recharge route', () => {
   expect(screen.queryByText('Login page')).not.toBeInTheDocument();
 });
 
+test('renders the login component on the registration route', () => {
+  window.history.pushState({}, '', '/register');
+
+  render(<App />);
+
+  expect(screen.getByText('Login page')).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/register');
+});
+
 afterEach(() => {
   localStorage.clear();
   window.history.replaceState({}, '', '/');
