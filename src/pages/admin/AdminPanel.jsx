@@ -7,7 +7,7 @@ import { ALL_INDIAN_STATES, ALL_INDIAN_DISTRICTS, PROOF_OF_IDENTITY_OPTIONS, PRO
 import Form49APdfTemplate, { generateForm49APdf, getCleanLastName, getIndividualCapacity } from '../pancard/Form49APdfGenerator';
 import { generatePanCrPdf } from '../pancard/PanCrPdfGenerator';
 import { Form49ADirectEditModal } from '../pancard/Form49ADirectEditModal';
-import { API_URL, apiFetch } from '../../utils/apiClient';
+import { API_URL, apiFetch, getSessionAuthHeaders } from '../../utils/apiClient';
 import NotificationBell from '../../context/NotificationBell';
 import { exportSinglePanApplicationToExcel } from '../../utils/exportPanToExcel';
 import logoImg from '../../assets/logo.png';
@@ -27,6 +27,7 @@ import AdminHolidayPackageManager from './AdminHolidayPackageManager';
 import AdminMarketplaceManager from './AdminMarketplaceManager';
 import PdfFormManager from './PdfFormManager';
 import { StatusApiHistoryPanel, StatusApiFeePanel } from './StatusApiAdminPanels';
+import PanServiceCardsManager from './PanServiceCardsManager';
 
 const showCustomToast = (title, text = '', icon = 'success', duration = 5000) => {
   const existingContainer = document.getElementById('custom-app-toast-container');
@@ -823,6 +824,7 @@ const AdminPanel = () => {
     }
     return savedTab || 'actionCards';
   });
+  const [adminMenuSearch, setAdminMenuSearch] = useState('');
 
   // Filter links on the frontend by menuKey as a reliable safety net.
   // This guarantees each tab only shows its own links even if the backend
@@ -843,6 +845,9 @@ const AdminPanel = () => {
       apiFetch(`/api/quick-links?menuKey=${tabId}`).then(res => res.json()).then(data => {
         setQuickLinks(filterLinksByMenuKey(data, tabId));
       }).catch(err => console.error('Failed to load links:', err));
+      apiFetch('/api/quick-links/admin/retailer-my-links').then(res => res.json()).then(d => {
+        if (d.success && Array.isArray(d.data)) setRetailerMyLinks(d.data);
+      }).catch(() => {});
     }
   };
 
@@ -964,6 +969,22 @@ const AdminPanel = () => {
         { id: 'quickLinks.add', label: 'Add Quick Link', icon: '➕' },
         { id: 'quickLinks.edit', label: 'Edit Quick Link', icon: '✏️' },
         { id: 'quickLinks.delete', label: 'Delete Quick Link', icon: '🗑️' },
+      ]
+    },
+    {
+      id: 'jobs',
+      label: 'MB Mitra Jobs',
+      icon: '💼',
+      subPermissions: [
+        { id: 'jobs.view', label: 'View Jobs and Review Queue', icon: '👁️' },
+        { id: 'jobs.create', label: 'Create Jobs', icon: '➕' },
+        { id: 'jobs.edit', label: 'Edit Jobs', icon: '✏️' },
+        { id: 'jobs.verify', label: 'Verify or Reject Jobs', icon: '✅' },
+        { id: 'jobs.publish', label: 'Publish Verified Jobs', icon: '📢' },
+        { id: 'jobs.extend', label: 'Extend Last Dates', icon: '📅' },
+        { id: 'jobs.close', label: 'Close or Archive Jobs', icon: '🗄️' },
+        { id: 'jobs.sources', label: 'Manage Authorized RSS Sources', icon: '🔗' },
+        { id: 'jobs.settings', label: 'Manage Job Notifications', icon: '🔔' }
       ]
     },
     {
@@ -1265,6 +1286,14 @@ const AdminPanel = () => {
         { id: 'quickLinks.view', label: 'View Quick Links Dashboard', icon: '👁️' },
         { id: 'quickLinks.open', label: 'Open External & Direct URLs', icon: '🚀' },
         { id: 'quickLinks.search', label: 'Search & Filter Quick Links', icon: '🔍' }
+      ]
+    },
+    {
+      id: 'jobUpdatesModule',
+      label: 'MB Mitra Jobs',
+      icon: '💼',
+      subPermissions: [
+        { id: 'jobUpdates.view', label: 'View MB Mitra Jobs and Details', icon: '👁️' }
       ]
     },
     {
@@ -1620,6 +1649,7 @@ const AdminPanel = () => {
   const [selectedPanAppForModal, setSelectedPanAppForModal] = useState(null);
   const [selectedPanAppDocuments, setSelectedPanAppDocuments] = useState(null);
   const [editingPanAppStatus, setEditingPanAppStatus] = useState(null);
+  const [retailerMyLinks, setRetailerMyLinks] = useState([]);
   const [newStatusVal, setNewStatusVal] = useState('Success');
   const [newStatusRemarks, setNewStatusRemarks] = useState('');
   const [newReceiptFileUrl, setNewReceiptFileUrl] = useState('');
@@ -1743,7 +1773,9 @@ const AdminPanel = () => {
   const handleOpenPanDocuments = async (app) => {
     if (!app?._id) return;
     try {
-      const response = await fetch(`${API_URL}/api/pancard/application/${app._id}`);
+      const response = await fetch(`${API_URL}/api/pancard/application/${app._id}`, {
+        headers: getSessionAuthHeaders(),
+      });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || 'Unable to fetch documents.');
       setSelectedPanAppDocuments(data.application);
@@ -1760,7 +1792,9 @@ const AdminPanel = () => {
       return;
     }
     try {
-      const response = await fetch(`${API_URL}/api/pancard/application/${applicationId}/document/${documentKey}`);
+      const response = await fetch(`${API_URL}/api/pancard/application/${applicationId}/document/${documentKey}`, {
+        headers: getSessionAuthHeaders(),
+      });
       if (!response.ok) throw new Error('Unable to load document.');
       const documentBlob = await response.blob();
       viewer.location.href = URL.createObjectURL(documentBlob);
@@ -3758,6 +3792,25 @@ const AdminPanel = () => {
 
   const handleUpdatePanStatus = async () => {
     if (!editingPanAppStatus) return;
+    let isRefundNeeded;
+    const isEpanApp = [editingPanAppStatus.submissionMode, editingPanAppStatus.applicationType, editingPanAppStatus.serviceType]
+      .some((v) => String(v || '').toLowerCase().replace(/[^a-z]/g, '').includes('epan'));
+    if (newStatusVal === 'Rejected' && isEpanApp && !editingPanAppStatus.isRefunded) {
+      const choice = await Swal.fire({
+        title: 'Refund Application Fee?',
+        text: `Do you want to refund ₹${editingPanAppStatus.fee || 0} to Retailer (${editingPanAppStatus.userId}) for this rejected e-PAN application?`,
+        icon: 'question',
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: 'Yes, Refund & Reject',
+        denyButtonText: 'No, Reject Only',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#16A34A',
+        denyButtonColor: '#DC2626',
+      });
+      if (choice.isDismissed) return;
+      isRefundNeeded = choice.isConfirmed;
+    }
     try {
       const res = await fetch(`${API_URL}/api/pancard/status/${editingPanAppStatus._id}`, {
         method: 'PUT',
@@ -3768,7 +3821,8 @@ const AdminPanel = () => {
           receiptUrl: newReceiptFileUrl || undefined,
           nsdlReceiptNumber: newNsdlReceiptNumber,
           nsdlAckNo: newNsdlAckNo,
-          tid: newTid
+          tid: newTid,
+          ...(isRefundNeeded !== undefined ? { isRefundNeeded } : {})
         })
       });
       const data = await res.json();
@@ -5085,6 +5139,7 @@ const AdminPanel = () => {
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
     { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
     { id: 'statusApiFee', label: 'Status API Fee', icon: '💰' },
+    { id: 'panServiceCards', label: 'PAN Service Cards', icon: '🖼️', adminOnly: true },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
     { id: 'offlineSubmissions', label: 'Retailer Offline Submissions', icon: '📁' },
     { id: 'offlineServiceLogs', label: 'Offline Work Service Logs', icon: '📜', adminOnly: true },
@@ -5158,6 +5213,7 @@ const AdminPanel = () => {
     { id: 'panServiceLogs', label: 'PAN Service Logs', icon: '📜', adminOnly: true },
     { id: 'statusApiHistory', label: 'Status API History', icon: '⚡' },
     { id: 'statusApiFee', label: 'Status API Fee', icon: '💰' },
+    { id: 'panServiceCards', label: 'PAN Service Cards', icon: '🖼️', adminOnly: true },
     { id: 'panForms', label: 'PAN Form Manager', icon: '📝' },
   ].filter(item => (userRole === 'admin' || !item.adminOnly) && (userRole === 'admin' || hasStaffModuleAccess(item.id)));
 
@@ -5195,6 +5251,41 @@ const AdminPanel = () => {
     { id: 'ledgerHistory', label: 'All Ledger Transactions', icon: '📋' },
     { id: 'payInPayOutHistory', label: 'Pay-In / Pay-Out History', icon: '⇄' },
   ].filter(item => hasStaffModuleAccess(item.id) || hasStaffModuleAccess('ledgerHistory') || hasStaffModuleAccess('payInHistory') || hasStaffModuleAccess('payOutHistory'));
+
+  const canAccessJobsAdmin = userRole !== 'staff' || staffPermissions.includes('jobs') ||
+    staffPermissions.includes('jobs.manage') || staffPermissions.some(permission => permission.startsWith('jobs.'));
+  const searchEntry = (item, group, onSelect, keywords = '') => ({
+    id: `${group}:${item.id || item.key}`,
+    label: item.label,
+    icon: item.icon,
+    group,
+    keywords: `${group} ${item.id || item.key || ''} ${keywords}`,
+    onSelect
+  });
+  const searchableAdminMenus = [
+    ...(canAccessJobsAdmin ? [{
+      id: 'admin-jobs',
+      label: 'MB Mitra Jobs',
+      icon: '💼',
+      group: 'Job Posts & Review',
+      keywords: 'job post job posts jobpost verification publish RSS FreeJobAlert',
+      onSelect: () => navigate('/admin-jobs')
+    }] : []),
+    ...uiSubmenuItems.map(item => searchEntry(item, 'UI & Layout Setup', () => handleTabChange(item.id))),
+    ...dynamicLinkMenusList.map(item => searchEntry(item, 'Dynamic Menus', () => handleTabChange(item.key))),
+    searchEntry({ id: 'addDynamicMenu', label: 'Add Dynamic Menu', icon: '➕' }, 'Dynamic Menus', handleOpenAddDynamicMenu),
+    ...panSubmenuItems.map(item => searchEntry(item, 'PAN Management', () => handleTabChange(item.id))),
+    ...offlineSubmenuItems.map(item => searchEntry(item, 'Offline Work', () => handleTabChange(item.id))),
+    searchEntry({ id: 'toolsManagement', label: 'Tools Management', icon: '⚡' }, 'Tools & AI Utilities', () => handleTabChange('toolsManagement')),
+    ...feesSubmenuItems.map(item => searchEntry(item, 'Fees Management', () => handleTabChange(item.id))),
+    ...ledgerSubmenuItems.map(item => searchEntry(item, 'Ledger History', () => handleTabChange(item.id))),
+    ...standaloneItems.map(item => searchEntry(item, 'Admin Menu', () => handleTabChange(item.id)))
+  ];
+  const normalizedMenuSearch = adminMenuSearch.trim().toLowerCase();
+  const adminMenuSearchResults = normalizedMenuSearch
+    ? searchableAdminMenus.filter(item =>
+      `${item.label} ${item.group} ${item.keywords}`.toLowerCase().includes(normalizedMenuSearch))
+    : [];
 
   // Filter ledger transactions for PAN New Application
   const newPanTransactions = React.useMemo(() => {
@@ -5296,6 +5387,63 @@ const AdminPanel = () => {
           <h2>{userRole === 'staff' ? 'Staff Portal' : 'Admin Panel'}</h2>
         </div>
         <nav className="admin-nav-vertical">
+          <div className="admin-menu-search">
+            <label className="admin-menu-search-field">
+              <span aria-hidden="true">⌕</span>
+              <input
+                type="search"
+                aria-label="Search admin menu"
+                placeholder="Find a menu (e.g. Job posts)"
+                value={adminMenuSearch}
+                onChange={event => setAdminMenuSearch(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Escape') setAdminMenuSearch('');
+                  if (event.key === 'Enter' && adminMenuSearchResults[0]) {
+                    event.preventDefault();
+                    setAdminMenuSearch('');
+                    adminMenuSearchResults[0].onSelect();
+                  }
+                }}
+              />
+            </label>
+            {normalizedMenuSearch && (
+              <div className="admin-menu-search-results" aria-label="Admin menu search results">
+                {adminMenuSearchResults.length === 0
+                  ? <p className="admin-menu-search-empty">No matching menu items.</p>
+                  : adminMenuSearchResults.map(item => (
+                    <button
+                      type="button"
+                      className="admin-menu-search-result"
+                      key={item.id}
+                      onClick={() => {
+                        setAdminMenuSearch('');
+                        item.onSelect();
+                      }}
+                    >
+                      <span className="admin-menu-search-result-icon" aria-hidden="true">{item.icon}</span>
+                      <span className="admin-menu-search-result-copy">
+                        <strong>{item.label}</strong>
+                        <small>{item.group}</small>
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+          {canAccessJobsAdmin && (
+            <button
+              type="button"
+              className={`admin-nav-parent-btn ${window.location.pathname === '/admin-jobs' ? 'active-group' : ''}`}
+              onClick={() => navigate('/admin-jobs')}
+              title="Manage job posts, verification, and RSS sources"
+              style={{ width: '100%', marginBottom: '8px', textAlign: 'left' }}
+            >
+              <span className="admin-jobs-nav-copy">
+                <span><span className="nav-icon">💼</span> MB Mitra Jobs</span>
+                <small>Job posts &amp; review</small>
+              </span>
+            </button>
+          )}
           {/* Submenu 1: UI & Layout Setup */}
           {uiSubmenuItems.length > 0 && (
             <div className="admin-submenu-group">
@@ -6793,6 +6941,51 @@ const AdminPanel = () => {
                   </div>
                 </div>
 
+                {/* Read-Only Retailer-Wise My Links */}
+                <div style={{ marginTop: '24px', background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '18px 20px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>⭐ Retailer My Links (Read-Only)</h4>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>{retailerMyLinks.length} links</span>
+                      <button
+                        type="button"
+                        onClick={() => apiFetch('/api/quick-links/admin/retailer-my-links').then(res => res.json()).then(d => { if (d.success && Array.isArray(d.data)) setRetailerMyLinks(d.data); }).catch(() => {})}
+                        style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Refresh
+                      </button>
+                    </div>
+                  </div>
+                  {retailerMyLinks.length === 0 ? (
+                    <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>No retailer My Links uploaded yet.</p>
+                  ) : (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ background: '#F8FAFC', color: '#475569' }}>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>Retailer ID</th>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>Title</th>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>Category</th>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>URL</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {retailerMyLinks.map((rl) => (
+                            <tr key={rl._id} style={{ borderTop: '1px solid #E2E8F0' }}>
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1E3A8A' }}>{rl.userId}</td>
+                              <td style={{ padding: '10px 12px' }}>{rl.icon || '🔗'} {rl.title}</td>
+                              <td style={{ padding: '10px 12px' }}>{rl.category || 'link'}</td>
+                              <td style={{ padding: '10px 12px' }}>
+                                <a href={rl.url} target="_blank" rel="noopener noreferrer" style={{ color: '#EA580C', textDecoration: 'underline' }}>{rl.url}</a>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
                 {/* List Card */}
                 <div className="admin-card list-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
@@ -7654,6 +7847,51 @@ const AdminPanel = () => {
                       )}
                     </div>
                   </div>
+                </div>
+
+                {/* Read-Only Retailer-Wise My Links */}
+                <div style={{ marginTop: '24px', background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '18px 20px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#0F172A' }}>⭐ Retailer My Links (Read-Only)</h4>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>{retailerMyLinks.length} links</span>
+                      <button
+                        type="button"
+                        onClick={() => apiFetch('/api/quick-links/admin/retailer-my-links').then(res => res.json()).then(d => { if (d.success && Array.isArray(d.data)) setRetailerMyLinks(d.data); }).catch(() => {})}
+                        style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Refresh
+                      </button>
+                    </div>
+                  </div>
+                  {retailerMyLinks.length === 0 ? (
+                    <p style={{ margin: 0, fontSize: '13px', color: '#64748B' }}>No retailer My Links uploaded yet.</p>
+                  ) : (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ background: '#F8FAFC', color: '#475569' }}>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>Retailer ID</th>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>Title</th>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>Category</th>
+                            <th style={{ padding: '10px 12px', fontWeight: 700 }}>URL</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {retailerMyLinks.map((rl) => (
+                            <tr key={rl._id} style={{ borderTop: '1px solid #E2E8F0' }}>
+                              <td style={{ padding: '10px 12px', fontWeight: 700, color: '#1E3A8A' }}>{rl.userId}</td>
+                              <td style={{ padding: '10px 12px' }}>{rl.icon || '🔗'} {rl.title}</td>
+                              <td style={{ padding: '10px 12px' }}>{rl.category || 'link'}</td>
+                              <td style={{ padding: '10px 12px' }}>
+                                <a href={rl.url} target="_blank" rel="noopener noreferrer" style={{ color: '#EA580C', textDecoration: 'underline' }}>{rl.url}</a>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
 
                 {/* Add / Edit Dynamic Menu Modal */}
@@ -8544,7 +8782,9 @@ const AdminPanel = () => {
                                           try {
                                             let fullApp = app;
                                             try {
-                                              const appRes = await fetch(`${API_URL}/api/pancard/application/${app._id}`);
+                                              const appRes = await fetch(`${API_URL}/api/pancard/application/${app._id}`, {
+                                                headers: getSessionAuthHeaders(),
+                                              });
                                               const appJson = await appRes.json();
                                               if (appRes.ok && appJson.success && appJson.application) {
                                                 fullApp = appJson.application;
@@ -8587,8 +8827,17 @@ const AdminPanel = () => {
                                             const mergedPdf = await PDFDocument.create();
 
                                             // 1. First: NSDL Receipt
-                                            const fullReceiptUrl = app.receiptUrl.startsWith('http') || app.receiptUrl.startsWith('data:') ? app.receiptUrl : `${API_URL}${app.receiptUrl.startsWith('/') ? '' : '/'}${app.receiptUrl}`;
-                                            const receiptRes = await fetch(fullReceiptUrl);
+                                            const receiptUrl = fullApp.receiptUrl || app.receiptUrl;
+                                            const isR2Receipt = receiptUrl.startsWith('r2://');
+                                            const fullReceiptUrl = isR2Receipt
+                                              ? `${API_URL}/api/pancard/application/${app._id}/document/receipt`
+                                              : receiptUrl.startsWith('http') || receiptUrl.startsWith('data:')
+                                                ? receiptUrl
+                                                : `${API_URL}${receiptUrl.startsWith('/') ? '' : '/'}${receiptUrl}`;
+                                            const receiptRes = await fetch(
+                                              fullReceiptUrl,
+                                              isR2Receipt ? { headers: getSessionAuthHeaders() } : undefined
+                                            );
                                             if (!receiptRes.ok) throw new Error(`Failed to load NSDL Receipt (${receiptRes.status})`);
                                             const receiptBuf = await receiptRes.arrayBuffer();
                                             const bytes = new Uint8Array(receiptBuf);
@@ -8680,10 +8929,16 @@ const AdminPanel = () => {
                                               e.stopPropagation();
                                               const win = window.open('about:blank', '_blank');
                                               try {
-                                                const fullUrl = app.receiptUrl.startsWith('http') || app.receiptUrl.startsWith('data:')
-                                                  ? app.receiptUrl
-                                                  : `${API_URL}${app.receiptUrl.startsWith('/') ? '' : '/'}${app.receiptUrl}`;
-                                                const resp = await fetch(fullUrl);
+                                                const fullUrl = app.receiptUrl.startsWith('r2://')
+                                                  ? `${API_URL}/api/pancard/application/${app._id}/document/receipt`
+                                                  : (app.receiptUrl.startsWith('http') || app.receiptUrl.startsWith('data:')
+                                                    ? app.receiptUrl
+                                                    : `${API_URL}${app.receiptUrl.startsWith('/') ? '' : '/'}${app.receiptUrl}`);
+                                                const requestOptions = fullUrl.includes('/api/pancard/application/')
+                                                  ? { headers: getSessionAuthHeaders() }
+                                                  : {};
+                                                const resp = await fetch(fullUrl, requestOptions);
+                                                if (!resp.ok) throw new Error('Unable to load receipt.');
                                                 const buf = await resp.arrayBuffer();
                                                 const bytes = new Uint8Array(buf);
                                                 const isPdf = bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
@@ -8884,6 +9139,8 @@ const AdminPanel = () => {
 
             </div>
           )}
+
+          {activeTab === 'panServiceCards' && <PanServiceCardsManager />}
 
           {/* PAN Form Manager Tab */}
           {activeTab === 'panForms' && (
@@ -12577,14 +12834,19 @@ const AdminPanel = () => {
                       ✓ {newReceiptFileUrl ? 'New receipt PDF selected! Will be sent to retailer on save.' : 'Receipt already uploaded for retailer.'}
                     </span>
                     {editingPanAppStatus.receiptUrl && !newReceiptFileUrl && (
-                      <a
-                        href={editingPanAppStatus.receiptUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: '#0284c7', textDecoration: 'underline', fontSize: '11.5px' }}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingPanAppStatus.receiptUrl.startsWith('r2://')) {
+                            handleViewPanDocument(editingPanAppStatus._id, 'receipt');
+                          } else {
+                            window.open(editingPanAppStatus.receiptUrl, '_blank', 'noopener,noreferrer');
+                          }
+                        }}
+                        style={{ color: '#0284c7', textDecoration: 'underline', fontSize: '11.5px', padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }}
                       >
                         👁️ View Existing Receipt
-                      </a>
+                      </button>
                     )}
                   </div>
                 )}

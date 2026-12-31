@@ -48,7 +48,10 @@ const PdfFormView = ({ theme = 'light', currentUser, userId, onBalanceUpdate }) 
   };
 
   const openPdfUrl = (form, dataOverride) => {
-    const pdfPath = dataOverride?.pdfFile || form?.pdfFile;
+    const rawPdfPath = dataOverride?.pdfFile || form?.pdfFile;
+    const pdfPath = rawPdfPath && rawPdfPath.startsWith('r2://')
+      ? `/api/pdf-forms/${form._id}/asset/pdf`
+      : rawPdfPath;
     if (!pdfPath) return;
     window.open(resolvePdfFormUrl(pdfPath), '_blank', 'noopener,noreferrer');
   };
@@ -179,7 +182,9 @@ const PdfFormView = ({ theme = 'light', currentUser, userId, onBalanceUpdate }) 
       ) : (
         <div className="quick-links-grid">
           {filteredForms.map((form) => {
-            const imgSrc = resolvePdfFormUrl(form.img);
+            const imgSrc = form.img && form.img.startsWith('r2://')
+              ? `${API_URL}/api/pdf-forms/${form._id}/asset/img`
+              : resolvePdfFormUrl(form.img);
             return (
               <div
                 key={form._id}

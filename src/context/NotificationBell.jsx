@@ -1,19 +1,54 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from './NotificationContext';
+import { API_URL, getSessionAuthHeaders } from '../utils/apiClient';
 
 const NotificationBell = ({ dark = false }) => {
   const [open, setOpen] = useState(false);
   const { notifications, unreadCount, connectionState, markRead, markAllRead } = useNotifications();
   const navigate = useNavigate();
 
+  const openReceipt = async (rawReceiptUrl, applicationId) => {
+    if (!rawReceiptUrl) return;
+    if (!String(rawReceiptUrl).startsWith('r2://') || !applicationId) {
+      window.open(rawReceiptUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const viewer = window.open('about:blank', '_blank');
+    if (!viewer) {
+      window.alert('Please allow popups to view the receipt.');
+      return;
+    }
+    try {
+      const response = await fetch(
+        `${API_URL}/api/pancard/application/${applicationId}/document/receipt`,
+        { headers: getSessionAuthHeaders() }
+      );
+      if (!response.ok) throw new Error('Unable to load receipt.');
+      const objectUrl = URL.createObjectURL(await response.blob());
+      viewer.location.href = objectUrl;
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } catch (error) {
+      viewer.close();
+      window.alert(error.message || 'Unable to load receipt.');
+    }
+  };
+
   const handleNotificationClick = (notification) => {
     markRead(notification._id);
     setOpen(false);
 
-    const receiptUrl = notification.data?.receiptUrl || notification.receiptUrl;
-    if (receiptUrl) {
-      window.open(receiptUrl, '_blank');
+    const rawReceiptUrl = notification.data?.receiptUrl || notification.receiptUrl;
+    if (rawReceiptUrl) openReceipt(rawReceiptUrl, notification.data?.applicationId);
+
+    const destination = notification.data?.route;
+    if (typeof destination === 'string' && destination.startsWith('/') && !destination.startsWith('//')) {
+      navigate(destination);
+      return;
+    } else if (String(notification.type || '').startsWith('jobs.')) {
+      navigate('/job-updates');
+      return;
     }
 
     const text = `${notification.title || ''} ${notification.message || ''}`.toLowerCase();
@@ -45,7 +80,8 @@ const NotificationBell = ({ dark = false }) => {
             {notifications.length === 0 ? (
               <div style={{ padding: '24px 15px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>No notifications yet</div>
             ) : notifications.map(notification => {
-              const receiptUrl = notification.data?.receiptUrl || notification.receiptUrl;
+              const rawReceiptUrl = notification.data?.receiptUrl || notification.receiptUrl;
+              const hasReceipt = Boolean(rawReceiptUrl);
               return (
                 <div
                   key={notification._id}
@@ -54,13 +90,13 @@ const NotificationBell = ({ dark = false }) => {
                 >
                   <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '4px', color: '#f8fafc' }}>{notification.title}</div>
                   <div style={{ color: '#cbd5e1', fontSize: '12px', lineHeight: 1.4 }}>{notification.message}</div>
-                  {receiptUrl && (
+                  {hasReceipt && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         markRead(notification._id);
-                        window.open(receiptUrl, '_blank');
+                        openReceipt(rawReceiptUrl, notification.data?.applicationId);
                       }}
                       style={{
                         marginTop: '8px',

@@ -11,7 +11,7 @@ const AdminTrainingManager = () => {
   const [bookings, setBookings] = useState([]);
 
   // Video form
-  const [vForm, setVForm] = useState({ title: '', videoUrl: '', category: '', description: '', thumbnail: '', duration: '', isFree: true, status: 'Active' });
+  const [vForm, setVForm] = useState({ title: '', videoUrl: '', category: '', description: '', thumbnail: '', duration: '', isFree: true, price: 0, status: 'Active' });
   const [editingVideoId, setEditingVideoId] = useState(null);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
 
@@ -172,7 +172,7 @@ const AdminTrainingManager = () => {
             <input style={inputStyle} placeholder="Thumbnail URL (optional)" value={vForm.thumbnail} onChange={(e) => setVForm({ ...vForm, thumbnail: e.target.value })} />
             <textarea rows={2} style={inputStyle} placeholder="Description (optional)" value={vForm.description} onChange={(e) => setVForm({ ...vForm, description: e.target.value })} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <select style={inputStyle} value={vForm.isFree ? 'free' : 'paid'} onChange={(e) => setVForm({ ...vForm, isFree: e.target.value === 'free' })}>
+              <select style={inputStyle} value={vForm.isFree ? 'free' : 'paid'} onChange={(e) => setVForm({ ...vForm, isFree: e.target.value === 'free', price: e.target.value === 'free' ? 0 : vForm.price })}>
                 <option value="free">Free</option>
                 <option value="paid">Paid</option>
               </select>
@@ -181,6 +181,17 @@ const AdminTrainingManager = () => {
                 <option value="Inactive">Inactive</option>
               </select>
             </div>
+            {!vForm.isFree && (
+              <input
+                type="number"
+                min="1"
+                required
+                style={inputStyle}
+                placeholder="Video Price (₹) *"
+                value={vForm.price || ''}
+                onChange={(e) => setVForm({ ...vForm, price: Number(e.target.value) })}
+              />
+            )}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button type="button" onClick={() => setPreviewVideoUrl(vForm.videoUrl)} style={{ flex: 1, padding: '9px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>
                 Preview Embed
@@ -205,7 +216,7 @@ const AdminTrainingManager = () => {
               <div key={v._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', borderRadius: '8px', border: '1px solid #f1f5f9', gap: '10px' }}>
                 <div>
                   <strong>{v.title}</strong>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>{v.category} • {v.isFree ? 'Free' : 'Paid'} • {v.status}</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>{v.category} • {v.isFree ? 'Free' : `Paid (₹${v.price || 0})`} • {v.status}</div>
                 </div>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button type="button" onClick={() => { setEditingVideoId(v._id); setVForm(v); }} style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', cursor: 'pointer' }}>Edit</button>

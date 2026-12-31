@@ -5,6 +5,7 @@ import Dashboard from './pages/dashboard/Dashboard';
 import PublicFeedbackPage from './pages/feedback/PublicFeedbackPage';
 import AdminPanel from './pages/admin/AdminPanel';
 import AdminLogin from './pages/admin/AdminLogin';
+import AdminJobsPage from './pages/admin/jobs/AdminJobsPage';
 import ETDSResultPage from './pages/pancard/ETDSResultPage';
 import { NotificationProvider } from './context/NotificationContext';
 import './App.css';
@@ -22,6 +23,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/login" />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Login />} />
             <Route path="/dashboard" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/ledger" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/wallet" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
@@ -58,9 +60,11 @@ function App() {
           <Route path="/group-booking" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
           <Route path="/holiday-packages" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
           <Route path="/marketplace" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
+          <Route path="/job-updates" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/feedback/:token" element={<PublicFeedbackPage />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />
+            <Route path="/admin-jobs" element={<AdminJobsPage />} />
             <Route path="/etds-result" element={<RequireUserAuth><ETDSResultPage /></RequireUserAuth>} />
             <Route path="/admin" element={<Navigate to="/admin-login" />} />
             <Route path="*" element={<Navigate to="/login" replace />} />

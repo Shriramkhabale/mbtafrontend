@@ -87,9 +87,32 @@ const VideoTrainingView = () => {
     }
   };
 
-  const handlePlayClick = (v) => {
-    if (!v.isFree) {
-      Swal.fire('Paid Video', 'Please book the corresponding training session to unlock this video.', 'info');
+  const handlePlayClick = async (v) => {
+    if (!v.isFree && Number(v.price || 0) > 0) {
+      const result = await Swal.fire({
+        title: 'Paid Video',
+        text: `₹${v.price} will be deducted from your wallet to watch "${v.title}". Continue?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#ea580c',
+        confirmButtonText: `Pay ₹${v.price} & Watch`,
+      });
+      if (!result.isConfirmed) return;
+
+      try {
+        const res = await fetch(`${API_URL}/api/training/videos/${v._id}/unlock`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getHeaders() },
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          Swal.fire('Payment Failed', data.message || 'Unable to unlock video.', 'error');
+          return;
+        }
+        setPlayingVideo(v);
+      } catch (err) {
+        Swal.fire('Error', err.message || 'Network error.', 'error');
+      }
       return;
     }
     setPlayingVideo(v);

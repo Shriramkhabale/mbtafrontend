@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import openQuickLink from '../../utils/openQuickLink';
+
+const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 const MyLinksSection = ({ activeUser, searchQuery = '' }) => {
+  const navigate = useNavigate();
   const storageKey = `mbmitra_my_links_${activeUser || 'default'}`;
   const [myLinks, setMyLinks] = useState(() => {
     try {
@@ -26,6 +31,26 @@ const MyLinksSection = ({ activeUser, searchQuery = '' }) => {
       // ignore storage quota errors
     }
   }, [myLinks, storageKey]);
+
+  useEffect(() => {
+    if (!activeUser) return;
+    fetch(`${API_BASE}/api/quick-links/my-links/${encodeURIComponent(activeUser)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.data) && d.data.length > 0) {
+          setMyLinks(d.data.map((x) => ({ id: x._id, _id: x._id, title: x.title, category: x.category, url: x.url, icon: x.icon, img: x.imgData })));
+        } else if (d.success && Array.isArray(d.data) && d.data.length === 0 && myLinks.length > 0) {
+          myLinks.forEach((item) => {
+            fetch(`${API_BASE}/api/quick-links/my-links`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ userId: activeUser, title: item.title, category: item.category, url: item.url, icon: item.icon || '🔗', imgData: item.img || '' }),
+            }).catch(() => {});
+          });
+        }
+      })
+      .catch(() => {});
+  }, [activeUser]);
 
   const resetForm = () => {
     setTitle('');
@@ -66,11 +91,33 @@ const MyLinksSection = ({ activeUser, searchQuery = '' }) => {
             : item
         )
       );
+      if (editingId && !String(editingId).startsWith('ml_')) {
+        fetch(`${API_BASE}/api/quick-links/my-links/${editingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: title.trim(), category, url: normalizedUrl, icon: icon || '🔗', imgData }),
+        }).catch(() => {});
+      }
     } else {
+      const tempId = `ml_${Date.now()}`;
       setMyLinks((prev) => [
-        { id: `ml_${Date.now()}`, title: title.trim(), category, url: normalizedUrl, icon: icon || '🔗', img: imgData },
+        { id: tempId, title: title.trim(), category, url: normalizedUrl, icon: icon || '🔗', img: imgData },
         ...prev
       ]);
+      if (activeUser) {
+        fetch(`${API_BASE}/api/quick-links/my-links`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: activeUser, title: title.trim(), category, url: normalizedUrl, icon: icon || '🔗', imgData }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.success && d.data?._id) {
+              setMyLinks((prev) => prev.map((it) => (it.id === tempId ? { ...it, id: d.data._id, _id: d.data._id } : it)));
+            }
+          })
+          .catch(() => {});
+      }
     }
     resetForm();
   };
@@ -90,6 +137,9 @@ const MyLinksSection = ({ activeUser, searchQuery = '' }) => {
     e.stopPropagation();
     if (!window.confirm('Delete this link?')) return;
     setMyLinks((prev) => prev.filter((item) => item.id !== id));
+    if (id && !String(id).startsWith('ml_')) {
+      fetch(`${API_BASE}/api/quick-links/my-links/${id}`, { method: 'DELETE' }).catch(() => {});
+    }
   };
 
   const filtered = myLinks.filter((item) => {
@@ -210,7 +260,7 @@ const MyLinksSection = ({ activeUser, searchQuery = '' }) => {
             <div
               key={item.id}
               className="quick-link-card"
-              onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}
+              onClick={() => openQuickLink(item.url, navigate)}
               title={`Open ${item.title}`}
               style={{ position: 'relative' }}
             >

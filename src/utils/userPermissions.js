@@ -37,6 +37,8 @@ export const PERMISSION_ALIASES = {
   'view_quick_links_dashboard': 'quickLinks.view',
   'quick_links': 'quickLinksModule',
   'quicklinks': 'quickLinksModule',
+  'job_updates': 'jobUpdatesModule',
+  'jobUpdates': 'jobUpdatesModule',
 
   // Wallet aliases
   'instant_upi_qr_code_topup': 'wallet.upiPayment',
@@ -178,6 +180,7 @@ export const MODULE_SUB_MAP = {
     'dyn.print', 'dyn.schorshipLinks', 'dyn.statusApi'
   ],
   quickLinksModule: ['quickLinks.view', 'quickLinks.open', 'quickLinks.search', 'quicklinks.access'],
+  jobUpdatesModule: ['jobUpdates.view'],
   walletModule: [
     'wallet.balance',
     'wallet.upiPayment',

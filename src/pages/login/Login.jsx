@@ -15,6 +15,10 @@ const Toast = Swal.mixin({
   timerProgressBar: true
 });
 
+const getOtpSentMessage = (data, fallback) => data.developmentOtp
+  ? `Development OTP: ${data.developmentOtp} (SMS was not sent).`
+  : data.message || fallback;
+
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,7 +35,7 @@ const Login = () => {
   });
   const [currentNewsIndex, setCurrentNewsIndex] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
-  const [authStep, setAuthStep] = useState(1);
+  const [authStep, setAuthStep] = useState(location.pathname === '/register' ? 6 : 1);
   const [mobile, setMobile] = useState('');
   const [isEditingMobile, setIsEditingMobile] = useState(false);
   const [otp, setOtp] = useState('');
@@ -69,6 +73,10 @@ const Login = () => {
   const [showRegisterConfirmPassword, setShowRegisterConfirmPassword] = useState(false);
 
   useEffect(() => {
+    setAuthStep(location.pathname === '/register' ? 6 : 1);
+  }, [location.pathname]);
+
+  useEffect(() => {
     fetch(`${API_URL}/api/news-images`)
       .then(res => res.json())
       .then(data => {
@@ -101,11 +109,17 @@ const Login = () => {
   const triggerAutoLoginOtp = async (userMobile) => {
     if (!userMobile || userMobile.length < 10) return;
     try {
-      await fetch(`${API_URL}/api/users/send-otp`, {
+      const response = await fetch(`${API_URL}/api/users/send-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mobile: userMobile }),
       });
+      const data = await response.json();
+      if (response.ok && data.developmentOtp) {
+        Swal.fire({ icon: 'info', text: getOtpSentMessage(data, 'OTP generated.'), confirmButtonText: 'OK' });
+      } else if (!response.ok) {
+        console.error('Auto OTP send failed:', data.message || response.statusText);
+      }
     } catch (e) {
       console.error("Auto OTP send error:", e);
     }
@@ -171,7 +185,7 @@ const Login = () => {
       const data = await response.json();
       if (response.ok) {
         setAuthStep(3);
-        Swal.fire({ icon: 'success', text: data.message || 'OTP Sent Successfully!', confirmButtonText: 'OK' });
+        Swal.fire({ icon: 'success', text: getOtpSentMessage(data, 'OTP Sent Successfully!'), confirmButtonText: 'OK' });
       } else {
         Swal.fire({ icon: 'error', text: data.message || 'Failed to send OTP', confirmButtonText: 'OK' });
       }
@@ -250,7 +264,7 @@ const Login = () => {
       const data = await response.json();
       if (response.ok) {
         setAuthStep(5);
-        Swal.fire({ icon: 'success', text: data.message || 'Reset OTP sent!', confirmButtonText: 'OK' });
+        Swal.fire({ icon: 'success', text: getOtpSentMessage(data, 'Reset OTP sent!'), confirmButtonText: 'OK' });
       } else {
         Swal.fire({ icon: 'error', text: data.message || 'Failed to send OTP', confirmButtonText: 'OK' });
       }
@@ -299,7 +313,7 @@ const Login = () => {
       const data = await response.json();
       if (response.ok) {
         setSignUpData(prev => ({ ...prev, isRegOtpSent: true }));
-        Swal.fire({ icon: 'success', text: data.message || 'OTP Sent to Mobile Number!', confirmButtonText: 'OK' });
+        Swal.fire({ icon: 'success', text: getOtpSentMessage(data, 'OTP Sent to Mobile Number!'), confirmButtonText: 'OK' });
       } else {
         Swal.fire({ icon: 'error', text: data.message || 'Failed to send OTP', confirmButtonText: 'OK' });
       }
@@ -378,7 +392,7 @@ const Login = () => {
           confirmButtonText: 'OK',
           confirmButtonColor: '#1E6BFF'
         });
-        setAuthStep(1);
+        navigate('/login');
         setPassword('');
         setSignUpData({ fullName: '', mobile: '', shopName: '', email: '', businessAddress: '', password: '', confirmPassword: '', regOtp: '', isRegOtpSent: false, isRegOtpVerified: false });
       } else {
@@ -615,7 +629,7 @@ const Login = () => {
 
                 <div className="register-prompt-row">
                   <span onDoubleClick={() => navigate('/admin-login')} style={{ cursor: 'pointer' }} title="Double-click to open Admin Login">New to MB MITRA? </span>
-                  <span className="register-link" onClick={() => setAuthStep(6)}>
+                  <span className="register-link" onClick={() => navigate('/register')}>
                     Register Now
                   </span>
                 </div>
@@ -1146,7 +1160,7 @@ const Login = () => {
 
                 <div className="register-prompt-row" style={{ marginTop: '10px', textAlign: 'center', fontSize: '12px' }}>
                   <span>Already have an account? </span>
-                  <span className="register-link" onClick={() => setAuthStep(1)} style={{ cursor: 'pointer', fontWeight: 700, color: '#1e6bff' }}>Sign In</span>
+                  <span className="register-link" onClick={() => navigate('/login')} style={{ cursor: 'pointer', fontWeight: 700, color: '#1e6bff' }}>Sign In</span>
                 </div>
               </form>
             )}
