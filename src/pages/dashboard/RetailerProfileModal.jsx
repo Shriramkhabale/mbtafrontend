@@ -41,7 +41,6 @@ export default function RetailerProfileModal({ userId, onClose }) {
   const [saveMsg, setSaveMsg] = useState('');
   const [saveErr, setSaveErr] = useState('');
   const [showIdCard, setShowIdCard] = useState(false);
-  const [idCardFormat, setIdCardFormat] = useState('classic');
   const [showOfficeStock, setShowOfficeStock] = useState(false);
   const [showShopPreview, setShowShopPreview] = useState(false);
   const [showMyStaff, setShowMyStaff] = useState(false);
@@ -50,7 +49,6 @@ export default function RetailerProfileModal({ userId, onClose }) {
   const [employeesError, setEmployeesError] = useState('');
   const [selectedEmployeeUid, setSelectedEmployeeUid] = useState('');
   const [showCertificate, setShowCertificate] = useState(false);
-  const [certificateFormat, setCertificateFormat] = useState('classic');
   const [sharingForm, setSharingForm] = useState({
     businessDescription: '',
     whatsapp: '',
@@ -260,17 +258,12 @@ export default function RetailerProfileModal({ userId, onClose }) {
     const cardMobile = selectedEmployee?.mobileNumber || rd.registeredMobile || 'Not Available';
     const cardPhoto = selectedEmployee
       ? (selectedEmployee.photo || selectedEmployee.profilePhoto)
-      : (sp.shopLogo || rd.profileImage || rd.profilePhoto || rd.photo);
+      : (rd.profileImage || rd.profilePhoto || rd.photo);
     const cardPhotoUrl = resolveEmployeePhotoUrl(cardPhoto);
     const cardInitials = cardName.split(' ').filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
-    const certificateAddress = selectedEmployee
-      ? [
-        selectedEmployee.address,
-        [selectedEmployee.city, selectedEmployee.state].filter(Boolean).join(', '),
-        selectedEmployee.pinCode,
-      ].filter(Boolean).join(', ') || 'Not Available'
-      : sp.shopAddress || bg.shopAddress || rd.registeredAddress || 'Not Available';
-    const certificateCity = selectedEmployee ? (selectedEmployee.city || sp.city || 'Not Available') : (sp.city || 'Not Available');
+    const certificateCity = selectedEmployee
+      ? selectedEmployee.city || sp.city || 'Not Available'
+      : sp.city || 'Not Available';
     const certificateDate = selectedEmployee ? cardJoiningDate : regDate;
     const certificateOrganization = sp.shopDisplayName || rd.agencyName || bg.companyName || 'MBTA Business Pvt Ltd';
     const walletStr = `₹${Number(po.walletBalance || 0).toFixed(2)}`;
@@ -349,7 +342,6 @@ export default function RetailerProfileModal({ userId, onClose }) {
     };
 
     const quickActions = [
-      { label: 'Add Product', icon: '📦', bg: '#FFF7ED', border: '#FED7AA', color: '#C2410C', route: '/marketplace' },
       { label: 'Office Stock', icon: '📦', bg: '#FFF7ED', border: '#FED7AA', color: '#C2410C', action: () => setShowOfficeStock(true) },
       { label: 'WebPassDoc', icon: '📄', bg: '#F5F3FF', border: '#DDD6FE', color: '#6D28D9' },
       { label: 'Upload Document', icon: '📤', bg: '#F0FDF4', border: '#BBF7D0', color: '#15803D' },
@@ -884,323 +876,122 @@ export default function RetailerProfileModal({ userId, onClose }) {
               }
             }
           `}</style>
-          <div style={{ background: '#FFFFFF', borderRadius: '18px', maxWidth: '820px', width: '100%', padding: '22px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>🪪 {selectedEmployee ? 'Employee' : 'Retailer'} ID Card</h3>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontSize: '12px', fontWeight: 700 }}>
-                Card holder
-                <select
-                  aria-label="Select ID card holder"
-                  value={selectedEmployeeUid}
-                  onChange={(event) => setSelectedEmployeeUid(event.target.value)}
-                  style={{ maxWidth: '240px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF', color: '#0F172A', fontSize: '12px' }}
-                >
-                  <option value="">Retailer — {rd.fullName || userId}</option>
-                  {employees.map((employee) => (
-                    <option key={employee.employeeUid} value={employee.employeeUid}>
-                      {employee.fullName} — {employee.employeeUid}{employee.status === 'Inactive' ? ' (Inactive)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                {[
-                  { id: 'classic', label: 'Classic Maroon' },
-                  { id: 'royal', label: 'Royal Navy' },
-                  { id: 'emerald', label: 'Emerald Corporate' },
-                ].map((fmt) => (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => setIdCardFormat(fmt.id)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: idCardFormat === fmt.id ? '#FFFFFF' : 'transparent',
-                      color: idCardFormat === fmt.id ? '#EA580C' : '#475569',
-                      boxShadow: idCardFormat === fmt.id ? '0 1px 4px rgba(15,23,42,0.12)' : 'none',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+            <div style={{ background: '#FFFFFF', borderRadius: '18px', maxWidth: '820px', width: '100%', padding: '22px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>🪪 {selectedEmployee ? 'Employee' : 'Retailer'} ID Card</h3>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontSize: '12px', fontWeight: 700 }}>
+                  Card holder
+                  <select
+                    aria-label="Select ID card holder"
+                    value={selectedEmployeeUid}
+                    onChange={(event) => setSelectedEmployeeUid(event.target.value)}
+                    style={{ maxWidth: '240px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF', color: '#0F172A', fontSize: '12px' }}
                   >
-                    {fmt.label}
+                    <option value="">Retailer — {rd.fullName || userId} ({rd.retailerId || userId})</option>
+                    {employees.map((employee) => (
+                      <option key={employee.employeeUid} value={employee.employeeUid}>
+                        {employee.fullName} — {employee.employeeUid}{employee.status === 'Inactive' ? ' (Inactive)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button type="button" onClick={() => window.print()} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+                    🖨️ Print / Save PDF
                   </button>
-                ))}
+                  <button type="button" onClick={() => setShowIdCard(false)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+                    Close
+                  </button>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button type="button" onClick={() => window.print()} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                  🖨️ Print / Save PDF
-                </button>
-                <button type="button" onClick={() => setShowIdCard(false)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                  Close
-                </button>
-              </div>
-            </div>
-            {(employeesLoading || employeesError || employees.length === 0) && (
-              <div role={employeesError ? 'alert' : 'status'} style={{ margin: '-6px 0 12px', color: employeesError ? '#B91C1C' : '#64748B', fontSize: '12px' }}>
-                {employeesLoading
-                  ? 'Loading employees…'
-                  : employeesError
-                    ? employeesError
-                    : 'No employees found. Add employees from My Staff to create their ID cards.'}
-              </div>
-            )}
+              {(employeesLoading || employeesError || employees.length === 0) && (
+                <div role={employeesError ? 'alert' : 'status'} style={{ margin: '-6px 0 12px', color: employeesError ? '#B91C1C' : '#64748B', fontSize: '12px' }}>
+                  {employeesLoading
+                    ? 'Loading employees…'
+                    : employeesError
+                      ? employeesError
+                      : 'No employees found. Add employees from My Staff to create their ID cards.'}
+                </div>
+              )}
 
-            {idCardFormat === 'classic' && (
               <div id="retailer-id-card-print-area" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', justifyItems: 'center' }}>
                 {/* FRONT SIDE */}
-                <div style={{ width: '280px', height: '460px', borderRadius: '14px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(127,29,29,0.18)', position: 'relative', fontFamily: 'sans-serif' }}>
+                <div style={{ width: '280px', height: '460px', borderRadius: '14px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(15,23,42,0.18)', position: 'relative', background: '#FFFFFF' }}>
                   <img src="/id-card-front.jpg" alt="ID Card Front" style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} />
 
-                  {/* Retailer Photo / Initials inside circular frame */}
+                  {/* Top-left circular logo */}
+                  {sp.shopLogo ? (
+                    <img
+                      src={resolveEmployeePhotoUrl(sp.shopLogo)}
+                      alt="Shop Logo"
+                      style={{ position: 'absolute', top: '3.6%', left: '5.5%', width: '12.5%', aspectRatio: '1 / 1', borderRadius: '50%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <div style={{ position: 'absolute', top: '3.6%', left: '5.5%', width: '12.5%', aspectRatio: '1 / 1', borderRadius: '50%', background: '#FFF7ED', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 800, color: '#EA580C' }}>
+                      {initials}
+                    </div>
+                  )}
+
+                  {/* Top-right Agency Name & Address */}
+                  <div style={{ position: 'absolute', top: '3%', left: '21%', right: '5%', textAlign: 'center', fontFamily: 'sans-serif', lineHeight: 1.25 }}>
+                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#F97316', textTransform: 'uppercase' }}>{sp.shopDisplayName || rd.agencyName || 'MB MITRA'}</div>
+                    <div style={{ fontSize: '8.5px', fontWeight: 800, color: '#0F172A', marginTop: '2px' }}>{sp.shopAddress || bg.shopAddress || rd.registeredAddress || ''}</div>
+                    {(sp.city || sp.state || sp.pincode) && (
+                      <div style={{ fontSize: '8.5px', fontWeight: 800, color: '#0F172A', marginTop: '1px' }}>
+                        {[sp.city, sp.state].filter(Boolean).join(', ')}{sp.pincode ? ` - ${sp.pincode}` : ''}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Circular Photo */}
                   <div
                     style={{
                       position: 'absolute',
-                      top: '29.2%',
-                      left: '12.2%',
-                      width: '37.2%',
+                      top: '21.3%',
+                      left: '21.5%',
+                      width: '31.5%',
                       aspectRatio: '1 / 1',
                       borderRadius: '50%',
                       overflow: 'hidden',
-                      background: '#FFFFFF',
+                      background: '#FFF7ED',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
                     {cardPhotoUrl ? (
-                      <img
-                        src={cardPhotoUrl}
-                        alt="ID card holder"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
+                      <img src={cardPhotoUrl} alt="ID card holder" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     ) : (
-                      <span style={{ fontSize: '34px', fontWeight: 800, color: '#991B1B' }}>{cardInitials}</span>
+                      <span style={{ fontSize: '26px', fontWeight: 800, color: '#EA580C', fontFamily: 'sans-serif' }}>{cardInitials}</span>
                     )}
                   </div>
 
-                  <div style={{ position: 'absolute', top: '52.5%', left: '8%', width: '84%', textAlign: 'center', fontSize: '11px', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {/* Name on Purple Banner */}
+                  <div style={{ position: 'absolute', top: '23%', left: '57%', right: '5%', height: '16%', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#FFFFFF', fontFamily: 'Georgia, serif', fontSize: '18px', fontWeight: 700, lineHeight: 1.15, wordBreak: 'break-word' }}>
                     {cardName}
                   </div>
 
-                  {/* Agent Id */}
-                  <div style={{ position: 'absolute', top: '57.2%', left: '61%', width: '33%', fontSize: '10px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {cardId}
-                  </div>
-
-                  {/* Disignetion */}
-                  <div style={{ position: 'absolute', top: '61.5%', left: '61%', width: '33%', fontSize: '10px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {cardDesignation}
-                  </div>
-
-                  {/* Date Of Birth */}
-                  <div style={{ position: 'absolute', top: '65.8%', left: '61%', width: '33%', fontSize: '10px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {cardDob}
-                  </div>
-
-                  {/* Date Of Joining */}
-                  <div style={{ position: 'absolute', top: '70.2%', left: '61%', width: '33%', fontSize: '10px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {cardJoiningDate}
-                  </div>
-
-                  {/* Mobile No */}
-                  <div style={{ position: 'absolute', top: '74.5%', left: '61%', width: '33%', fontSize: '10px', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {cardMobile}
+                  {/* 5 Dynamic Values next to ':' */}
+                  <div style={{ position: 'absolute', top: '48.2%', left: '43.5%', right: '5%', fontFamily: 'sans-serif', fontSize: '10.5px', fontWeight: 800, color: '#991B1B', display: 'grid', gap: '8.5px', textAlign: 'left' }}>
+                    <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardId}</div>
+                    <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardDesignation}</div>
+                    <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardDob}</div>
+                    <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardJoiningDate}</div>
+                    <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardMobile}</div>
                   </div>
                 </div>
 
                 {/* BACK SIDE */}
-                <div style={{ width: '280px', height: '460px', borderRadius: '14px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(127,29,29,0.18)', position: 'relative' }}>
+                <div style={{ width: '280px', height: '460px', borderRadius: '14px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(15,23,42,0.18)', background: '#FFFFFF' }}>
                   <img src="/id-card-back.jpg" alt="ID Card Back" style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} />
                 </div>
               </div>
-            )}
-
-            {idCardFormat === 'royal' && (
-              <div id="retailer-id-card-print-area" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', justifyItems: 'center' }}>
-                {/* ROYAL NAVY FRONT */}
-                <div style={{ width: '280px', height: '460px', borderRadius: '14px', border: '2px solid #1E3A8A', overflow: 'hidden', background: '#FFFFFF', boxShadow: '0 10px 26px rgba(30,58,138,0.2)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: "Georgia, 'Times New Roman', serif" }}>
-                  <div style={{ background: 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 65%, #D97706 100%)', padding: '14px 16px', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.8px' }}>MB MITRA</div>
-                      <div style={{ fontSize: '8.5px', color: '#FDE68A', letterSpacing: '1.5px', fontFamily: 'sans-serif' }}>AUTHORIZED AGENT</div>
-                    </div>
-                    <img src="/logo.png" alt="MB Mitra" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'contain', background: '#FFFFFF', padding: '2px', border: '1.5px solid #FDE68A' }} />
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px 6px' }}>
-                    <div style={{ width: '76px', height: '84px', borderRadius: '14px', border: '2.5px solid #D97706', overflow: 'hidden', background: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 4px 10px rgba(30,58,138,0.14)' }}>
-                      {cardPhotoUrl ? (
-                        <img src={cardPhotoUrl} alt="ID card holder" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        <span style={{ fontSize: '26px', fontWeight: 800, color: '#1E3A8A', fontFamily: 'sans-serif' }}>{cardInitials}</span>
-                      )}
-                    </div>
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', lineHeight: 1.2 }}>{cardName}</div>
-                      <div style={{ fontSize: '10px', fontWeight: 700, color: '#D97706', fontFamily: 'sans-serif', marginTop: '3px' }}>{cardId}</div>
-                      <div style={{ display: 'inline-block', marginTop: '5px', padding: '2px 8px', borderRadius: '999px', background: '#EFF6FF', color: '#1E3A8A', fontSize: '8.5px', fontWeight: 800, fontFamily: 'sans-serif' }}>
-                        {cardDesignation}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '8px 16px', display: 'grid', gap: '11px', fontSize: '11.5px', textAlign: 'left', color: '#1E293B', fontFamily: 'sans-serif', flex: 1, alignContent: 'center' }}>
-                    {[
-                      ['Agent Id', cardId],
-                      ['Disignetion', cardDesignation],
-                      ['Date Of Birth', cardDob],
-                      ['Date Of Joining', cardJoiningDate],
-                      ['Mobile No', cardMobile],
-                    ].map(([k, v]) => (
-                      <div key={k} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #CBD5E1', paddingBottom: '3px' }}>
-                        <span style={{ color: '#64748B', fontWeight: 600 }}>{k}</span>
-                        <strong style={{ color: '#0F172A' }}>{v}</strong>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ background: '#0F172A', borderTop: '3px solid #D97706', padding: '8px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#FFFFFF', fontFamily: 'sans-serif' }}>
-                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=64x64&data=${encodeURIComponent(cardId)}`} alt="QR" style={{ width: '46px', height: '46px', background: '#FFFFFF', padding: '2px', borderRadius: '4px' }} />
-                    <div style={{ textAlign: 'right' }}>
-                      <img src="/jafarkhan-signature.png" alt="Signature" style={{ height: '28px', width: 'auto', display: 'block', marginLeft: 'auto', filter: 'brightness(0) invert(1)' }} />
-                      <div style={{ fontSize: '8.5px', fontWeight: 700, color: '#FDE68A' }}>Authorized Signature</div>
-                      <div style={{ fontSize: '7.5px', color: '#CBD5E1' }}>MBTA Business Pvt Ltd</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ROYAL NAVY BACK */}
-                <div style={{ width: '280px', height: '460px', borderRadius: '14px', border: '2px solid #1E3A8A', overflow: 'hidden', background: '#FFFFFF', boxShadow: '0 10px 26px rgba(30,58,138,0.2)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'sans-serif' }}>
-                  <div style={{ background: 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 100%)', padding: '12px 14px', color: '#FFFFFF', textAlign: 'center', borderBottom: '3px solid #D97706' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '0.5px' }}>MBTA BUSINESS PVT LTD</div>
-                    <div style={{ fontSize: '9px', color: '#FDE68A', marginTop: '2px', letterSpacing: '1px' }}>TERMS &amp; CONDITIONS</div>
-                  </div>
-
-                  <div style={{ padding: '14px 16px', display: 'grid', gap: '9.5px', fontSize: '10.5px', lineHeight: 1.4, color: '#334155', textAlign: 'left', flex: 1, alignContent: 'center' }}>
-                    {[
-                      'Authorized MB Mitra representative.',
-                      'Card is non-transferable.',
-                      'Follow company travel & finance policies.',
-                      'No personal commitments allowed.',
-                      'Use only approved platforms for transactions.',
-                      'The ID card is strictly for official use and should not be shared or used for unauthorized purposes.',
-                      'Report lost card immediately.',
-                      'Card must be returned on exit.',
-                    ].map((t) => (
-                      <div key={t} style={{ display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
-                        <span style={{ color: '#D97706', fontWeight: 900 }}>★</span>
-                        <span>{t}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ background: '#0F172A', borderTop: '3px solid #D97706', padding: '10px 14px', fontSize: '9.8px', color: '#E2E8F0', textAlign: 'left', display: 'grid', gap: '3px' }}>
-                    <div style={{ fontWeight: 800, color: '#FDE68A', marginBottom: '2px' }}>For Queries &amp; Complaints:</div>
-                    <div><strong style={{ color: '#FFFFFF' }}>MB MITRA</strong> — Bus Stand Road, Athani, Belgaum, Karnataka - 591304</div>
-                    <div>Email: care@mbmitra.com</div>
-                    <div>Helpline: 7777 8855 26</div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {idCardFormat === 'emerald' && (
-              <div id="retailer-id-card-print-area" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', justifyItems: 'center' }}>
-                {/* EMERALD CORPORATE FRONT */}
-                <div style={{ width: '280px', height: '460px', borderRadius: '16px', border: '2px solid #065F46', overflow: 'hidden', background: 'linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 38%)', boxShadow: '0 10px 26px rgba(6,95,70,0.18)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: "'Segoe UI', Roboto, sans-serif", position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: '8px', background: 'linear-gradient(180deg, #065F46 0%, #10B981 100%)' }} />
-                  <div style={{ padding: '12px 16px 6px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #A7F3D0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <img src="/logo.png" alt="MB Mitra" style={{ width: '34px', height: '34px', borderRadius: '50%', objectFit: 'contain' }} />
-                      <div style={{ textAlign: 'left' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: '#065F46' }}>MB MITRA</div>
-                        <div style={{ fontSize: '8px', fontWeight: 700, color: '#059669', letterSpacing: '1px' }}>EVERYTHING EASY</div>
-                      </div>
-                    </div>
-                    <span style={{ background: '#065F46', color: '#FFFFFF', fontSize: '8px', fontWeight: 800, padding: '3px 8px', borderRadius: '999px' }}>ID CARD</span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 16px 2px 20px' }}>
-                    <div style={{ width: '82px', height: '82px', borderRadius: '50%', border: '3px solid #10B981', overflow: 'hidden', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(6,95,70,0.16)' }}>
-                      {cardPhotoUrl ? (
-                        <img src={cardPhotoUrl} alt="ID card holder" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        <span style={{ fontSize: '28px', fontWeight: 800, color: '#065F46' }}>{cardInitials}</span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', marginTop: '6px' }}>{cardName}</div>
-                    <span style={{ marginTop: '2px', padding: '2px 10px', borderRadius: '999px', background: '#D1FAE5', color: '#065F46', fontSize: '9px', fontWeight: 800 }}>VERIFIED PARTNER</span>
-                  </div>
-
-                  <div style={{ margin: '6px 14px', padding: '11px 12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #D1FAE5', display: 'grid', gap: '9px', fontSize: '11px', textAlign: 'left', color: '#1E293B', flex: 1, alignContent: 'center' }}>
-                    {[
-                      ['Agent Id', cardId],
-                      ['Disignetion', cardDesignation],
-                      ['Date Of Birth', cardDob],
-                      ['Date Of Joining', cardJoiningDate],
-                      ['Mobile No', cardMobile],
-                    ].map(([k, v]) => (
-                      <div key={k} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#64748B', fontWeight: 600 }}>{k}</span>
-                        <strong style={{ color: '#0F172A' }}>{v}</strong>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ padding: '6px 14px 10px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #D1FAE5', background: '#ECFDF5' }}>
-                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=64x64&data=${encodeURIComponent(cardId)}`} alt="QR" style={{ width: '44px', height: '44px', background: '#FFFFFF', padding: '2px', borderRadius: '6px', border: '1px solid #A7F3D0' }} />
-                    <div style={{ textAlign: 'right' }}>
-                      <img src="/jafarkhan-signature.png" alt="Signature" style={{ height: '28px', width: 'auto', display: 'block', marginLeft: 'auto' }} />
-                      <div style={{ fontSize: '8.5px', fontWeight: 800, color: '#065F46' }}>Authorized Signature</div>
-                      <div style={{ fontSize: '7.5px', color: '#475569' }}>MBTA Business Pvt Ltd</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* EMERALD CORPORATE BACK */}
-                <div style={{ width: '280px', height: '460px', borderRadius: '16px', border: '2px solid #065F46', overflow: 'hidden', background: '#FFFFFF', boxShadow: '0 10px 26px rgba(6,95,70,0.18)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: "'Segoe UI', Roboto, sans-serif", position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: '8px', background: 'linear-gradient(180deg, #065F46 0%, #10B981 100%)' }} />
-                  <div style={{ padding: '12px 14px 10px 20px', background: '#ECFDF5', borderBottom: '1px solid #A7F3D0', textAlign: 'left' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 900, color: '#065F46' }}>MBTA BUSINESS PVT LTD</div>
-                    <div style={{ fontSize: '9px', fontWeight: 700, color: '#059669', marginTop: '2px' }}>TERMS &amp; CONDITIONS</div>
-                  </div>
-
-                  <div style={{ padding: '12px 14px 12px 20px', display: 'grid', gap: '9.5px', fontSize: '10.5px', lineHeight: 1.4, color: '#334155', textAlign: 'left', flex: 1, alignContent: 'center' }}>
-                    {[
-                      'Authorized MB Mitra representative.',
-                      'Card is non-transferable.',
-                      'Follow company travel & finance policies.',
-                      'No personal commitments allowed.',
-                      'Use only approved platforms for transactions.',
-                      'The ID card is strictly for official use and should not be shared or used for unauthorized purposes.',
-                      'Report lost card immediately.',
-                      'Card must be returned on exit.',
-                    ].map((t) => (
-                      <div key={t} style={{ display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
-                        <span style={{ color: '#059669', fontWeight: 900 }}>✓</span>
-                        <span>{t}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ background: '#065F46', padding: '10px 14px 10px 20px', fontSize: '9.8px', color: '#ECFDF5', textAlign: 'left', display: 'grid', gap: '3px' }}>
-                    <div style={{ fontWeight: 800, color: '#A7F3D0', marginBottom: '2px' }}>For Queries &amp; Complaints:</div>
-                    <div><strong style={{ color: '#FFFFFF' }}>MB MITRA</strong> — Bus Stand Road, Athani, Belgaum, Karnataka - 591304</div>
-                    <div>Email: care@mbmitra.com</div>
-                    <div>Helpline: 7777 8855 26</div>
-                  </div>
-                </div>
-              </div>
-            )}
+            </div>
           </div>
-        </div>
-      )}
-      {showCertificate && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(15,23,42,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
-          <style>{`
+        )}
+        {showCertificate && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(15,23,42,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
+            <style>{`
             @media print {
               body * { visibility: hidden !important; }
               #retailer-certificate-print-area, #retailer-certificate-print-area * { visibility: visible !important; }
@@ -1213,75 +1004,48 @@ export default function RetailerProfileModal({ userId, onClose }) {
               }
             }
           `}</style>
-          <div style={{ background: '#FFFFFF', borderRadius: '18px', maxWidth: '880px', width: '100%', padding: '22px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>📜 {selectedEmployee ? 'Employee' : 'Retailer'} Certificate of Authorization</h3>
-              <div style={{ display: 'flex', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                {[
-                  { id: 'classic', label: 'Classic Gold' },
-                  { id: 'royal', label: 'Royal Navy' },
-                  { id: 'emerald', label: 'Emerald Corporate' },
-                ].map((fmt) => (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => setCertificateFormat(fmt.id)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: certificateFormat === fmt.id ? '#FFFFFF' : 'transparent',
-                      color: certificateFormat === fmt.id ? '#EA580C' : '#475569',
-                      boxShadow: certificateFormat === fmt.id ? '0 1px 4px rgba(15,23,42,0.12)' : 'none',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {fmt.label}
+            <div style={{ background: '#FFFFFF', borderRadius: '18px', maxWidth: '880px', width: '100%', padding: '22px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>📜 {selectedEmployee ? 'Employee' : 'Retailer'} Certificate of Authorization</h3>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button type="button" onClick={() => window.print()} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+                    🖨️ Print / Save PDF
                   </button>
-                ))}
+                  <button type="button" onClick={() => setShowCertificate(false)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+                    Close
+                  </button>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button type="button" onClick={() => window.print()} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                  🖨️ Print / Save PDF
-                </button>
-                <button type="button" onClick={() => setShowCertificate(false)} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                  Close
-                </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px', padding: '10px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
+                <label htmlFor="certificate-holder" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#334155', fontSize: '12px', fontWeight: 700 }}>
+                  Certificate holder
+                  <select
+                    id="certificate-holder"
+                    aria-label="Select certificate holder"
+                    value={selectedEmployeeUid}
+                    onChange={(event) => setSelectedEmployeeUid(event.target.value)}
+                    style={{ maxWidth: '260px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF', color: '#0F172A', fontSize: '12px' }}
+                  >
+                    <option value="">Retailer — {rd.fullName || userId}</option>
+                    {employees.map((employee) => (
+                      <option key={employee.employeeUid} value={employee.employeeUid}>
+                        {employee.fullName} — {employee.employeeUid}{employee.status === 'Inactive' ? ' (Inactive)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {(employeesLoading || employeesError || employees.length === 0) && (
+                  <span role={employeesError ? 'alert' : 'status'} style={{ color: employeesError ? '#B91C1C' : '#64748B', fontSize: '12px' }}>
+                    {employeesLoading
+                      ? 'Loading employees…'
+                      : employeesError
+                        ? employeesError
+                        : 'No employees found'}
+                  </span>
+                )}
               </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px', padding: '10px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
-              <label htmlFor="certificate-holder" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#334155', fontSize: '12px', fontWeight: 700 }}>
-                Certificate holder
-                <select
-                  id="certificate-holder"
-                  aria-label="Select certificate holder"
-                  value={selectedEmployeeUid}
-                  onChange={(event) => setSelectedEmployeeUid(event.target.value)}
-                  style={{ maxWidth: '260px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF', color: '#0F172A', fontSize: '12px' }}
-                >
-                  <option value="">Retailer — {rd.fullName || userId}</option>
-                  {employees.map((employee) => (
-                    <option key={employee.employeeUid} value={employee.employeeUid}>
-                      {employee.fullName} — {employee.employeeUid}{employee.status === 'Inactive' ? ' (Inactive)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {(employeesLoading || employeesError || employees.length === 0) && (
-                <span role={employeesError ? 'alert' : 'status'} style={{ color: employeesError ? '#B91C1C' : '#64748B', fontSize: '12px' }}>
-                  {employeesLoading
-                    ? 'Loading employees…'
-                    : employeesError
-                      ? employeesError
-                      : 'No employees found'}
-                </span>
-              )}
-            </div>
-
-            {certificateFormat === 'classic' && (
               <div
                 id="retailer-certificate-print-area"
                 style={{
@@ -1328,7 +1092,6 @@ export default function RetailerProfileModal({ userId, onClose }) {
                       <span>Employee ID: {cardId}</span>
                     </div>
                     <div style={{ fontSize: '11.5px' }}>Designation: <strong>{cardDesignation}</strong></div>
-                    <div style={{ fontSize: '11.5px', overflowWrap: 'anywhere' }}>Address: {certificateAddress}</div>
                     <div style={{ fontSize: '11.5px' }}>City: {certificateCity}</div>
                     <div style={{ fontSize: '11px', lineHeight: 1.35 }}>
                       {cardName} is an employee of {certificateOrganization} and is authorized to conduct approved business on the company&apos;s behalf.
@@ -1360,159 +1123,18 @@ export default function RetailerProfileModal({ userId, onClose }) {
                 {/* Located at */}
                 {!selectedEmployee && (
                   <div style={{ position: 'absolute', top: '53.7%', transform: 'translateY(-100%)', left: '75.5%', width: '11.5%', textAlign: 'center', fontSize: '12px', fontWeight: 700, lineHeight: 1.1, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    City: {certificateCity}
+                    {certificateCity}
                   </div>
                 )}
 
                 {/* Date */}
-                <div style={{ position: 'absolute', top: '85.8%', transform: 'translateY(-100%)', left: '15.0%', width: '11.6%', textAlign: 'center', fontSize: '12.5px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810' }}>
+                <div style={{ position: 'absolute', top: '85.8%', transform: 'translateY(-100%)', left: '15.0%', width: '11.6%', textAlign: 'center', fontSize: '12.5px', fontWeight: 700, lineHeight: 1.1, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810' }}>
                   {certificateDate}
                 </div>
               </div>
-            )}
-
-            {certificateFormat === 'royal' && (
-              <div
-                id="retailer-certificate-print-area"
-                style={{
-                  width: '760px',
-                  maxWidth: '100%',
-                  margin: '0 auto',
-                  background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 55%, #EFF6FF 100%)',
-                  border: '10px solid #1E3A8A',
-                  outline: '3px solid #D97706',
-                  outlineOffset: '-16px',
-                  borderRadius: '10px',
-                  padding: '34px 44px 28px',
-                  boxShadow: '0 12px 32px rgba(30,58,138,0.2)',
-                  fontFamily: "Georgia, 'Times New Roman', serif",
-                  color: '#0F172A',
-                  textAlign: 'center',
-                  position: 'relative',
-                }}
-              >
-                <img src="/logo.png" alt="MB Mitra Logo" style={{ position: 'absolute', top: '24px', left: '32px', width: '108px', height: '108px', borderRadius: '50%', objectFit: 'contain' }} />
-                {selectedEmployee && cardPhotoUrl && (
-                  <img src={cardPhotoUrl} alt={`${cardName} profile`} style={{ position: 'absolute', top: '24px', right: '32px', width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #D97706', background: '#FFFFFF' }} />
-                )}
-                <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '3.5px', color: '#D97706', textTransform: 'uppercase', marginBottom: '4px' }}>
-                  MBTA BUSINESS PVT LTD
-                </div>
-                <div style={{ fontSize: '30px', fontWeight: 800, color: '#1E3A8A', letterSpacing: '1.5px' }}>
-                  MB MITRA
-                </div>
-                <div style={{ fontSize: '11px', letterSpacing: '3px', color: '#64748B', marginBottom: '14px' }}>
-                  EVERYTHING EASY
-                </div>
-                <div style={{ height: '2px', background: 'linear-gradient(90deg, transparent, #D97706, transparent)', margin: '0 auto 16px', width: '72%' }} />
-                <h2 style={{ margin: '0 0 4px', fontSize: '27px', color: '#1E3A8A', fontWeight: 700 }}>Certificate of Authorization</h2>
-                <p style={{ margin: '0 0 18px', fontSize: '13px', fontStyle: 'italic', color: '#475569' }}>
-                  {selectedEmployee ? 'Employee Certificate' : 'This certificate of Business Correspondent Distributor'}
-                </p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', maxWidth: '560px', margin: '0 auto 18px', fontSize: '13.5px', borderBottom: '1px solid #CBD5E1', paddingBottom: '10px' }}>
-                  <div><strong>{selectedEmployee ? 'Employee Name:' : 'Agent Name:'}</strong> {cardName}</div>
-                  <div><strong>{selectedEmployee ? 'Employee ID:' : 'Agent Id:'}</strong> {cardId}</div>
-                </div>
-                <p style={{ fontSize: '14.5px', lineHeight: 1.75, color: '#1E293B', maxWidth: '610px', margin: '0 auto 18px' }}>
-                  {selectedEmployee
-                    ? <>This is to certify that <strong>{cardName}</strong> is an employee of <strong>{certificateOrganization}</strong>, serving as <strong>{cardDesignation}</strong> and residing at <strong>{certificateAddress}</strong>. They are authorized to conduct approved business on the company&apos;s behalf with effect from the date of issuance.</>
-                    : <>This is to certify that Mr. <strong>{cardName}</strong>, located at <strong>{certificateAddress}</strong>, is an authorized business associate of <strong style={{ color: '#1E3A8A' }}>&ldquo;MBTA Business Pvt Ltd&rdquo;</strong> and is authorized to conduct business on its behalf with effect from the date of issuance.</>}
-                </p>
-                <div style={{ display: 'inline-block', background: '#1E3A8A', color: '#FFFFFF', padding: '4px 16px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, marginBottom: '6px' }}>
-                  Head Office
-                </div>
-                <div style={{ fontSize: '12px', color: '#475569', marginBottom: '18px' }}>
-                  MB Travels Bus Stand Road, Athani, Dist Belgaum, Karnataka - 591304
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: '6px', marginBottom: '16px' }}>
-                  <div style={{ textAlign: 'center', minWidth: '145px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 700, borderBottom: '1px solid #94A3B8', paddingBottom: '4px', marginBottom: '4px' }}>{certificateDate}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>Date</div>
-                  </div>
-                  <div style={{ width: '68px', height: '68px', borderRadius: '50%', background: 'radial-gradient(circle, #FEF08A 0%, #D97706 75%, #92400E 100%)', border: '3px solid #92400E', boxShadow: '0 4px 12px rgba(217,119,6,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 800, color: '#78350F', lineHeight: 1.2 }}>
-                    MB<br />MITRA
-                  </div>
-                  <div style={{ textAlign: 'center', minWidth: '160px' }}>
-                    <img src="/jafarkhan-signature.png" alt="Authorized Signature" style={{ height: '64px', width: 'auto', display: 'block', margin: '0 auto 2px' }} />
-                    <div style={{ fontSize: '13px', fontWeight: 700, borderBottom: '1px solid #94A3B8', paddingBottom: '4px', marginBottom: '4px' }}>Jafarkhan</div>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>Managing Director</div>
-                  </div>
-                </div>
-                <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '10px', fontSize: '11.5px', color: '#475569', display: 'flex', justifyContent: 'center', gap: '20px', flexWrap: 'wrap' }}>
-                  <span><strong>Email:</strong> care@mbmitra.com</span>
-                  <span><strong>Helpline:</strong> 7777 8855 26</span>
-                </div>
-              </div>
-            )}
-
-            {certificateFormat === 'emerald' && (
-              <div
-                id="retailer-certificate-print-area"
-                style={{
-                  width: '760px',
-                  maxWidth: '100%',
-                  margin: '0 auto',
-                  background: 'linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 22%, #FFFFFF 78%, #ECFDF5 100%)',
-                  border: '8px solid #065F46',
-                  outline: '2px solid #10B981',
-                  outlineOffset: '-14px',
-                  borderRadius: '14px',
-                  padding: '34px 42px 26px',
-                  boxShadow: '0 12px 32px rgba(6,95,70,0.18)',
-                  fontFamily: "'Segoe UI', Roboto, sans-serif",
-                  color: '#0F172A',
-                  textAlign: 'center',
-                  position: 'relative',
-                }}
-              >
-                <img src="/logo.png" alt="MB Mitra Logo" style={{ position: 'absolute', top: '24px', left: '32px', width: '108px', height: '108px', borderRadius: '50%', objectFit: 'contain' }} />
-                {selectedEmployee && cardPhotoUrl && (
-                  <img src={cardPhotoUrl} alt={`${cardName} profile`} style={{ position: 'absolute', top: '24px', right: '32px', width: '68px', height: '68px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #065F46', background: '#FFFFFF' }} />
-                )}
-                <div style={{ display: 'inline-block', padding: '5px 16px', borderRadius: '999px', background: '#D1FAE5', color: '#065F46', fontSize: '11px', fontWeight: 800, letterSpacing: '1.5px', marginBottom: '8px' }}>
-                  {selectedEmployee ? 'MBTA BUSINESS PVT LTD • EMPLOYEE CERTIFICATE' : 'MBTA BUSINESS PVT LTD • OFFICIAL AUTHORIZATION'}
-                </div>
-                <div style={{ fontSize: '30px', fontWeight: 900, color: '#065F46', letterSpacing: '0.8px' }}>MB MITRA</div>
-                <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '2.5px', color: '#059669', marginBottom: '14px' }}>EVERYTHING EASY</div>
-                <h2 style={{ margin: '0 0 4px', fontSize: '25px', fontWeight: 800, color: '#0F172A' }}>Certificate of Authorization</h2>
-                <p style={{ margin: '0 0 18px', fontSize: '13px', color: '#475569' }}>
-                  {selectedEmployee ? 'Employee Authorization Certificate' : 'Business Correspondent & Authorized Retailer Certificate'}
-                </p>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', maxWidth: '540px', margin: '0 auto 18px', background: '#F8FAFC', border: '1px solid #A7F3D0', borderRadius: '10px', padding: '12px 16px', fontSize: '13.5px' }}>
-                  <div><span style={{ color: '#64748B' }}>{selectedEmployee ? 'Employee Name:' : 'Agent Name:'}</span> <strong>{cardName}</strong></div>
-                  <div><span style={{ color: '#64748B' }}>{selectedEmployee ? 'Employee ID:' : 'Agent Id:'}</span> <strong>{cardId}</strong></div>
-                </div>
-                <p style={{ fontSize: '14px', lineHeight: 1.75, color: '#334155', maxWidth: '600px', margin: '0 auto 18px' }}>
-                  {selectedEmployee
-                    ? <>This is to certify that <strong>{cardName}</strong> is an employee of <strong>{certificateOrganization}</strong>, serving as <strong>{cardDesignation}</strong> and residing at <strong>{certificateAddress}</strong>. They are authorized to conduct approved business on the company&apos;s behalf with effect from the date of issuance.</>
-                    : <>This is to certify that Mr. <strong>{cardName}</strong>, located at <strong>{certificateAddress}</strong>, is an authorized business associate of <strong style={{ color: '#065F46' }}>MBTA Business Pvt Ltd</strong> and is authorized to conduct business on its behalf with effect from the date of issuance.</>}
-                </p>
-                <div style={{ fontSize: '12px', color: '#475569', marginBottom: '18px' }}>
-                  <strong>Head Office:</strong> MB Travels Bus Stand Road, Athani, Dist Belgaum, Karnataka - 591304
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderTop: '1px solid #A7F3D0', paddingTop: '14px', marginBottom: '12px' }}>
-                  <div style={{ textAlign: 'left' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>{certificateDate}</div>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>Date of Issuance</div>
-                  </div>
-                  <div style={{ padding: '7px 16px', borderRadius: '8px', background: 'linear-gradient(135deg, #065F46 0%, #059669 100%)', color: '#FFFFFF', fontSize: '11px', fontWeight: 800, letterSpacing: '1px', boxShadow: '0 4px 10px rgba(6,95,70,0.25)' }}>
-                    VERIFIED PARTNER
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <img src="/jafarkhan-signature.png" alt="Authorized Signature" style={{ height: '64px', width: 'auto', display: 'block', marginLeft: 'auto', marginBottom: '2px' }} />
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>Jafarkhan</div>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>Managing Director</div>
-                  </div>
-                </div>
-                <div style={{ borderTop: '1px dashed #A7F3D0', paddingTop: '10px', fontSize: '11.5px', color: '#065F46', display: 'flex', justifyContent: 'center', gap: '20px', flexWrap: 'wrap' }}>
-                  <span><strong>Email:</strong> care@mbmitra.com</span>
-                  <span><strong>Helpline:</strong> 7777 8855 26</span>
-                </div>
-              </div>
-            )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
       </div>
     );
   }
