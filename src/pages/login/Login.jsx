@@ -107,7 +107,10 @@ const Login = () => {
     : aepsBgImg;
 
   const triggerAutoLoginOtp = async (userMobile) => {
-    if (!userMobile || userMobile.length < 10) return;
+    if (!userMobile || userMobile.length < 10) {
+      Swal.fire({ icon: 'error', text: 'A valid registered mobile number is required to send an OTP.', confirmButtonText: 'OK' });
+      return false;
+    }
     try {
       const response = await fetch(`${API_URL}/api/users/send-otp`, {
         method: 'POST',
@@ -118,10 +121,15 @@ const Login = () => {
       if (response.ok && data.developmentOtp) {
         Swal.fire({ icon: 'info', text: getOtpSentMessage(data, 'OTP generated.'), confirmButtonText: 'OK' });
       } else if (!response.ok) {
-        console.error('Auto OTP send failed:', data.message || response.statusText);
+        const message = data.message || 'Unable to send OTP. Please try again later.';
+        const diagnostic = data.diagnostic ? `\nProvider response: ${data.diagnostic}` : '';
+        Swal.fire({ icon: 'error', text: `${message}${diagnostic}`, confirmButtonText: 'OK' });
+        return false;
       }
+      return response.ok;
     } catch (e) {
-      console.error("Auto OTP send error:", e);
+      Swal.fire({ icon: 'error', text: 'Unable to connect to the server to send OTP.', confirmButtonText: 'OK' });
+      return false;
     }
   };
 
@@ -156,10 +164,10 @@ const Login = () => {
         }
 
         const targetMobile = (data.user && data.user.mobile) ? data.user.mobile : mobile;
-        if (targetMobile) {
-          setMobile(targetMobile);
-          triggerAutoLoginOtp(targetMobile);
+        if (!targetMobile || !(await triggerAutoLoginOtp(targetMobile))) {
+          return;
         }
+        setMobile(targetMobile);
         if (data.user && data.user.role) {
           setRole(data.user.role);
         }

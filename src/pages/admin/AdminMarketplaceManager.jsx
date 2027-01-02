@@ -1,6 +1,34 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { API_URL } from '../../utils/apiClient';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const API_BASE = API_URL;
+const getAdminAuthHeaders = (isJson = false) => {
+  let token = sessionStorage.getItem('adminSessionToken') ||
+    localStorage.getItem('adminSessionToken') ||
+    sessionStorage.getItem('sessionToken') ||
+    localStorage.getItem('sessionToken') ||
+    sessionStorage.getItem('adminToken') ||
+    localStorage.getItem('adminToken') ||
+    localStorage.getItem('token') ||
+    '';
+  if (!token) {
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      token = u?.sessionToken || u?.token || '';
+    } catch {}
+  }
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let uid = localStorage.getItem('currentUser') || localStorage.getItem('userId') || '';
+  if (!uid) {
+    try {
+      uid = JSON.parse(localStorage.getItem('user') || '{}')?.userId || '';
+    } catch {}
+  }
+  if (uid) headers['x-user-id'] = uid;
+  if (isJson) headers['Content-Type'] = 'application/json';
+  return headers;
+};
 const ORDER_STATUSES = [
   'Pending Payment',
   'Payment Confirmed',
@@ -23,6 +51,7 @@ export default function AdminMarketplaceManager() {
   const [orders, setOrders] = useState([]);
   const [commissions, setCommissions] = useState([]);
   const [banners, setBanners] = useState([]);
+  const [productsError, setProductsError] = useState('');
 
   const [prodForm, setProdForm] = useState({
     title: '',
@@ -40,6 +69,8 @@ export default function AdminMarketplaceManager() {
   const [prodImages, setProdImages] = useState([]);
   const [catForm, setCatForm] = useState({ name: '', icon: '🛍️', subcategories: '' });
   const [reviewReq, setReviewReq] = useState(null);
+  const [prodSearch, setProdSearch] = useState('');
+  const [prodStatusFilter, setProdStatusFilter] = useState('All');
   const [editingProduct, setEditingProduct] = useState(null);
   const [editProdForm, setEditProdForm] = useState({
     title: '',
@@ -66,14 +97,15 @@ export default function AdminMarketplaceManager() {
 
   const fetchAll = useCallback(async () => {
     try {
+      const auth = getAdminAuthHeaders();
       const [sRes, pRes, cRes, srRes, oRes, cmRes, bRes] = await Promise.all([
-        fetch(`${API_BASE}/api/marketplace/admin/stats`),
-        fetch(`${API_BASE}/api/marketplace/admin/products`),
-        fetch(`${API_BASE}/api/marketplace/admin/categories`),
-        fetch(`${API_BASE}/api/marketplace/admin/sell-requests`),
-        fetch(`${API_BASE}/api/marketplace/admin/orders`),
-        fetch(`${API_BASE}/api/marketplace/admin/commissions`),
-        fetch(`${API_BASE}/api/marketplace/admin/banners`),
+        fetch(`${API_BASE}/api/marketplace/admin/stats`, { headers: auth }),
+        fetch(`${API_BASE}/api/marketplace/admin/products`, { headers: auth }),
+        fetch(`${API_BASE}/api/marketplace/admin/categories`, { headers: auth }),
+        fetch(`${API_BASE}/api/marketplace/admin/sell-requests`, { headers: auth }),
+        fetch(`${API_BASE}/api/marketplace/admin/orders`, { headers: auth }),
+        fetch(`${API_BASE}/api/marketplace/admin/commissions`, { headers: auth }),
+        fetch(`${API_BASE}/api/marketplace/admin/banners`, { headers: auth }),
       ]);
       const [s, p, c, sr, o, cm, b] = await Promise.all([
         sRes.json(),
@@ -85,13 +117,19 @@ export default function AdminMarketplaceManager() {
         bRes.json(),
       ]);
       if (s.success) setStats(s.data || {});
-      if (p.success) setProducts(p.data || []);
+      if (pRes.ok && p.success) {
+        setProducts(p.data || []);
+        setProductsError('');
+      } else {
+        setProductsError(p.message || `Unable to load products (HTTP ${pRes.status}).`);
+      }
       if (c.success) setCategories(c.data || []);
       if (sr.success) setSellRequests(sr.data || []);
       if (o.success) setOrders(o.data || []);
       if (cm.success) setCommissions(cm.data || []);
       if (b.success) setBanners(b.data || []);
     } catch (err) {
+      setProductsError(err.message || 'Unable to load marketplace products.');
       console.error('Admin marketplace fetch error:', err);
     }
   }, []);
@@ -105,20 +143,22 @@ export default function AdminMarketplaceManager() {
     const fd = new FormData();
     Object.entries(prodForm).forEach(([k, v]) => fd.append(k, v));
     prodImages.forEach((f) => fd.append('images', f));
-    const res = await fetch(`${API_BASE}/api/marketplace/admin/products`, { method: 'POST', body: fd });
-    const data = await res.json();
-    if (data.success) {
-      setProdForm({ title: '', sku: '', categoryName: 'Print & Stationery', subcategoryName: '', purchasePrice: '', sellingPrice: '', discount: '0', stock: '', minStockLevel: '5', description: '', specifications: '' });
-      setProdImages([]);
-      fetchAll();
+    const res = await fetch(`${API_BASE}/api/marketplace/admin/products`, { method: 'POST', headers: getAdminAuthHeaders(), body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      window.alert(data.message || 'Failed to save product.');
+      return;
     }
+    setProdForm({ title: '', sku: '', categoryName: 'Print & Stationery', subcategoryName: '', purchasePrice: '', sellingPrice: '', discount: '0', stock: '', minStockLevel: '5', description: '', specifications: '' });
+    setProdImages([]);
+    fetchAll();
   };
 
   const handleReviewSell = async (action) => {
     if (!reviewReq) return;
     const response = await fetch(`${API_BASE}/api/marketplace/admin/sell-requests/${reviewReq._id}/review`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAdminAuthHeaders(true),
       body: JSON.stringify({ action, ...reviewData }),
     });
     const data = await response.json();
@@ -135,7 +175,7 @@ export default function AdminMarketplaceManager() {
     if (!editingProduct) return;
     const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${editingProduct._id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAdminAuthHeaders(true),
       body: JSON.stringify(editProdForm),
     });
     const data = await response.json();
@@ -152,7 +192,7 @@ export default function AdminMarketplaceManager() {
     if (!editOrder) return;
     await fetch(`${API_BASE}/api/marketplace/admin/orders/${editOrder._id}/status`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAdminAuthHeaders(true),
       body: JSON.stringify(orderForm),
     });
     setEditOrder(null);
@@ -169,7 +209,7 @@ export default function AdminMarketplaceManager() {
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {[
             ['dashboard', 'Dashboard'],
-            ['products', `Products (${products.length})`],
+            ['products', `Products (${productsError ? 'Unavailable' : products.length})`],
             ['categories', 'Categories'],
             ['sellRequests', `Sell Requests (${sellRequests.length})`],
             ['orders', `Orders (${orders.length})`],
@@ -183,20 +223,32 @@ export default function AdminMarketplaceManager() {
         </div>
       </div>
 
+      {productsError && (
+        <div role="alert" style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA', borderRadius: '8px', padding: '10px 14px', marginBottom: '16px' }}>
+          {productsError}
+        </div>
+      )}
+
       {tab === 'dashboard' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px', textAlign: 'left' }}>
           {[
-            ['Total Products', stats.totalProducts ?? 0],
-            ['Active Products', stats.activeProducts ?? 0],
-            ['Low Stock Alerts', stats.lowStockProducts ?? 0],
-            ['Pending Sell Requests', stats.pendingSellRequests ?? 0],
-            ['Total Orders', stats.totalOrders ?? 0],
-            ['Pending Orders', stats.pendingOrders ?? 0],
-            ['Total Revenue', `₹${Number(stats.totalRevenue || 0).toLocaleString('en-IN')}`],
-          ].map(([label, val]) => (
-            <div key={label} style={{ background: '#FFF', padding: '18px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-              <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>{label}</div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A', marginTop: '6px' }}>{val}</div>
+            ['Total Products', stats.totalProducts ?? 0, '📦', '#1E3A8A', '#EFF6FF'],
+            ['Active Products', stats.activeProducts ?? 0, '✅', '#065F46', '#ECFDF5'],
+            ['Pending Approvals', stats.pendingSellRequests ?? 0, '📝', '#C2410C', '#FFF7ED'],
+            ['Rejected Products', stats.rejectedProducts ?? 0, '❌', '#DC2626', '#FEF2F2'],
+            ['Total Marketplace Orders', stats.totalOrders ?? 0, '🛒', '#1E3A8A', '#EFF6FF'],
+            ['Total Commission Earned', `₹${Number(stats.totalCommissionEarned || 0).toLocaleString('en-IN')}`, '💎', '#065F46', '#ECFDF5'],
+            ['Total Revenue', `₹${Number(stats.totalRevenue || 0).toLocaleString('en-IN')}`, '💰', '#065F46', '#ECFDF5'],
+            ['Low Stock Alerts', stats.lowStockProducts ?? 0, '⚠️', '#B45309', '#FFFBEB'],
+          ].map(([label, val, icon, accent, bg]) => (
+            <div key={label} style={{ background: '#FFFFFF', padding: '18px 20px', borderRadius: '14px', border: '1px solid #E2E8F0', boxShadow: '0 4px 14px rgba(15,23,42,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</div>
+                <div style={{ fontSize: '26px', fontWeight: 800, color: accent, marginTop: '6px', lineHeight: 1.1 }}>{val}</div>
+              </div>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', flexShrink: 0 }}>
+                {icon}
+              </div>
             </div>
           ))}
         </div>
@@ -204,31 +256,112 @@ export default function AdminMarketplaceManager() {
 
       {tab === 'products' && (
         <div style={{ display: 'grid', gap: '16px' }}>
-          <form onSubmit={handleAddProduct} style={{ background: '#FFF', padding: '18px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-            <h4 style={{ margin: '0 0 12px' }}>+ Add New Product</h4>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
-              <input type="text" required placeholder="Product Title *" value={prodForm.title} onChange={(e) => setProdForm({ ...prodForm, title: e.target.value })} style={inp} />
-              <input type="text" placeholder="SKU" value={prodForm.sku} onChange={(e) => setProdForm({ ...prodForm, sku: e.target.value })} style={inp} />
-              <select value={prodForm.categoryName} onChange={(e) => setProdForm({ ...prodForm, categoryName: e.target.value })} style={inp}>
-                {categories.map((c) => <option key={c._id} value={c.name}>{c.name}</option>)}
-              </select>
-              <input type="number" required min="0" placeholder="Selling Price (₹) *" value={prodForm.sellingPrice} onChange={(e) => setProdForm({ ...prodForm, sellingPrice: e.target.value })} style={inp} />
-              <input type="number" min="0" placeholder="Purchase Price (₹)" value={prodForm.purchasePrice} onChange={(e) => setProdForm({ ...prodForm, purchasePrice: e.target.value })} style={inp} />
-              <input type="number" min="0" placeholder="Discount (₹)" value={prodForm.discount} onChange={(e) => setProdForm({ ...prodForm, discount: e.target.value })} style={inp} />
-              <input type="number" required min="0" placeholder="Stock *" value={prodForm.stock} onChange={(e) => setProdForm({ ...prodForm, stock: e.target.value })} style={inp} />
-              <input type="file" accept="image/*" multiple onChange={(e) => setProdImages(Array.from(e.target.files || []))} style={inp} />
+          <form onSubmit={handleAddProduct} style={{ background: '#FFFFFF', padding: '22px 24px', borderRadius: '14px', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15,23,42,0.04)', textAlign: 'left' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #F1F5F9', paddingBottom: '12px' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#1E3A8A' }}>+ Add New Product</h4>
+                <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748B' }}>Publish a new product directly to the Retailer Marketplace</p>
+              </div>
+              <button type="submit" style={{ ...btnPrim, padding: '9px 20px', fontWeight: 700, boxShadow: '0 4px 12px rgba(234,88,12,0.22)' }}>Save Product</button>
             </div>
-            <textarea rows={2} placeholder="Description" value={prodForm.description} onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })} style={{ ...inp, marginTop: '10px' }} />
-            <button type="submit" style={{ ...btnPrim, marginTop: '10px' }}>Save Product</button>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+              <div>
+                <label style={lbl}>Product Title *</label>
+                <input type="text" required placeholder="e.g. Mantra MFS100" value={prodForm.title} onChange={(e) => setProdForm({ ...prodForm, title: e.target.value })} style={{ ...inp, width: '100%' }} />
+              </div>
+              <div>
+                <label style={lbl}>SKU</label>
+                <input type="text" placeholder="e.g. MFS-100" value={prodForm.sku} onChange={(e) => setProdForm({ ...prodForm, sku: e.target.value })} style={{ ...inp, width: '100%' }} />
+              </div>
+              <div>
+                <label style={lbl}>Category *</label>
+                <select value={prodForm.categoryName} onChange={(e) => setProdForm({ ...prodForm, categoryName: e.target.value })} style={{ ...inp, width: '100%', height: '38px', background: '#FFFFFF' }}>
+                  {(categories.length > 0
+                    ? categories.map((c) => c.name)
+                    : ['Print & Stationery', 'Biometric Devices', 'IT & Accessories', 'Travel Kits', 'Branding & Banners']
+                  ).map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={lbl}>Selling Price (₹) *</label>
+                <input type="number" required min="0" placeholder="0" value={prodForm.sellingPrice} onChange={(e) => setProdForm({ ...prodForm, sellingPrice: e.target.value })} style={{ ...inp, width: '100%' }} />
+              </div>
+              <div>
+                <label style={lbl}>Purchase Price (₹)</label>
+                <input type="number" min="0" placeholder="0" value={prodForm.purchasePrice} onChange={(e) => setProdForm({ ...prodForm, purchasePrice: e.target.value })} style={{ ...inp, width: '100%' }} />
+              </div>
+              <div>
+                <label style={lbl}>Discount (₹)</label>
+                <input type="number" min="0" placeholder="0" value={prodForm.discount} onChange={(e) => setProdForm({ ...prodForm, discount: e.target.value })} style={{ ...inp, width: '100%' }} />
+              </div>
+              <div>
+                <label style={lbl}>Available Stock *</label>
+                <input type="number" required min="0" placeholder="0" value={prodForm.stock} onChange={(e) => setProdForm({ ...prodForm, stock: e.target.value })} style={{ ...inp, width: '100%' }} />
+              </div>
+              <div>
+                <label style={lbl}>Product Images</label>
+                <input type="file" accept="image/*" multiple onChange={(e) => setProdImages(Array.from(e.target.files || []))} style={{ ...inp, width: '100%', padding: '6px 8px' }} />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
+              <div>
+                <label style={lbl}>Description</label>
+                <textarea rows={2} placeholder="Enter product description & key features..." value={prodForm.description} onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })} style={{ ...inp, width: '100%', resize: 'vertical' }} />
+              </div>
+              <div>
+                <label style={lbl}>Specifications</label>
+                <textarea rows={2} placeholder="Enter technical specifications..." value={prodForm.specifications} onChange={(e) => setProdForm({ ...prodForm, specifications: e.target.value })} style={{ ...inp, width: '100%', resize: 'vertical' }} />
+              </div>
+            </div>
           </form>
 
           <div style={{ background: '#FFF', borderRadius: '12px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
+            <div style={{ display: 'flex', gap: '10px', padding: '12px 14px', borderBottom: '1px solid #E2E8F0', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                placeholder="🔍 Search products by name..."
+                value={prodSearch}
+                onChange={(e) => setProdSearch(e.target.value)}
+                style={{ ...inp, flex: '1 1 220px' }}
+              />
+              <select value={prodStatusFilter} onChange={(e) => setProdStatusFilter(e.target.value)} style={inp}>
+                <option value="All">All Status</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead><tr style={{ background: '#F8FAFC' }}><th style={th}>Title</th><th style={th}>Seller</th><th style={th}>Category</th><th style={th}>Price</th><th style={th}>Stock</th><th style={th}>Action</th></tr></thead>
+              <thead><tr style={{ background: '#F8FAFC' }}><th style={th}>Product</th><th style={th}>Seller</th><th style={th}>Category</th><th style={th}>Price</th><th style={th}>Stock</th><th style={th}>Action</th></tr></thead>
               <tbody>
-                {products.map((p) => (
+                {(() => {
+                  const filteredProducts = products.filter((p) => {
+                    const q = prodSearch.trim().toLowerCase();
+                    if (q && !(p.title || '').toLowerCase().includes(q)) return false;
+                    if (prodStatusFilter === 'Active' && p.isActive === false) return false;
+                    if (prodStatusFilter === 'Inactive' && p.isActive !== false) return false;
+                    return true;
+                  });
+                  if (filteredProducts.length === 0) {
+                    return (
+                      <tr>
+                        <td colSpan={6} style={{ ...td, textAlign: 'center', color: '#64748B', padding: '24px' }}>
+                          No products match your search or filter.
+                        </td>
+                      </tr>
+                    );
+                  }
+                  return filteredProducts.map((p) => (
                   <tr key={p._id} style={{ borderTop: '1px solid #E2E8F0' }}>
-                    <td style={td}><strong>{p.title}</strong></td>
+                    <td style={td}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        {p.images?.[0] ? (
+                          <img src={p.images[0].startsWith('http') ? p.images[0] : `${API_BASE}${p.images[0]}`} alt={p.title} style={{ width: '36px', height: '36px', borderRadius: '6px', objectFit: 'cover', border: '1px solid #E2E8F0' }} />
+                        ) : (
+                          <div style={{ width: '36px', height: '36px', borderRadius: '6px', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px' }}>📦</div>
+                        )}
+                        <strong>{p.title}</strong>
+                      </div>
+                    </td>
                     <td style={td}>{p.sellerName} ({p.sellerType})</td>
                     <td style={td}>{p.categoryName}</td>
                     <td style={td}>₹{p.sellingPrice}</td>
@@ -259,7 +392,7 @@ export default function AdminMarketplaceManager() {
                           onClick={async () => {
                             const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${p._id}`, {
                               method: 'PUT',
-                              headers: { 'Content-Type': 'application/json' },
+                              headers: getAdminAuthHeaders(true),
                               body: JSON.stringify({ isActive: p.isActive === false }),
                             });
                             const data = await response.json();
@@ -276,7 +409,10 @@ export default function AdminMarketplaceManager() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${p._id}`, { method: 'DELETE' });
+                            const response = await fetch(`${API_BASE}/api/marketplace/admin/products/${p._id}`, {
+                              method: 'DELETE',
+                              headers: getAdminAuthHeaders(),
+                            });
                             const data = await response.json();
                             if (!response.ok) {
                               window.alert(data.message || 'Unable to delete product.');
@@ -291,7 +427,8 @@ export default function AdminMarketplaceManager() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  ));
+                })()}
               </tbody>
             </table>
           </div>
@@ -300,7 +437,7 @@ export default function AdminMarketplaceManager() {
 
       {tab === 'categories' && (
         <div style={{ display: 'grid', gap: '16px' }}>
-          <form onSubmit={async (e) => { e.preventDefault(); await fetch(`${API_BASE}/api/marketplace/admin/categories`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(catForm) }); setCatForm({ name: '', icon: '🛍️', subcategories: '' }); fetchAll(); }} style={{ background: '#FFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <form onSubmit={async (e) => { e.preventDefault(); await fetch(`${API_BASE}/api/marketplace/admin/categories`, { method: 'POST', headers: getAdminAuthHeaders(true), body: JSON.stringify(catForm) }); setCatForm({ name: '', icon: '🛍️', subcategories: '' }); fetchAll(); }} style={{ background: '#FFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <input type="text" required placeholder="Category Name" value={catForm.name} onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} style={{ ...inp, flex: 1 }} />
             <input type="text" placeholder="Icon (e.g. 🖨️)" value={catForm.icon} onChange={(e) => setCatForm({ ...catForm, icon: e.target.value })} style={{ ...inp, width: '100px' }} />
             <input type="text" placeholder="Subcategories (comma separated)" value={catForm.subcategories} onChange={(e) => setCatForm({ ...catForm, subcategories: e.target.value })} style={{ ...inp, flex: 1 }} />
@@ -310,7 +447,7 @@ export default function AdminMarketplaceManager() {
             {categories.map((c) => (
               <div key={c._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
                 <span>{c.icon} <strong>{c.name}</strong> ({(c.subcategories || []).join(', ')})</span>
-                <button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/categories/${c._id}`, { method: 'DELETE' }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' }}>Delete</button>
+                <button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/categories/${c._id}`, { method: 'DELETE', headers: getAdminAuthHeaders() }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' }}>Delete</button>
               </div>
             ))}
           </div>
@@ -363,7 +500,7 @@ export default function AdminMarketplaceManager() {
 
       {tab === 'commissions' && (
         <div style={{ display: 'grid', gap: '16px' }}>
-          <form onSubmit={async (e) => { e.preventDefault(); await fetch(`${API_BASE}/api/marketplace/admin/commissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...commForm, commissionValue: Number(commForm.commissionValue) }) }); setCommForm({ name: '', categoryName: 'All', commissionType: 'percentage', commissionValue: '' }); fetchAll(); }} style={{ background: '#FFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <form onSubmit={async (e) => { e.preventDefault(); await fetch(`${API_BASE}/api/marketplace/admin/commissions`, { method: 'POST', headers: getAdminAuthHeaders(true), body: JSON.stringify({ ...commForm, commissionValue: Number(commForm.commissionValue) }) }); setCommForm({ name: '', categoryName: 'All', commissionType: 'percentage', commissionValue: '' }); fetchAll(); }} style={{ background: '#FFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <input type="text" required placeholder="Rule Name" value={commForm.name} onChange={(e) => setCommForm({ ...commForm, name: e.target.value })} style={inp} />
             <select value={commForm.commissionType} onChange={(e) => setCommForm({ ...commForm, commissionType: e.target.value })} style={inp}>
               <option value="percentage">Percentage (%)</option>
@@ -376,7 +513,7 @@ export default function AdminMarketplaceManager() {
             {commissions.map((c) => (
               <div key={c._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
                 <span><strong>{c.name}</strong> — {c.commissionValue}{c.commissionType === 'percentage' ? '%' : ' ₹'}</span>
-                <button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/commissions/${c._id}`, { method: 'DELETE' }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' }}>Delete</button>
+                <button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/commissions/${c._id}`, { method: 'DELETE', headers: getAdminAuthHeaders() }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' }}>Delete</button>
               </div>
             ))}
           </div>
@@ -385,7 +522,7 @@ export default function AdminMarketplaceManager() {
 
       {tab === 'banners' && (
         <div style={{ display: 'grid', gap: '16px' }}>
-          <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(); fd.append('title', bannerForm.title); fd.append('subtitle', bannerForm.subtitle); fd.append('targetCategory', bannerForm.targetCategory); if (bannerFile) fd.append('image', bannerFile); await fetch(`${API_BASE}/api/marketplace/admin/banners`, { method: 'POST', body: fd }); setBannerForm({ title: '', subtitle: '', targetCategory: '' }); setBannerFile(null); fetchAll(); }} style={{ background: '#FFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(); fd.append('title', bannerForm.title); fd.append('subtitle', bannerForm.subtitle); fd.append('targetCategory', bannerForm.targetCategory); if (bannerFile) fd.append('image', bannerFile); await fetch(`${API_BASE}/api/marketplace/admin/banners`, { method: 'POST', headers: getAdminAuthHeaders(), body: fd }); setBannerForm({ title: '', subtitle: '', targetCategory: '' }); setBannerFile(null); fetchAll(); }} style={{ background: '#FFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <input type="text" required placeholder="Banner Title" value={bannerForm.title} onChange={(e) => setBannerForm({ ...bannerForm, title: e.target.value })} style={inp} />
             <input type="text" placeholder="Subtitle" value={bannerForm.subtitle} onChange={(e) => setBannerForm({ ...bannerForm, subtitle: e.target.value })} style={inp} />
             <input type="file" accept="image/*" onChange={(e) => setBannerFile(e.target.files?.[0] || null)} style={inp} />
@@ -395,7 +532,7 @@ export default function AdminMarketplaceManager() {
             {banners.map((b) => (
               <div key={b._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
                 <span><strong>{b.title}</strong> — {b.subtitle}</span>
-                <button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/banners/${b._id}`, { method: 'DELETE' }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' }}>Delete</button>
+                <button type="button" onClick={async () => { await fetch(`${API_BASE}/api/marketplace/admin/banners/${b._id}`, { method: 'DELETE', headers: getAdminAuthHeaders() }); fetchAll(); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer' }}>Delete</button>
               </div>
             ))}
           </div>
@@ -492,6 +629,7 @@ export default function AdminMarketplaceManager() {
   );
 }
 
+const lbl = { display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginBottom: '5px', textAlign: 'left' };
 const th = { padding: '10px 12px', fontWeight: 600, textAlign: 'left', whiteSpace: 'nowrap' };
 const td = { padding: '10px 12px', color: '#0F172A', textAlign: 'left', whiteSpace: 'nowrap' };
 const inp = { padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' };

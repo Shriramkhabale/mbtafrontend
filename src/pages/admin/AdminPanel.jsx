@@ -3798,7 +3798,7 @@ const AdminPanel = () => {
     if (newStatusVal === 'Rejected' && isEpanApp && !editingPanAppStatus.isRefunded) {
       const choice = await Swal.fire({
         title: 'Refund Application Fee?',
-        text: `Do you want to refund ₹${editingPanAppStatus.fee || 0} to Retailer (${editingPanAppStatus.userId}) for this rejected e-PAN application?`,
+        text: `Do you want to refund ₹${editingPanAppStatus.feeAmount || editingPanAppStatus.fee || 0} to Retailer (${editingPanAppStatus.userId}) for this rejected e-PAN application?`,
         icon: 'question',
         showCancelButton: true,
         showDenyButton: true,

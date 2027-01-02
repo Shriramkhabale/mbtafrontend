@@ -27,6 +27,7 @@ import NotificationBell from '../../context/NotificationBell';
 import { API_URL } from '../../utils/apiClient';
 import { DYNAMIC_LINK_MENUS, findDynamicMenu, getDynamicMenuForSidebarItem } from '../../utils/dynamicLinkMenus';
 import { hasUserAccess, getStoredUserPermissions, getPanTabPermissionKey } from '../../utils/userPermissions';
+import { resolveEmployeePhotoUrl } from '../../utils/employeePhoto';
 
 // eslint-disable-next-line no-unused-vars
 const Toast = Swal.mixin({
@@ -127,6 +128,32 @@ const AccessRestrictedNotice = ({ title = 'Service', onBack }) => (
 const Dashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const openActionCardUrl = (url) => {
+    const rawUrl = String(url || '').trim();
+    if (!rawUrl) return;
+
+    let target;
+    try {
+      target = new URL(rawUrl, window.location.origin);
+    } catch (error) {
+      console.error('Invalid action card URL:', error);
+      return;
+    }
+
+    const hostname = target.hostname.toLowerCase();
+    const isOwnSoftwareUrl =
+      target.origin === window.location.origin ||
+      hostname === 'mbmitra.in' ||
+      hostname.endsWith('.mbmitra.in');
+
+    if (isOwnSoftwareUrl) {
+      navigate(`${target.pathname}${target.search}${target.hash}`);
+    } else if (target.protocol === 'http:' || target.protocol === 'https:') {
+      window.open(target.href, '_blank', 'noopener,noreferrer');
+    } else {
+      console.error('Unsupported action card URL protocol:', target.protocol);
+    }
+  };
   const isLedgerRoute = location.pathname === '/ledger';
   const isWalletRoute = location.pathname === '/wallet';
   const isPanCardRoute = location.pathname === '/pancard' || location.pathname === '/pan-card' || location.pathname === '/photo-pdf-reducer';
@@ -222,6 +249,7 @@ const Dashboard = () => {
 
   const [walletBalance, setWalletBalance] = useState(0);
   const [retailerShopNameState, setRetailerShopNameState] = useState('');
+  const [retailerShopLogoState, setRetailerShopLogoState] = useState('');
   const [retailerName, setRetailerName] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('user') || '{}');
@@ -522,6 +550,9 @@ const Dashboard = () => {
             if (data.shopName || data.businessName || data.agencyName) {
               setRetailerShopNameState(data.shopName || data.businessName || data.agencyName);
             }
+            if (Object.prototype.hasOwnProperty.call(data, 'shopLogo')) {
+              setRetailerShopLogoState(data.shopLogo || '');
+            }
             if (Array.isArray(data.permissions)) {
               setUserPermissions(prev => {
                 if (JSON.stringify(prev) === JSON.stringify(data.permissions)) return prev;
@@ -622,10 +653,8 @@ const Dashboard = () => {
       category: 'Action Service',
       icon: card.icon || '⚡',
       action: () => {
-        if (card.url && card.url.startsWith('http')) {
-          window.open(card.url, '_blank');
-        } else if (card.url) {
-          navigate(card.url);
+        if (card.url) {
+          openActionCardUrl(card.url);
         } else {
           setActiveCardId(card._id || card.id);
           navigate('/dashboard');
@@ -733,7 +762,7 @@ const Dashboard = () => {
           {(() => {
             let storedUser = {};
             try { storedUser = JSON.parse(localStorage.getItem('userData') || '{}'); } catch (e) {}
-            const headerLogo = storedUser.shopLogo || storedUser.logo || storedUser.profileImage || storedUser.avatar || logoImg;
+            const headerLogo = resolveEmployeePhotoUrl(retailerShopLogoState) || logoImg;
             const headerShopName = retailerShopNameState || storedUser.shopName || storedUser.businessName || storedUser.agencyName || 'MITRA';
             return (
               <div className="header-brand-logo" onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard'); }} style={{ cursor: 'pointer' }}>
@@ -1623,7 +1652,7 @@ const Dashboard = () => {
                           style={{ cursor: 'pointer' }}
                           onClick={() => {
                             setActiveCardId(cardId);
-                            if (card.url) window.open(card.url, '_blank');
+                            if (card.url) openActionCardUrl(card.url);
                           }}
                         >
                           <img

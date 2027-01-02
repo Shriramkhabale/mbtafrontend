@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { API_URL } from '../../utils/apiClient';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const API_BASE = API_URL;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('sessionToken') || '';
@@ -32,6 +33,7 @@ export default function MarketplaceView() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [sellRequests, setSellRequests] = useState([]);
+  const [earnings, setEarnings] = useState({ grossSales: 0, totalCommission: 0, netEarnings: 0, transactions: [] });
 
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [search, setSearch] = useState('');
@@ -103,6 +105,14 @@ export default function MarketplaceView() {
     } catch {}
   }, []);
 
+  const fetchMyEarnings = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/earnings/my`, { headers: getAuthHeaders() });
+      const data = await res.json();
+      if (data.success && data.data) setEarnings(data.data);
+    } catch {}
+  }, []);
+
   useEffect(() => {
     fetchCatalog();
   }, [fetchCatalog]);
@@ -110,7 +120,8 @@ export default function MarketplaceView() {
   useEffect(() => {
     fetchMyOrders();
     fetchMySellRequests();
-  }, [fetchMyOrders, fetchMySellRequests]);
+    fetchMyEarnings();
+  }, [fetchMyOrders, fetchMySellRequests, fetchMyEarnings]);
 
   const addToCart = (prod, quantity = 1) => {
     setCart((prev) => {
@@ -238,6 +249,7 @@ export default function MarketplaceView() {
           <button type="button" onClick={() => { setTab('orders'); setSelectedProduct(null); fetchMyOrders(); }} style={navBtnStyle(tab === 'orders')}>My Orders ({orders.length})</button>
           <button type="button" onClick={() => { setTab('sell'); setSelectedProduct(null); }} style={navBtnStyle(tab === 'sell')}>+ Sell With Us</button>
           <button type="button" onClick={() => { setTab('sellRequests'); setSelectedProduct(null); fetchMySellRequests(); }} style={navBtnStyle(tab === 'sellRequests')}>My Sell Requests ({sellRequests.length})</button>
+          <button type="button" onClick={() => { setTab('earnings'); setSelectedProduct(null); fetchMyEarnings(); }} style={navBtnStyle(tab === 'earnings')}>My Earnings</button>
           <button type="button" onClick={() => setShowCart(true)} style={{ ...navBtnStyle(false), background: '#16A34A' }}>
             🛍️ Cart ({cart.reduce((s, i) => s + i.quantity, 0)})
           </button>
@@ -475,6 +487,62 @@ export default function MarketplaceView() {
           )}
         </div>
       )}
+      {tab === 'earnings' && (
+        <div style={{ display: 'grid', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', textAlign: 'left' }}>
+            <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Gross Sales</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#1E3A8A', marginTop: '6px' }}>₹{Number(earnings.grossSales || 0).toLocaleString('en-IN')}</div>
+            </div>
+            <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Admin Commission</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#B45309', marginTop: '6px' }}>₹{Number(earnings.totalCommission || 0).toLocaleString('en-IN')}</div>
+            </div>
+            <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Net Retailer Earnings</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: '#065F46', marginTop: '6px' }}>₹{Number(earnings.netEarnings || 0).toLocaleString('en-IN')}</div>
+            </div>
+          </div>
+
+          <div style={{ background: '#FFFFFF', borderRadius: '14px', padding: '20px', border: '1px solid #E2E8F0', overflowX: 'auto' }}>
+            <h3 style={{ margin: '0 0 14px' }}>Earnings Transaction History</h3>
+            {(earnings.transactions || []).length === 0 ? (
+              <p style={{ color: '#64748B', margin: 0 }}>No settled sales earnings recorded yet.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', textAlign: 'left', color: '#475569' }}>
+                    <th style={thStyle}>Order ID</th>
+                    <th style={thStyle}>Date</th>
+                    <th style={thStyle}>Product</th>
+                    <th style={thStyle}>Qty</th>
+                    <th style={thStyle}>Gross Amount</th>
+                    <th style={thStyle}>Admin Commission</th>
+                    <th style={thStyle}>Retailer Payout</th>
+                    <th style={thStyle}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {earnings.transactions.map((tx, idx) => (
+                    <tr key={`${tx.orderId}-${idx}`} style={{ borderTop: '1px solid #E2E8F0' }}>
+                      <td style={tdStyle}><strong>{tx.orderId}</strong></td>
+                      <td style={tdStyle}>{tx.orderDate ? new Date(tx.orderDate).toLocaleDateString('en-IN') : '—'}</td>
+                      <td style={tdStyle}>{tx.productTitle}</td>
+                      <td style={tdStyle}>{tx.quantity}</td>
+                      <td style={tdStyle}>₹{Number(tx.grossAmount || 0).toFixed(2)}</td>
+                      <td style={tdStyle}>₹{Number(tx.adminCommission || 0).toFixed(2)}</td>
+                      <td style={tdStyle}><strong style={{ color: '#065F46' }}>₹{Number(tx.retailerPayout || 0).toFixed(2)}</strong></td>
+                      <td style={tdStyle}>{tx.orderStatus}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Cart & Checkout Modal */}
 
       {/* Cart & Checkout Modal */}
       {showCart && (

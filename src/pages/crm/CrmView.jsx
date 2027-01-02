@@ -1,39 +1,28 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { apiFetch } from '../../utils/apiClient';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
 import CustomerManagementView from './CustomerManagementView';
 import MyBillBookView from './MyBillBookView';
 import BankAccountDetailsView from './BankAccountDetailsView';
 import MoneyTransactionView from './MoneyTransactionView';
-import EmployeeManagementView from './EmployeeManagementView';
 import TaskManagementView from './TaskManagementView';
+import EnquiryView from './EnquiryView';
 import './CrmView.css';
 
-// Fallback initial cards if network is delayed (7 Total CRM Cards)
+// Fallback initial cards if network is delayed
 const FALLBACK_CRM_CARDS = [
   {
     _id: 'task_fallback',
     cardId: 'task',
-    title: 'Task',
-    subtitle: 'Organize daily to-dos, assignments, and follow-ups.',
+    title: 'Task & Pending Work',
+    subtitle: 'Track daily tasks, pending customer work, statuses, and staff assignments.',
     icon: '📋',
     badge: 'Tasks',
     color: '#3b82f6',
     url: '/crm/task',
     isActive: true,
     order: 0
-  },
-  {
-    _id: 'pending_fallback',
-    cardId: 'pending_work',
-    title: 'Pending Work',
-    subtitle: 'Monitor, track, and clear customer pending applications.',
-    icon: '⏳',
-    badge: 'Pending',
-    color: '#f59e0b',
-    url: '/crm/pending-work',
-    isActive: true,
-    order: 1
   },
   {
     _id: 'bill_fallback',
@@ -84,16 +73,16 @@ const FALLBACK_CRM_CARDS = [
     order: 5
   },
   {
-    _id: 'emp_fallback',
-    cardId: 'employee_management',
-    title: 'Employee Management',
-    subtitle: 'Manage employees, assign service permissions, provide login access, and track employee activities.',
-    icon: '👔',
-    badge: 'Staff & Team',
-    color: '#6366f1',
-    url: '/crm/employee-management',
+    _id: 'enquiry_fallback',
+    cardId: 'enquiry',
+    title: 'Enquiry & Leads',
+    subtitle: 'Capture walk-in enquiries, track follow-ups, and convert leads to Tasks or Billing.',
+    icon: '💬',
+    badge: 'Leads',
+    color: '#0d9488',
+    url: '/crm/enquiry',
     isActive: true,
-    order: 6
+    order: 7
   }
 ];
 
@@ -110,19 +99,78 @@ export default function CrmView({
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCard, setSelectedCard] = useState(null);
+  const [blurOverview, setBlurOverview] = useState(() => {
+    try {
+      return localStorage.getItem('crm_billing_blur_balances') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [overview, setOverview] = useState({
+    loading: true,
+    todayRevenue: 0,
+    todayProfit: 0,
+    cashBalance: 0,
+    onlineBalance: 0,
+    totalRemaining: 0,
+    pendingTasks: 0,
+    overdueTasks: 0,
+    openEnquiries: 0,
+    dueFollowUps: 0,
+    totalCustomers: 0
+  });
+
+  const activeRetailerId = useMemo(() => {
+    if (typeof currentUser === 'string' && currentUser.trim() && currentUser.trim().toLowerCase() !== 'user' && currentUser.trim().toLowerCase() !== 'admin') {
+      return currentUser.includes('-EMP') ? currentUser.split('-EMP')[0].trim() : currentUser.trim();
+    }
+    if (currentUser && typeof currentUser === 'object') {
+      const id = currentUser.retailerId || currentUser.userId || currentUser.userUid || currentUser.customId;
+      if (id && String(id).trim() && String(id).trim().toLowerCase() !== 'user') return String(id).trim();
+    }
+    const cur = localStorage.getItem('currentUser');
+    if (cur && cur.trim() && cur.trim().toLowerCase() !== 'user' && cur.trim().toLowerCase() !== 'admin') {
+      return cur.includes('-EMP') ? cur.split('-EMP')[0].trim() : cur.trim();
+    }
+    try {
+      const stored = JSON.parse(localStorage.getItem('user') || '{}');
+      const id = stored.retailerId || stored.userId || stored.userUid || stored.customId;
+      if (id && String(id).trim()) return String(id).trim();
+    } catch (_) {}
+    return 'MBTAR000010101';
+  }, [currentUser]);
   const [activeSubView, setActiveSubView] = useState(() => {
     if (typeof window !== 'undefined') {
       const path = window.location.pathname.toLowerCase();
       const perms = getStoredUserPermissions();
-      if (path.includes('task') && hasUserAccess(perms, 'crm.task.access')) return 'task';
+      if ((path.includes('task') || path.includes('pending')) && (hasUserAccess(perms, 'crm.task.access') || hasUserAccess(perms, 'crm.pending.access'))) return 'task';
       if (path.includes('customer') && hasUserAccess(perms, 'crm.customer.access')) return 'customer_management';
       if (path.includes('bill') && hasUserAccess(perms, 'crm.billbook.access')) return 'my_bill_book';
       if (path.includes('bank') && hasUserAccess(perms, 'crm.bank.access')) return 'bank_account_details';
       if ((path.includes('money') || path.includes('transaction')) && hasUserAccess(perms, 'crm.money.access')) return 'money_transaction';
-      if (path.includes('employee') && hasUserAccess(perms, 'crm.employee.access')) return 'employee_management';
+      if (path.includes('enquir')) return 'enquiry';
     }
     return null;
   });
+  // Keep Task, Bill Book, and Enquiry tabs mounted once opened so user can switch simultaneously without losing state
+  const [openedTabs, setOpenedTabs] = useState(() => new Set());
+  const [quickTriggers, setQuickTriggers] = useState({ task: 0, my_bill_book: 0, enquiry: 0 });
+
+  const openQuickFeature = (tabKey) => {
+    setActiveSubView(tabKey);
+    setQuickTriggers((prev) => ({ ...prev, [tabKey]: prev[tabKey] + 1 }));
+  };
+
+  useEffect(() => {
+    if (['task', 'my_bill_book', 'enquiry'].includes(activeSubView)) {
+      setOpenedTabs((prev) => {
+        if (prev.has(activeSubView)) return prev;
+        const next = new Set(prev);
+        next.add(activeSubView);
+        return next;
+      });
+    }
+  }, [activeSubView]);
 
   // Fetch dynamic cards from backend API
   const fetchCrmCards = async () => {
@@ -131,7 +179,52 @@ export default function CrmView({
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
-          setCards(data);
+          // Consolidate duplicate Pending Work & Enquiry cards so every module appears ONCE cleanly
+          const cleaned = data
+            .filter((c) => {
+              const cid = (c.cardId || '').trim().toLowerCase();
+              const title = (c.title || '').trim().toLowerCase();
+              if (cid === 'pending_work' || title.includes('pending work')) return false;
+              if (title === 'enquiry' || title === 'enqury' || title === 'enq' || (cid.includes('enq') && title !== 'enquiry & leads')) return false;
+              return true;
+            })
+            .map((c) => {
+              const cid = (c.cardId || '').trim().toLowerCase();
+              const title = (c.title || '').trim().toLowerCase();
+              if (cid === 'task' || title === 'task') {
+                return {
+                  ...c,
+                  title: 'Task & Pending Work',
+                  subtitle: 'Track daily tasks, pending customer work, statuses, and staff assignments.'
+                };
+              }
+              if (cid.includes('enq') || title.includes('enquir')) {
+                return {
+                  ...c,
+                  cardId: 'enquiry',
+                  title: 'Enquiry & Leads',
+                  icon: '💬',
+                  badge: 'Leads',
+                  color: '#0d9488',
+                  subtitle: 'Capture walk-in enquiries, track follow-ups, and convert leads to Tasks or Billing.'
+                };
+              }
+              return c;
+            });
+          // Deduplicate by cardId/title
+          const seenEnq = new Set();
+          const deduped = cleaned.filter((c) => {
+            const isEnq = (c.cardId || '').trim().toLowerCase().includes('enq') || (c.title || '').trim().toLowerCase().includes('enquir');
+            if (isEnq) {
+              if (seenEnq.has('enquiry')) return false;
+              seenEnq.add('enquiry');
+            }
+            return true;
+          });
+          if (!seenEnq.has('enquiry')) {
+            deduped.push(FALLBACK_CRM_CARDS.find((c) => c.cardId === 'enquiry'));
+          }
+          setCards(deduped);
         }
       }
     } catch (err) {
@@ -141,9 +234,63 @@ export default function CrmView({
     }
   };
 
+  // Fetch live overall CRM snapshot so user sees key numbers immediately without opening cards
+  const fetchOverview = async () => {
+    try {
+      const hdrs = { 'x-retailer-id': activeRetailerId, 'x-user-id': activeRetailerId };
+      const todayIso = new Date().toISOString().split('T')[0];
+      const [cbRes, taskRes, enqRes, custRes] = await Promise.allSettled([
+        apiFetch(`/api/crm/billing/cashbook?retailerId=${encodeURIComponent(activeRetailerId)}&mode=day&date=${todayIso}`, { headers: hdrs }).then(r => r.json()),
+        apiFetch(`/api/crm/tasks/stats?retailerId=${encodeURIComponent(activeRetailerId)}`, { headers: hdrs }).then(r => r.json()),
+        apiFetch(`/api/crm/enquiries/summary?retailerId=${encodeURIComponent(activeRetailerId)}`, { headers: hdrs }).then(r => r.json()),
+        apiFetch(`/api/crm/billbook/customers?retailerId=${encodeURIComponent(activeRetailerId)}`, { headers: hdrs }).then(r => r.json())
+      ]);
+
+      const cb = cbRes.status === 'fulfilled' && cbRes.value?.success ? cbRes.value : null;
+      const tk = taskRes.status === 'fulfilled' && taskRes.value?.success ? taskRes.value : null;
+      const eq = enqRes.status === 'fulfilled' && enqRes.value?.success ? enqRes.value : null;
+      const cs = custRes.status === 'fulfilled' && custRes.value?.success ? custRes.value : null;
+
+      setOverview({
+        loading: false,
+        todayRevenue: Number(cb?.today?.revenue || 0),
+        todayProfit: Number(cb?.today?.profit || 0),
+        cashBalance: Number(cb?.cashDrawer?.remainingCashBalance || 0),
+        onlineBalance: Number(cb?.totals?.totalOnlineBalance || 0),
+        totalRemaining: Number(cb?.totals?.totalLiquidBalance || 0),
+        pendingTasks: Number(tk?.summary?.pendingTasks ?? tk?.stats?.pending ?? 0),
+        overdueTasks: Number(tk?.summary?.overdueTasks ?? tk?.stats?.overdue ?? 0),
+        openEnquiries: Number((eq?.summary?.newCount || 0) + (eq?.summary?.followUpCount || 0)),
+        dueFollowUps: Number(eq?.summary?.dueFollowUps || 0),
+        totalCustomers: Number(cs?.totalCount ?? (cs?.customers || []).length ?? 0)
+      });
+    } catch {
+      setOverview((prev) => ({ ...prev, loading: false }));
+    }
+  };
+
   useEffect(() => {
     fetchCrmCards();
   }, []);
+
+  useEffect(() => {
+    if (!activeSubView) {
+      fetchOverview();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubView, activeRetailerId]);
+
+  const toggleBlurOverview = () => {
+    setBlurOverview((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('crm_billing_blur_balances', String(next));
+      } catch (_) {}
+      return next;
+    });
+  };
+
+  const fmtInr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
   const effectivePermissions = useMemo(() => {
     return userPermissions || getStoredUserPermissions();
@@ -152,13 +299,18 @@ export default function CrmView({
   // Filter only active cards (configured in Admin Panel) that user has permission to see, and search matches
   const activeCards = useMemo(() => {
     return cards
+      .filter((card) => {
+        const cid = (card.cardId || '').toLowerCase();
+        const ctitle = (card.title || '').toLowerCase();
+        return cid !== 'employee_management' && !ctitle.includes('employee');
+      })
       .filter((card) => card.isActive !== false)
       .filter((card) => {
         const cid = (card.cardId || '').toLowerCase();
         const ctitle = (card.title || '').toLowerCase();
 
         if (cid === 'task' || ctitle.includes('task')) {
-          return hasUserAccess(effectivePermissions, 'crm.task.access');
+          return hasUserAccess(effectivePermissions, 'crm.task.access') || hasUserAccess(effectivePermissions, 'crm.pending.access');
         }
         if (cid === 'pending_work' || ctitle.includes('pending')) {
           return hasUserAccess(effectivePermissions, 'crm.pending.access');
@@ -175,9 +327,6 @@ export default function CrmView({
         if (cid === 'money_transaction' || ctitle.includes('money') || ctitle.includes('transaction')) {
           return hasUserAccess(effectivePermissions, 'crm.money.access');
         }
-        if (cid === 'employee_management' || ctitle.includes('employee')) {
-          return hasUserAccess(effectivePermissions, 'crm.employee.access');
-        }
         return true;
       })
       .filter((card) => {
@@ -191,13 +340,24 @@ export default function CrmView({
       });
   }, [cards, searchQuery, effectivePermissions]);
 
+  const openModuleNormally = (tabKey) => {
+    setQuickTriggers((prev) => ({ ...prev, [tabKey]: 0 }));
+    setOpenedTabs((prev) => {
+      if (!prev.has(tabKey)) return prev;
+      const next = new Set(prev);
+      next.delete(tabKey);
+      return next;
+    });
+    setActiveSubView(tabKey);
+  };
+
   const handleCardClick = (card) => {
     const cid = (card.cardId || '').toLowerCase();
     const ctitle = (card.title || '').toLowerCase();
 
-    if (cid === 'task' || ctitle.includes('task')) {
-      if (!hasUserAccess(effectivePermissions, 'crm.task.access')) return;
-      setActiveSubView('task');
+    if (cid === 'task' || ctitle.includes('task') || cid === 'pending_work' || ctitle.includes('pending')) {
+      if (!hasUserAccess(effectivePermissions, 'crm.task.access') && !hasUserAccess(effectivePermissions, 'crm.pending.access')) return;
+      openModuleNormally('task');
       return;
     }
     if (cid === 'customer_management' || ctitle.includes('customer')) {
@@ -207,7 +367,7 @@ export default function CrmView({
     }
     if (cid === 'my_bill_book' || ctitle.includes('bill')) {
       if (!hasUserAccess(effectivePermissions, 'crm.billbook.access')) return;
-      setActiveSubView('my_bill_book');
+      openModuleNormally('my_bill_book');
       return;
     }
     if (cid === 'bank_account_details' || ctitle.includes('bank')) {
@@ -220,79 +380,203 @@ export default function CrmView({
       setActiveSubView('money_transaction');
       return;
     }
-    if (cid === 'employee_management' || ctitle.includes('employee')) {
-      if (!hasUserAccess(effectivePermissions, 'crm.employee.access')) return;
-      setActiveSubView('employee_management');
+    if (cid === 'enquiry' || ctitle.includes('enquir')) {
+      openModuleNormally('enquiry');
       return;
     }
     setSelectedCard(card);
   };
 
-  if (activeSubView === 'task' && hasUserAccess(effectivePermissions, 'crm.task.access')) {
+  const canAccessTask = hasUserAccess(effectivePermissions, 'crm.task.access') || hasUserAccess(effectivePermissions, 'crm.pending.access');
+  const canAccessBill = hasUserAccess(effectivePermissions, 'crm.billbook.access');
+
+  const quickTabsBar = (
+    <div className="crm-quick-tabs-bar">
+      <button
+        type="button"
+        className={`crm-qtab-btn ${activeSubView === null ? 'active' : ''}`}
+        onClick={() => setActiveSubView(null)}
+      >
+        <span>🏠</span> CRM Suite
+      </button>
+      {canAccessTask && (
+        <button
+          type="button"
+          className={`crm-qtab-btn ${activeSubView === 'task' ? 'active' : ''}`}
+          onClick={() => openQuickFeature('task')}
+        >
+          <span>📋</span> Add New Task
+        </button>
+      )}
+      {canAccessBill && (
+        <button
+          type="button"
+          className={`crm-qtab-btn ${activeSubView === 'my_bill_book' ? 'active' : ''}`}
+          onClick={() => openQuickFeature('my_bill_book')}
+        >
+          <span>⚡</span> Fast Entry
+        </button>
+      )}
+      <button
+        type="button"
+        className={`crm-qtab-btn ${activeSubView === 'enquiry' ? 'active' : ''}`}
+        onClick={() => openQuickFeature('enquiry')}
+      >
+        <span>💬</span> Log Enquiry
+      </button>
+    </div>
+  );
+
+  // Ultra-compact floating Portal switcher at top-center (visible above open modals, single bar with zero duplication)
+  const floatingPortalDock = (activeSubView === 'task' || activeSubView === 'my_bill_book' || activeSubView === 'enquiry') && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: '8px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 100010,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '3px 5px',
+            borderRadius: '999px',
+            background: '#ffffff',
+            border: '1px solid #cbd5e1',
+            boxShadow: '0 4px 14px rgba(15, 23, 42, 0.16)'
+          }}
+        >
+          <button
+            type="button"
+            className="crm-qtab-btn"
+            style={{ borderRadius: '999px', padding: '3px 9px', fontSize: '11px', gap: '4px', border: 'none', background: 'transparent' }}
+            onClick={() => setActiveSubView(null)}
+            title="Back to CRM Suite"
+          >
+            🏠 Suite
+          </button>
+          {canAccessTask && (
+            <button
+              type="button"
+              className={`crm-qtab-btn ${activeSubView === 'task' ? 'active' : ''}`}
+              style={{ borderRadius: '999px', padding: '3px 10px', fontSize: '11px', gap: '4px', border: 'none' }}
+              onClick={() => openQuickFeature('task')}
+            >
+              📋 Task
+            </button>
+          )}
+          {canAccessBill && (
+            <button
+              type="button"
+              className={`crm-qtab-btn ${activeSubView === 'my_bill_book' ? 'active' : ''}`}
+              style={{ borderRadius: '999px', padding: '3px 10px', fontSize: '11px', gap: '4px', border: 'none' }}
+              onClick={() => openQuickFeature('my_bill_book')}
+            >
+              ⚡ Fast Entry
+            </button>
+          )}
+          <button
+            type="button"
+            className={`crm-qtab-btn ${activeSubView === 'enquiry' ? 'active' : ''}`}
+            style={{ borderRadius: '999px', padding: '3px 10px', fontSize: '11px', gap: '4px', border: 'none' }}
+            onClick={() => openQuickFeature('enquiry')}
+          >
+            💬 Enquiry
+          </button>
+        </div>,
+        document.body
+      )
+    : null;
+
+  // Keep core workspace tabs (Task, Bill Book, Enquiry) alive simultaneously when switching
+  if (activeSubView === 'task' || activeSubView === 'my_bill_book' || activeSubView === 'enquiry') {
     return (
-      <TaskManagementView
-        user={currentUser}
-        userPermissions={effectivePermissions}
-        onBack={() => setActiveSubView(null)}
-      />
+      <div className="crm-tabbed-shell">
+        {floatingPortalDock}
+        {canAccessTask && (openedTabs.has('task') || activeSubView === 'task') && (
+          <div style={{ display: activeSubView === 'task' ? 'block' : 'none' }}>
+            <TaskManagementView
+              user={currentUser}
+              userPermissions={effectivePermissions}
+              quickOpenTrigger={quickTriggers.task}
+              isActiveTab={activeSubView === 'task'}
+              onBack={() => setActiveSubView(null)}
+            />
+          </div>
+        )}
+        {canAccessBill && (openedTabs.has('my_bill_book') || activeSubView === 'my_bill_book') && (
+          <div style={{ display: activeSubView === 'my_bill_book' ? 'block' : 'none' }}>
+            <MyBillBookView
+              user={currentUser}
+              userPermissions={effectivePermissions}
+              quickOpenTrigger={quickTriggers.my_bill_book}
+              isActiveTab={activeSubView === 'my_bill_book'}
+              onBack={() => setActiveSubView(null)}
+            />
+          </div>
+        )}
+        {(openedTabs.has('enquiry') || activeSubView === 'enquiry') && (
+          <div style={{ display: activeSubView === 'enquiry' ? 'block' : 'none' }}>
+            <EnquiryView
+              user={currentUser}
+              quickOpenTrigger={quickTriggers.enquiry}
+              isActiveTab={activeSubView === 'enquiry'}
+              onBack={() => setActiveSubView(null)}
+              onNavigateToTask={() => setActiveSubView('task')}
+              onNavigateToBilling={() => setActiveSubView('my_bill_book')}
+            />
+          </div>
+        )}
+      </div>
     );
   }
 
   if (activeSubView === 'customer_management' && hasUserAccess(effectivePermissions, 'crm.customer.access')) {
     return (
-      <CustomerManagementView
-        user={currentUser}
-        userPermissions={effectivePermissions}
-        onBack={() => setActiveSubView(null)}
-      />
-    );
-  }
-
-  if (activeSubView === 'my_bill_book' && hasUserAccess(effectivePermissions, 'crm.billbook.access')) {
-    return (
-      <MyBillBookView
-        user={currentUser}
-        userPermissions={effectivePermissions}
-        onBack={() => setActiveSubView(null)}
-      />
+      <div className="crm-tabbed-shell">
+        {quickTabsBar}
+        <CustomerManagementView
+          user={currentUser}
+          userPermissions={effectivePermissions}
+          onBack={() => setActiveSubView(null)}
+        />
+      </div>
     );
   }
 
   if (activeSubView === 'bank_account_details' && hasUserAccess(effectivePermissions, 'crm.bank.access')) {
     return (
-      <BankAccountDetailsView
-        user={currentUser}
-        userPermissions={effectivePermissions}
-        onBack={() => setActiveSubView(null)}
-        onNavigateToMoneyTxn={() => setActiveSubView('money_transaction')}
-      />
+      <div className="crm-tabbed-shell">
+        {quickTabsBar}
+        <BankAccountDetailsView
+          user={currentUser}
+          userPermissions={effectivePermissions}
+          onBack={() => setActiveSubView(null)}
+          onNavigateToMoneyTxn={() => setActiveSubView('money_transaction')}
+        />
+      </div>
     );
   }
 
   if (activeSubView === 'money_transaction' && hasUserAccess(effectivePermissions, 'crm.money.access')) {
     return (
-      <MoneyTransactionView
-        user={currentUser}
-        userPermissions={effectivePermissions}
-        onBack={() => setActiveSubView(null)}
-        onNavigateToBankAccounts={() => setActiveSubView('bank_account_details')}
-        onNavigateToBillBook={() => setActiveSubView('my_bill_book')}
-      />
-    );
-  }
-
-  if (activeSubView === 'employee_management' && hasUserAccess(effectivePermissions, 'crm.employee.access')) {
-    return (
-      <EmployeeManagementView
-        user={currentUser}
-        userPermissions={effectivePermissions}
-        onBack={() => setActiveSubView(null)}
-      />
+      <div className="crm-tabbed-shell">
+        {quickTabsBar}
+        <MoneyTransactionView
+          user={currentUser}
+          userPermissions={effectivePermissions}
+          onBack={() => setActiveSubView(null)}
+          onNavigateToBankAccounts={() => setActiveSubView('bank_account_details')}
+          onNavigateToBillBook={() => setActiveSubView('my_bill_book')}
+        />
+      </div>
     );
   }
 
   return (
     <div className={`crm-view-container theme-${theme}`}>
+      {quickTabsBar}
       {/* CRM Header Banner */}
       <div className="crm-header-card">
         <div className="crm-header-left">
@@ -303,7 +587,7 @@ export default function CrmView({
               <span className="crm-header-badge">CRM Suite</span>
             </h2>
             <p>
-              Manage tasks, pending works, digital bill books, customers, bank accounts, transactions, and employees seamlessly.
+              Manage tasks, pending works, digital bill books, customers, bank accounts, and transactions seamlessly.
             </p>
           </div>
         </div>
@@ -319,6 +603,114 @@ export default function CrmView({
               ← Back to Dashboard
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Live At-a-Glance Overview Strip (no need to open individual cards) */}
+      <div className="crm-overview-section">
+        <div className="crm-overview-head">
+          <span className="crm-overview-title">Today&apos;s Snapshot</span>
+          <div className="crm-overview-head-actions">
+            <button
+              type="button"
+              className="crm-overview-mini-btn"
+              onClick={toggleBlurOverview}
+              title="Blur/show sensitive money figures"
+            >
+              {blurOverview ? '👁️ Show Amounts' : '🙈 Hide Amounts'}
+            </button>
+            <button
+              type="button"
+              className="crm-overview-mini-btn"
+              onClick={fetchOverview}
+              title="Refresh live snapshot"
+            >
+              🔄 Refresh
+            </button>
+          </div>
+        </div>
+
+        <div className="crm-overview-grid">
+          <button
+            type="button"
+            className="crm-ov-card ov-emerald"
+            onClick={() => hasUserAccess(effectivePermissions, 'crm.billbook.access') && setActiveSubView('my_bill_book')}
+          >
+            <div className="crm-ov-top">
+              <span className="crm-ov-label">Today&apos;s Revenue</span>
+              <span className="crm-ov-icon">💰</span>
+            </div>
+            <div className={`crm-ov-val ${blurOverview ? 'crm-ov-blur' : ''}`}>
+              {overview.loading ? '...' : fmtInr(overview.todayRevenue)}
+            </div>
+            <div className="crm-ov-sub">
+              {overview.todayProfit >= 0 ? (
+                <>Profit: <strong className={blurOverview ? 'crm-ov-blur' : ''} style={{ color: '#059669' }}>{fmtInr(overview.todayProfit)}</strong></>
+              ) : (
+                <>Net Loss: <strong className={blurOverview ? 'crm-ov-blur' : ''} style={{ color: '#dc2626' }}>{fmtInr(Math.abs(overview.todayProfit))}</strong></>
+              )}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="crm-ov-card ov-orange"
+            onClick={() => hasUserAccess(effectivePermissions, 'crm.billbook.access') && setActiveSubView('my_bill_book')}
+          >
+            <div className="crm-ov-top">
+              <span className="crm-ov-label">Remaining Money</span>
+              <span className="crm-ov-icon">💵</span>
+            </div>
+            <div className={`crm-ov-val ${blurOverview ? 'crm-ov-blur' : ''}`}>
+              {overview.loading ? '...' : fmtInr(overview.totalRemaining)}
+            </div>
+            <div className="crm-ov-sub">
+              Cash <span className={blurOverview ? 'crm-ov-blur' : ''}>{fmtInr(overview.cashBalance)}</span> • Online <span className={blurOverview ? 'crm-ov-blur' : ''}>{fmtInr(overview.onlineBalance)}</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="crm-ov-card ov-blue"
+            onClick={() => (hasUserAccess(effectivePermissions, 'crm.task.access') || hasUserAccess(effectivePermissions, 'crm.pending.access')) && setActiveSubView('task')}
+          >
+            <div className="crm-ov-top">
+              <span className="crm-ov-label">Pending Work</span>
+              <span className="crm-ov-icon">⏳</span>
+            </div>
+            <div className="crm-ov-val">{overview.loading ? '...' : overview.pendingTasks}</div>
+            <div className="crm-ov-sub">
+              {overview.overdueTasks > 0 ? <span style={{ color: '#dc2626', fontWeight: 700 }}>{overview.overdueTasks} overdue</span> : 'All on schedule'}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="crm-ov-card ov-teal"
+            onClick={() => setActiveSubView('enquiry')}
+          >
+            <div className="crm-ov-top">
+              <span className="crm-ov-label">Open Enquiries</span>
+              <span className="crm-ov-icon">💬</span>
+            </div>
+            <div className="crm-ov-val">{overview.loading ? '...' : overview.openEnquiries}</div>
+            <div className="crm-ov-sub">
+              {overview.dueFollowUps > 0 ? <span style={{ color: '#b45309', fontWeight: 700 }}>{overview.dueFollowUps} follow-up due</span> : 'Leads up to date'}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="crm-ov-card ov-purple"
+            onClick={() => hasUserAccess(effectivePermissions, 'crm.customer.access') && setActiveSubView('customer_management')}
+          >
+            <div className="crm-ov-top">
+              <span className="crm-ov-label">Customers</span>
+              <span className="crm-ov-icon">👥</span>
+            </div>
+            <div className="crm-ov-val">{overview.loading ? '...' : overview.totalCustomers}</div>
+            <div className="crm-ov-sub">Total billed clients</div>
+          </button>
         </div>
       </div>
 
