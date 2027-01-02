@@ -6213,7 +6213,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                     <DropzoneBox
                       label="Upload Applicant Photo"
                       fieldName="photoUrl"
-                      isRequired={isFieldReq('photoUrl')}
+                      isRequired={false}
                       currentValue={manualData.photoUrl}
                       onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, photoUrl: dataUrl }))}
                       accept="image/*"
@@ -6226,7 +6226,7 @@ const PanCardView = ({ currentUser, walletBalance = 0, onClose, theme: propTheme
                       <DropzoneBox
                         label="Upload Applicant Signature"
                         fieldName="signatureUrl"
-                        isRequired={isFieldReq('signatureUrl')}
+                        isRequired={false}
                         currentValue={manualData.signatureUrl}
                         onFileSelect={(dataUrl) => setManualData(prev => ({ ...prev, signatureUrl: dataUrl }))}
                         accept="image/*"

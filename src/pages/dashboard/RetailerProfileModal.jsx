@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WebPassDocCard from './WebPassDocCard';
+import OfficeStockModal from './OfficeStockModal';
+import EmployeeManagementView from '../crm/EmployeeManagementView';
+import ShopProfileModal from './ShopProfileModal';
 import { API_URL, apiFetch } from '../../utils/apiClient';
 import { resolveEmployeePhotoUrl } from '../../utils/employeePhoto';
 
@@ -26,21 +29,38 @@ export default function RetailerProfileModal({ userId, onClose }) {
     city: '',
     state: '',
     pincode: '',
+    shopPhone: '',
   });
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState('');
   const [removeLogo, setRemoveLogo] = useState(false);
+  const [retailerImageFile, setRetailerImageFile] = useState(null);
+  const [retailerImagePreview, setRetailerImagePreview] = useState('');
+  const [removeRetailerImage, setRemoveRetailerImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [saveErr, setSaveErr] = useState('');
   const [showIdCard, setShowIdCard] = useState(false);
   const [idCardFormat, setIdCardFormat] = useState('classic');
+  const [showOfficeStock, setShowOfficeStock] = useState(false);
+  const [showShopPreview, setShowShopPreview] = useState(false);
+  const [showMyStaff, setShowMyStaff] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [employeesError, setEmployeesError] = useState('');
   const [selectedEmployeeUid, setSelectedEmployeeUid] = useState('');
   const [showCertificate, setShowCertificate] = useState(false);
   const [certificateFormat, setCertificateFormat] = useState('classic');
+  const [sharingForm, setSharingForm] = useState({
+    businessDescription: '',
+    whatsapp: '',
+    facebook: '',
+    instagram: '',
+  });
+  const [sharingSaving, setSharingSaving] = useState(false);
+  const [sharingMsg, setSharingMsg] = useState('');
+  const [sharingErr, setSharingErr] = useState('');
+  const [sharingCopied, setSharingCopied] = useState(false);
   const [openSections, setOpenSections] = useState({
     retailer: true,
     business: true,
@@ -58,8 +78,19 @@ export default function RetailerProfileModal({ userId, onClose }) {
           setHasProfilePassword(d.hasProfilePassword);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [userId]);
+
+  useEffect(() => {
+    if (profile?.shopProfile) {
+      setSharingForm({
+        businessDescription: profile.shopProfile.businessDescription || '',
+        whatsapp: profile.shopProfile.socialLinks?.whatsapp || '',
+        facebook: profile.shopProfile.socialLinks?.facebook || '',
+        instagram: profile.shopProfile.socialLinks?.instagram || '',
+      });
+    }
+  }, [profile]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -98,6 +129,7 @@ export default function RetailerProfileModal({ userId, onClose }) {
     if (!userId) return;
     setLoading(true);
     setError('');
+    setResetMsg('');
     try {
       const res = await fetch(`${API_URL}/api/users/profile/send-otp`, {
         method: 'POST',
@@ -108,6 +140,9 @@ export default function RetailerProfileModal({ userId, onClose }) {
       if (data.success) {
         setMaskedMobile(data.maskedMobile || '****');
         setCooldown(60);
+        if (data.developmentOtp) {
+          setResetMsg(`Development OTP: ${data.developmentOtp} (SMS was not sent).`);
+        }
       } else {
         setError(data.message || 'Failed to send OTP.');
       }
@@ -206,6 +241,11 @@ export default function RetailerProfileModal({ userId, onClose }) {
     const bk = profile.bankDetails || {};
     const po = profile.profileOptions || {};
     const sp = profile.shopProfile || {};
+    const shopLogoUrl = resolveEmployeePhotoUrl(sp.shopLogo);
+    const retailerProfileImageUrl = resolveEmployeePhotoUrl(rd.profileImage || rd.profilePhoto || rd.photo);
+    const publicProfileSlug = sp.publicProfileSlug
+      || `${(sp.shopDisplayName || rd.agencyName || 'shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)}-${String(userId || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    const publicProfileUrl = `${window.location.origin}/shop/${publicProfileSlug}`;
     const regDate = rd.registrationDate ? new Date(rd.registrationDate).toLocaleDateString('en-GB') : 'Not Available';
     const selectedEmployee = employees.find((employee) => employee.employeeUid === selectedEmployeeUid) || null;
     const cardName = selectedEmployee?.fullName || rd.fullName || 'Not Available';
@@ -220,7 +260,7 @@ export default function RetailerProfileModal({ userId, onClose }) {
     const cardMobile = selectedEmployee?.mobileNumber || rd.registeredMobile || 'Not Available';
     const cardPhoto = selectedEmployee
       ? (selectedEmployee.photo || selectedEmployee.profilePhoto)
-      : (sp.shopLogo || rd.profilePhoto || rd.photo);
+      : (sp.shopLogo || rd.profileImage || rd.profilePhoto || rd.photo);
     const cardPhotoUrl = resolveEmployeePhotoUrl(cardPhoto);
     const cardInitials = cardName.split(' ').filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
     const certificateAddress = selectedEmployee
@@ -230,6 +270,7 @@ export default function RetailerProfileModal({ userId, onClose }) {
         selectedEmployee.pinCode,
       ].filter(Boolean).join(', ') || 'Not Available'
       : sp.shopAddress || bg.shopAddress || rd.registeredAddress || 'Not Available';
+    const certificateCity = selectedEmployee ? (selectedEmployee.city || sp.city || 'Not Available') : (sp.city || 'Not Available');
     const certificateDate = selectedEmployee ? cardJoiningDate : regDate;
     const certificateOrganization = sp.shopDisplayName || rd.agencyName || bg.companyName || 'MBTA Business Pvt Ltd';
     const walletStr = `₹${Number(po.walletBalance || 0).toFixed(2)}`;
@@ -243,10 +284,14 @@ export default function RetailerProfileModal({ userId, onClose }) {
         city: sp.city || '',
         state: sp.state || '',
         pincode: sp.pincode || '',
+        shopPhone: sp.shopPhone || '',
       });
       setLogoFile(null);
-      setLogoPreview(sp.shopLogo || '');
+      setLogoPreview(shopLogoUrl);
       setRemoveLogo(false);
+      setRetailerImageFile(null);
+      setRetailerImagePreview(retailerProfileImageUrl);
+      setRemoveRetailerImage(false);
       setSaveMsg('');
       setSaveErr('');
       setIsEditing(true);
@@ -270,8 +315,11 @@ export default function RetailerProfileModal({ userId, onClose }) {
         fd.append('city', editForm.city.trim());
         fd.append('state', editForm.state.trim());
         fd.append('pincode', editForm.pincode.trim());
+        fd.append('shopPhone', (editForm.shopPhone || '').trim());
         if (logoFile) fd.append('shopLogo', logoFile);
         else if (removeLogo) fd.append('removeShopLogo', 'true');
+        if (retailerImageFile) fd.append('retailerProfileImage', retailerImageFile);
+        else if (removeRetailerImage) fd.append('removeRetailerProfileImage', 'true');
 
         const res = await fetch(`${API_URL}/api/users/profile`, {
           method: 'PUT',
@@ -283,7 +331,14 @@ export default function RetailerProfileModal({ userId, onClose }) {
           setSaveErr(data.message || 'Failed to update profile.');
           return;
         }
-        setProfile((prev) => ({ ...prev, shopProfile: data.shopProfile }));
+        setProfile((prev) => ({
+          ...prev,
+          retailerDetails: {
+            ...(prev?.retailerDetails || {}),
+            profileImage: data.retailerProfileImage || '',
+          },
+          shopProfile: data.shopProfile,
+        }));
         setIsEditing(false);
         setSaveMsg('Profile updated successfully.');
       } catch {
@@ -295,11 +350,12 @@ export default function RetailerProfileModal({ userId, onClose }) {
 
     const quickActions = [
       { label: 'Add Product', icon: '📦', bg: '#FFF7ED', border: '#FED7AA', color: '#C2410C', route: '/marketplace' },
+      { label: 'Office Stock', icon: '📦', bg: '#FFF7ED', border: '#FED7AA', color: '#C2410C', action: () => setShowOfficeStock(true) },
       { label: 'WebPassDoc', icon: '📄', bg: '#F5F3FF', border: '#DDD6FE', color: '#6D28D9' },
       { label: 'Upload Document', icon: '📤', bg: '#F0FDF4', border: '#BBF7D0', color: '#15803D' },
       { label: 'Download ID Card', icon: '🪪', bg: '#FEFCE8', border: '#FEF08A', color: '#A16207', action: () => { setSelectedEmployeeUid(''); setShowIdCard(true); } },
       { label: 'View Certificate', icon: '📜', bg: '#FDF2F8', border: '#FBCFE8', color: '#BE185D', action: () => { setSelectedEmployeeUid(''); setShowCertificate(true); } },
-      { label: 'My Staff', icon: '👥', bg: '#F1F5F9', border: '#CBD5E1', color: '#334155', route: '/crm' },
+      { label: 'My Staff', icon: '👥', bg: '#F1F5F9', border: '#CBD5E1', color: '#334155', action: () => setShowMyStaff(true) },
     ];
 
     return (
@@ -345,7 +401,38 @@ export default function RetailerProfileModal({ userId, onClose }) {
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                 <div style={{ width: '64px', height: '64px', borderRadius: '50%', overflow: 'hidden', background: '#FFF7ED', border: '1.5px solid #FED7AA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: '#EA580C', fontSize: '20px' }}>
-                  {logoPreview && !removeLogo ? <img src={logoPreview} alt="Shop Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
+                  {retailerImagePreview && !removeRetailerImage
+                    ? <img src={resolveEmployeePhotoUrl(retailerImagePreview)} alt="Retailer Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : initials}
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <label style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}>
+                    📷 Upload Retailer Profile Photo
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setRetailerImageFile(file);
+                        setRetailerImagePreview(URL.createObjectURL(file));
+                        setRemoveRetailerImage(false);
+                      }}
+                    />
+                  </label>
+                  {retailerImagePreview && !removeRetailerImage && (
+                    <button
+                      type="button"
+                      onClick={() => { setRetailerImageFile(null); setRetailerImagePreview(''); setRemoveRetailerImage(true); }}
+                      style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #FECACA', background: '#FEF2F2', color: '#B91C1C', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Remove Profile Photo
+                    </button>
+                  )}
+                </div>
+                <div style={{ width: '64px', height: '64px', borderRadius: '12px', overflow: 'hidden', background: '#FFF7ED', border: '1.5px solid #FED7AA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: '#EA580C', fontSize: '20px' }}>
+                  {logoPreview && !removeLogo ? <img src={resolveEmployeePhotoUrl(logoPreview)} alt="Shop Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                   <label style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}>
@@ -399,6 +486,10 @@ export default function RetailerProfileModal({ userId, onClose }) {
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>Pincode</label>
                   <input type="text" maxLength={6} value={editForm.pincode} onChange={(e) => setEditForm({ ...editForm, pincode: e.target.value.replace(/\D/g, '') })} style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }} />
                 </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginBottom: '4px' }}>Shop Contact Phone</label>
+                  <input type="text" maxLength={10} placeholder="10-digit shop phone" value={editForm.shopPhone || ''} onChange={(e) => setEditForm({ ...editForm, shopPhone: e.target.value.replace(/\D/g, '') })} style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box' }} />
+                </div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                 <button type="button" onClick={() => setIsEditing(false)} style={{ padding: '9px 18px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
@@ -413,7 +504,7 @@ export default function RetailerProfileModal({ userId, onClose }) {
           <div style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '24px 28px', boxShadow: '0 4px 20px rgba(15,23,42,0.05)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
               <div style={{ width: '76px', height: '76px', borderRadius: '50%', overflow: 'hidden', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', fontWeight: 800, boxShadow: '0 8px 22px rgba(234,88,12,0.28)', flexShrink: 0 }}>
-                {sp.shopLogo ? <img src={sp.shopLogo} alt="Shop Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
+                {retailerProfileImageUrl ? <img src={retailerProfileImageUrl} alt="Retailer Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -536,7 +627,7 @@ export default function RetailerProfileModal({ userId, onClose }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { onClose(); navigate('/marketplace'); }}
+                    onClick={() => setShowShopPreview(true)}
                     style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     View Shop
@@ -555,11 +646,227 @@ export default function RetailerProfileModal({ userId, onClose }) {
 
             <WebPassDocCard />
           </div>
+
+          {/* ROW 6: Profile Sharing / Digital Business Card */}
+          <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '20px 22px', boxShadow: '0 2px 10px rgba(15,23,42,0.04)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>🌐 Profile Sharing</h3>
+                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                  Share your public digital business card with customers on WhatsApp, Facebook &amp; Instagram
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(publicProfileUrl);
+                      setSharingCopied(true);
+                      setTimeout(() => setSharingCopied(false), 2000);
+                    } catch {
+                      setSharingErr('Unable to copy the profile link. Open the shop preview to select the URL.');
+                    }
+                  }}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {sharingCopied ? '✅ Copied' : '🔗 Copy Profile Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (navigator.share) {
+                      try {
+                        await navigator.share({
+                          title: sp.shopDisplayName || rd.agencyName || 'MB Mitra Business Profile',
+                          text: `Check out my business profile on MB Mitra`,
+                          url: publicProfileUrl,
+                        });
+                        return;
+                      } catch {
+                        // A cancelled share falls through to copying the URL.
+                      }
+                    }
+                    try {
+                      await navigator.clipboard.writeText(publicProfileUrl);
+                      setSharingCopied(true);
+                      setTimeout(() => setSharingCopied(false), 2000);
+                    } catch {
+                      setSharingErr('Unable to share or copy the profile link. Open the shop preview to select the URL.');
+                    }
+                  }}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #BAE6FD', background: '#F0F9FF', color: '#0369A1', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  📤 Share Profile
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Check out my MB Mitra business profile: ${publicProfileUrl}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ padding: '7px 12px', borderRadius: '8px', background: '#16A34A', color: '#FFFFFF', textDecoration: 'none', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}
+                >
+                  💬 Share on WhatsApp
+                </a>
+                <a
+                  href={publicProfileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ padding: '7px 12px', borderRadius: '8px', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', textDecoration: 'none', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center' }}
+                >
+                  👁️ Preview Public Profile
+                </a>
+              </div>
+            </div>
+
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '10px 14px', fontSize: '12.5px', color: '#334155', marginBottom: '16px', wordBreak: 'break-all' }}>
+              <strong>Public Profile URL:</strong> {publicProfileUrl}
+            </div>
+
+            {sharingErr && (
+              <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', color: '#991B1B', fontSize: '13px', marginBottom: '12px', fontWeight: 600 }}>
+                {sharingErr}
+              </div>
+            )}
+            {sharingMsg && (
+              <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#ECFDF5', color: '#065F46', fontSize: '13px', marginBottom: '12px', fontWeight: 600 }}>
+                {sharingMsg}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSharingErr('');
+                setSharingMsg('');
+                setSharingSaving(true);
+                try {
+                  const token = sessionStorage.getItem('sessionToken') || localStorage.getItem('sessionToken') || localStorage.getItem('token') || localStorage.getItem('authToken') || '';
+                  const res = await fetch(`${API_URL}/api/users/profile/sharing`, {
+                    method: 'PUT',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    },
+                    body: JSON.stringify({
+                      businessDescription: sharingForm.businessDescription,
+                      whatsapp: sharingForm.whatsapp,
+                      facebook: sharingForm.facebook,
+                      instagram: sharingForm.instagram,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok || !data.success) {
+                    setSharingErr(data.message || 'Failed to save profile sharing settings.');
+                    return;
+                  }
+                  setProfile((prev) => ({
+                    ...prev,
+                    shopProfile: {
+                      ...(prev?.shopProfile || {}),
+                      businessDescription: data.sharing.businessDescription,
+                      socialLinks: data.sharing.socialLinks,
+                      publicProfileSlug: data.sharing.publicProfileSlug,
+                      publicProfileFields: data.sharing.publicProfileFields || prev?.shopProfile?.publicProfileFields || [],
+                    },
+                  }));
+                  setSharingMsg('Profile sharing settings saved successfully.');
+                } catch {
+                  setSharingErr('Network error while saving profile sharing settings.');
+                } finally {
+                  setSharingSaving(false);
+                }
+              }}
+              style={{ display: 'grid', gap: '14px' }}
+            >
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                  Business Description
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={sharingForm.businessDescription}
+                  onChange={(e) => setSharingForm((prev) => ({ ...prev, businessDescription: e.target.value }))}
+                  placeholder="Describe your shop, services, and timings for customers..."
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', fontFamily: 'inherit', boxSizing: 'border-box', resize: 'vertical' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                    WhatsApp Number or Link
+                  </label>
+                  <input
+                    type="text"
+                    value={sharingForm.whatsapp}
+                    onChange={(e) => setSharingForm((prev) => ({ ...prev, whatsapp: e.target.value }))}
+                    placeholder="e.g. 9876543210 or https://wa.me/919876543210"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                    Facebook Profile URL
+                  </label>
+                  <input
+                    type="url"
+                    value={sharingForm.facebook}
+                    onChange={(e) => setSharingForm((prev) => ({ ...prev, facebook: e.target.value }))}
+                    placeholder="https://facebook.com/yourpage"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                    Instagram Profile URL
+                  </label>
+                  <input
+                    type="url"
+                    value={sharingForm.instagram}
+                    onChange={(e) => setSharingForm((prev) => ({ ...prev, instagram: e.target.value }))}
+                    placeholder="https://instagram.com/yourhandle"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="submit"
+                  disabled={sharingSaving}
+                  style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: sharingSaving ? 'not-allowed' : 'pointer', opacity: sharingSaving ? 0.7 : 1 }}
+                >
+                  {sharingSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
 
-      {showIdCard && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(15,23,42,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
-          <style>{`
+        {showMyStaff && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(15,23,42,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
+            <div style={{ background: '#F8FAFC', borderRadius: '18px', maxWidth: '1150px', width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: '18px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
+              <EmployeeManagementView onBack={() => setShowMyStaff(false)} />
+            </div>
+          </div>
+        )}
+        {showOfficeStock && (
+          <OfficeStockModal userId={userId} onClose={() => setShowOfficeStock(false)} />
+        )}
+        {showShopPreview && (
+          <ShopProfileModal
+            profile={profile}
+            retailerId={userId}
+            onClose={() => setShowShopPreview(false)}
+            onSaved={(shopProfile) => {
+              setProfile((prev) => ({ ...prev, shopProfile: { ...(prev?.shopProfile || {}), ...shopProfile } }));
+            }}
+          />
+        )}
+        {showIdCard && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(15,23,42,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
+            <style>{`
             @media print {
               body * { visibility: hidden !important; }
               #retailer-id-card-print-area, #retailer-id-card-print-area * { visibility: visible !important; }
@@ -990,11 +1297,31 @@ export default function RetailerProfileModal({ userId, onClose }) {
                 }}
               >
                 <img src="/certificate-template-landscape.jpg" alt="Certificate of Authorization" style={{ width: '100%', height: 'auto', display: 'block' }} />
-                {selectedEmployee && cardPhotoUrl && (
-                  <img src={cardPhotoUrl} alt={`${cardName} profile`} style={{ position: 'absolute', top: '12%', right: '8%', width: '58px', height: '58px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #D97706', background: '#FFFFFF' }} />
-                )}
+
+                {/* Top-right Square Photo Box */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '10.6%',
+                    right: '7.5%',
+                    width: '11.4%',
+                    aspectRatio: '1 / 1.12',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#FFFFFF',
+                  }}
+                >
+                  {cardPhotoUrl ? (
+                    <img src={cardPhotoUrl} alt={`${cardName} profile`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <span style={{ fontSize: '26px', fontWeight: 800, color: '#EA580C', fontFamily: 'sans-serif' }}>{cardInitials}</span>
+                  )}
+                </div>
+
                 {selectedEmployee && (
-                  <div style={{ position: 'absolute', zIndex: 1, top: '43%', left: '12%', width: '76%', minHeight: '34%', boxSizing: 'border-box', padding: '10px 14px', background: '#FFFCF4', borderTop: '1px solid #D6A445', borderBottom: '1px solid #D6A445', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '5px', textAlign: 'center', color: '#2B1810', fontFamily: "Georgia, 'Times New Roman', serif" }}>
+                  <div style={{ position: 'absolute', zIndex: 1, top: '42%', left: '12%', width: '76%', minHeight: '30%', boxSizing: 'border-box', padding: '10px 14px', background: '#FFFCF4', borderTop: '1px solid #D6A445', borderBottom: '1px solid #D6A445', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '5px', textAlign: 'center', color: '#2B1810', fontFamily: "Georgia, 'Times New Roman', serif" }}>
                     <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase' }}>Employee Authorization Certificate</div>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: '18px', flexWrap: 'wrap', fontSize: '12px', fontWeight: 700 }}>
                       <span>Employee: {cardName}</span>
@@ -1002,6 +1329,7 @@ export default function RetailerProfileModal({ userId, onClose }) {
                     </div>
                     <div style={{ fontSize: '11.5px' }}>Designation: <strong>{cardDesignation}</strong></div>
                     <div style={{ fontSize: '11.5px', overflowWrap: 'anywhere' }}>Address: {certificateAddress}</div>
+                    <div style={{ fontSize: '11.5px' }}>City: {certificateCity}</div>
                     <div style={{ fontSize: '11px', lineHeight: 1.35 }}>
                       {cardName} is an employee of {certificateOrganization} and is authorized to conduct approved business on the company&apos;s behalf.
                     </div>
@@ -1010,34 +1338,34 @@ export default function RetailerProfileModal({ userId, onClose }) {
 
                 {/* Agent Name */}
                 {!selectedEmployee && (
-                  <div style={{ position: 'absolute', top: '47.5%', left: '33%', width: '26%', textAlign: 'center', fontSize: '13.5px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', letterSpacing: '0.2px' }}>
+                  <div style={{ position: 'absolute', top: '48.3%', transform: 'translateY(-100%)', left: '33.7%', width: '20.8%', textAlign: 'center', fontSize: '13px', fontWeight: 700, lineHeight: 1.1, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {cardName}
                   </div>
                 )}
 
                 {/* Agent Id */}
                 {!selectedEmployee && (
-                  <div style={{ position: 'absolute', top: '47.5%', left: '67.5%', width: '21%', textAlign: 'center', fontSize: '12px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810' }}>
+                  <div style={{ position: 'absolute', top: '48.3%', transform: 'translateY(-100%)', left: '60%', width: '22%', textAlign: 'center', fontSize: cardId.length > 12 ? '9px' : '12px', fontWeight: 700, lineHeight: 1.1, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', whiteSpace: 'nowrap', overflow: 'visible' }}>
                     {cardId}
                   </div>
                 )}
 
                 {/* Mr. */}
                 {!selectedEmployee && (
-                  <div style={{ position: 'absolute', top: '53.2%', left: '38.5%', width: '41%', textAlign: 'center', fontSize: '13.5px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', letterSpacing: '0.2px' }}>
+                  <div style={{ position: 'absolute', top: '53.7%', transform: 'translateY(-100%)', left: '33.2%', width: '32.3%', textAlign: 'center', fontSize: '13px', fontWeight: 700, lineHeight: 1.1, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {cardName}
                   </div>
                 )}
 
                 {/* Located at */}
                 {!selectedEmployee && (
-                  <div style={{ position: 'absolute', top: '56.8%', left: '37.5%', width: '10%', textAlign: 'center', fontSize: '12.5px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {certificateAddress}
+                  <div style={{ position: 'absolute', top: '53.7%', transform: 'translateY(-100%)', left: '75.5%', width: '11.5%', textAlign: 'center', fontSize: '12px', fontWeight: 700, lineHeight: 1.1, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    City: {certificateCity}
                   </div>
                 )}
 
                 {/* Date */}
-                <div style={{ position: 'absolute', top: '86.8%', left: '21%', width: '14%', textAlign: 'center', fontSize: '12.5px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810' }}>
+                <div style={{ position: 'absolute', top: '85.8%', transform: 'translateY(-100%)', left: '15.0%', width: '11.6%', textAlign: 'center', fontSize: '12.5px', fontWeight: 700, fontFamily: "Georgia, 'Times New Roman', serif", color: '#2B1810' }}>
                   {certificateDate}
                 </div>
               </div>

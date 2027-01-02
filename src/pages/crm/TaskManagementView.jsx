@@ -1,18 +1,22 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
 import { apiFetch } from '../../utils/apiClient';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
 import './TaskManagementView.css';
 
-const TASK_CATEGORIES = [
+const DEFAULT_TASK_CATEGORIES = [
+  'Aadhaar',
+  'PAN',
+  'Passport',
+  'Voter ID',
   'General',
   'Documentation',
   'Customer Follow-up',
   'Billing / Accounting',
   'Banking & Settlements',
   'Government Applications',
-  'PAN Card Service',
   'Utility & Bill Payments',
   'Office Administration',
   'Client Verification',
@@ -26,10 +30,14 @@ const PRIORITIES = [
   { value: 'Urgent', label: 'Urgent', color: '#ef4444', bg: '#fef2f2' }
 ];
 
-const WORK_STATUSES = [
+const DEFAULT_WORK_STATUSES = [
   { value: 'Not Started', label: 'Not Started', color: '#64748b', bg: '#f1f5f9', icon: '⚪' },
   { value: 'In Progress', label: 'In Progress', color: '#2563eb', bg: '#eff6ff', icon: '🔄' },
-  { value: 'On Hold', label: 'On Hold', color: '#f59e0b', bg: '#fffbeb', icon: '⏸️' },
+  { value: 'Pending', label: 'Pending', color: '#f59e0b', bg: '#fffbeb', icon: '⏳' },
+  { value: 'Sent to Vendor', label: 'Sent to Vendor', color: '#7c3aed', bg: '#f5f3ff', icon: '📤' },
+  { value: 'Sent to Govt Portal', label: 'Sent to Govt Portal', color: '#0284c7', bg: '#f0f9ff', icon: '🏛️' },
+  { value: 'Received', label: 'Received', color: '#0d9488', bg: '#f0fdfa', icon: '📥' },
+  { value: 'Post/Courier', label: 'Post/Courier', color: '#ea580c', bg: '#fff7ed', icon: '📮' },
   { value: 'Completed', label: 'Completed', color: '#10b981', bg: '#ecfdf5', icon: '✅' },
   { value: 'Cancelled', label: 'Cancelled', color: '#94a3b8', bg: '#f8fafc', icon: '❌' }
 ];
@@ -42,7 +50,15 @@ function getTodayString() {
   return `${y}-${m}-${day}`;
 }
 
-export default function TaskManagementView({ user, onBack, userPermissions }) {
+function normalizeStatusLabel(rawStatus) {
+  const s = String(rawStatus || '').trim();
+  if (!s) return 'Not Started';
+  const lower = s.toLowerCase();
+  if (lower === 'on hold' || lower === 'on_hold' || lower === 'on-hold') return 'Pending';
+  return s;
+}
+
+export default function TaskManagementView({ user, onBack, userPermissions, quickOpenTrigger = 0, isActiveTab = true }) {
   const effectivePermissions = useMemo(() => {
     return userPermissions || getStoredUserPermissions();
   }, [userPermissions]);
@@ -241,17 +257,31 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
   const [editingTask, setEditingTask] = useState(null); // null = Add, object = Edit
   const [viewingTask, setViewingTask] = useState(null);
   const [savingTask, setSavingTask] = useState(false);
+  const [showMoreTaskOptions, setShowMoreTaskOptions] = useState(false);
 
   // Quick Status Updater Form inside Viewing Modal
   const [quickStatus, setQuickStatus] = useState('');
   const [quickRemarks, setQuickRemarks] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
+  // Dynamic Task Config (Categories, Custom Statuses & Per-Type Dynamic Fields)
+  const [taskCategories, setTaskCategories] = useState(DEFAULT_TASK_CATEGORIES);
+  const [taskStatuses, setTaskStatuses] = useState(DEFAULT_WORK_STATUSES);
+  const [dynamicFieldsByCategory, setDynamicFieldsByCategory] = useState({});
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [newStatusInput, setNewStatusInput] = useState('');
+  const [newStatusColor, setNewStatusColor] = useState('#7c3aed');
+  const [configTargetCategory, setConfigTargetCategory] = useState('PAN');
+  const [newDynField, setNewDynField] = useState({ label: '', type: 'text', placeholder: '', required: false });
+  const [savingConfig, setSavingConfig] = useState(false);
+
   // Form State for Add / Edit
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     category: 'General',
+    workStatus: 'Not Started',
     startDate: getTodayString(),
     dueDate: getTodayString(),
     startTime: '',
@@ -259,15 +289,41 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
     priority: 'Medium',
     assignmentType: 'myself',
     assignedEmployeeUids: [],
+    operatedByUid: '',
+    operatedByName: '',
+    dynamicFields: {},
     notes: '',
     reminderDateTime: ''
   });
   const [formErrors, setFormErrors] = useState({});
 
-  // Fetch active employees
+  // Fetch dynamic task config (gracefully falls back to defaults)
+  const fetchTaskConfig = useCallback(async () => {
+    try {
+      const res = await apiFetch(`/api/crm/tasks/config?retailerId=${activeRetailerId}`, {
+        headers: getRequestHeaders()
+      });
+      const data = await res.json();
+      if (data.success && data.config) {
+        if (Array.isArray(data.config.categories) && data.config.categories.length > 0) {
+          setTaskCategories(data.config.categories);
+        }
+        if (Array.isArray(data.config.statuses) && data.config.statuses.length > 0) {
+          setTaskStatuses(data.config.statuses);
+        }
+        if (data.config.dynamicFieldsByCategory && typeof data.config.dynamicFieldsByCategory === 'object') {
+          setDynamicFieldsByCategory(data.config.dynamicFieldsByCategory);
+        }
+      }
+    } catch (err) {
+      console.warn('Using default task config:', err);
+    }
+  }, [activeRetailerId, getRequestHeaders]);
+
+  // Fetch active employees (relocated to Profile module staff source)
   const fetchEmployees = useCallback(async () => {
     try {
-      const res = await apiFetch(`/api/crm/tasks/employees?retailerId=${activeRetailerId}`, {
+      const res = await apiFetch(`/api/crm/tasks/employees?source=profile&retailerId=${activeRetailerId}`, {
         headers: getRequestHeaders()
       });
       const data = await res.json();
@@ -281,7 +337,74 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
 
   useEffect(() => {
     fetchEmployees();
-  }, [fetchEmployees]);
+    fetchTaskConfig();
+  }, [fetchEmployees, fetchTaskConfig]);
+
+  // Inline quick Priority & Work Status update directly from table row
+  const handleInlineStatusChange = async (task, nextStatus) => {
+    const prevStatus = task.workStatus;
+    setTasks((prev) => prev.map((t) => (t._id === task._id ? { ...t, workStatus: nextStatus } : t)));
+    try {
+      const res = await apiFetch(`/api/crm/tasks/${task.taskId || task._id}/status`, {
+        method: 'PATCH',
+        headers: getRequestHeaders(),
+        body: JSON.stringify({ workStatus: nextStatus, remarks: 'Updated inline from table' })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Status update failed');
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Status → ${nextStatus}`, showConfirmButton: false, timer: 1100 });
+      fetchTasks(page);
+    } catch (err) {
+      setTasks((prev) => prev.map((t) => (t._id === task._id ? { ...t, workStatus: prevStatus } : t)));
+      Swal.fire({ icon: 'error', title: 'Update Failed', text: err.message });
+    }
+  };
+
+  const handleInlinePriorityChange = async (task, nextPriority) => {
+    const prevPriority = task.priority;
+    setTasks((prev) => prev.map((t) => (t._id === task._id ? { ...t, priority: nextPriority } : t)));
+    try {
+      const res = await apiFetch(`/api/crm/tasks/${task.taskId || task._id}`, {
+        method: 'PUT',
+        headers: getRequestHeaders(),
+        body: JSON.stringify({ priority: nextPriority })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Priority update failed');
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Priority → ${nextPriority}`, showConfirmButton: false, timer: 1100 });
+    } catch (err) {
+      setTasks((prev) => prev.map((t) => (t._id === task._id ? { ...t, priority: prevPriority } : t)));
+      Swal.fire({ icon: 'error', title: 'Update Failed', text: err.message });
+    }
+  };
+
+  // Persist Task Config changes
+  const saveTaskConfig = async (nextCategories, nextStatuses, nextDynFields) => {
+    setSavingConfig(true);
+    try {
+      const res = await apiFetch('/api/crm/tasks/config', {
+        method: 'PUT',
+        headers: getRequestHeaders(),
+        body: JSON.stringify({
+          retailerId: activeRetailerId,
+          categories: nextCategories,
+          statuses: nextStatuses,
+          dynamicFieldsByCategory: nextDynFields
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.config) {
+        setTaskCategories(data.config.categories || nextCategories);
+        setTaskStatuses(data.config.statuses || nextStatuses);
+        setDynamicFieldsByCategory(data.config.dynamicFieldsByCategory || nextDynFields);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Task settings saved!', showConfirmButton: false, timer: 1200 });
+      }
+    } catch (err) {
+      Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   // Fetch Calendar Events
   const fetchCalendarEvents = useCallback(async () => {
@@ -428,7 +551,8 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
     setFormData({
       title: '',
       description: '',
-      category: 'General',
+      category: taskCategories[0] || 'General',
+      workStatus: 'Not Started',
       startDate: presetDate || getTodayString(),
       dueDate: presetDate || getTodayString(),
       startTime: '',
@@ -436,12 +560,45 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       priority: 'Medium',
       assignmentType: isEmployee ? 'myself' : 'myself',
       assignedEmployeeUids: isEmployee && currentEmployeeUid ? [currentEmployeeUid] : [],
+      operatedByUid: isEmployee ? (currentEmployeeUid || '') : '',
+      operatedByName: isEmployee ? (currentEmployeeName || '') : 'Retailer',
+      dynamicFields: {},
       notes: '',
       reminderDateTime: ''
     });
     setFormErrors({});
+    setShowMoreTaskOptions(false);
     setIsAddEditModalOpen(true);
   };
+
+  // Directly open the Create New Task modal when launched from CRM Quick Shortcut tab (preserves open draft)
+  useEffect(() => {
+    if (quickOpenTrigger > 0 && canAddTask && !isAddEditModalOpen) {
+      setEditingTask(null);
+      setFormData({
+        title: '',
+        description: '',
+        category: taskCategories[0] || 'General',
+        workStatus: 'Not Started',
+        startDate: getTodayString(),
+        dueDate: getTodayString(),
+        startTime: '',
+        dueTime: '',
+        priority: 'Medium',
+        assignmentType: 'myself',
+        assignedEmployeeUids: isEmployee && currentEmployeeUid ? [currentEmployeeUid] : [],
+        operatedByUid: isEmployee ? (currentEmployeeUid || '') : '',
+        operatedByName: isEmployee ? (currentEmployeeName || '') : 'Retailer',
+        dynamicFields: {},
+        notes: '',
+        reminderDateTime: ''
+      });
+      setFormErrors({});
+      setShowMoreTaskOptions(false);
+      setIsAddEditModalOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickOpenTrigger]);
 
   // Open Edit Modal
   const handleOpenEditModal = (task) => {
@@ -460,6 +617,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       title: task.title || '',
       description: task.description || '',
       category: task.category || 'General',
+      workStatus: normalizeStatusLabel(task.workStatus),
       startDate: task.startDate || getTodayString(),
       dueDate: task.dueDate || getTodayString(),
       startTime: task.startTime || '',
@@ -467,10 +625,14 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       priority: task.priority || 'Medium',
       assignmentType: aType,
       assignedEmployeeUids: empUids,
+      operatedByUid: task.operatedByUid || '',
+      operatedByName: task.operatedByName || '',
+      dynamicFields: (task.dynamicFields && typeof task.dynamicFields === 'object') ? { ...task.dynamicFields } : {},
       notes: task.notes || '',
       reminderDateTime: task.reminderDateTime ? task.reminderDateTime.slice(0, 16) : ''
     });
     setFormErrors({});
+    setShowMoreTaskOptions(Boolean(task.startTime || task.dueTime || task.reminderDateTime || (task.notes && task.notes.trim())));
     setIsAddEditModalOpen(true);
   };
 
@@ -745,7 +907,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         ['Completed Tasks', stats.completed || 0],
         ['In Progress Tasks', stats.inProgress || 0],
         ['Not Started Tasks', stats.notStarted || 0],
-        ['On Hold Tasks', stats.onHold || 0],
+        ['Pending Tasks', stats.onHold || 0],
         ['Overdue Tasks', stats.overdue || 0],
         ['Cancelled Tasks', stats.cancelled || 0],
         ['Overall Completion Rate', `${stats.completionRate || 0}%`],
@@ -831,7 +993,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         'Total Assigned',
         'Completed',
         'In Progress',
-        'On Hold',
+        'Pending',
         'Overdue',
         'Cancelled',
         'Completion Rate (%)'
@@ -1005,14 +1167,11 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
           <div className="task-header-titles">
             <h2>
               <span className="task-header-icon">📋</span>
-              Task Management
+              Task &amp; Pending Work
               <span className="task-badge-total">
                 {isEmployee ? `Assigned to ${currentEmployeeName}` : 'CRM Workspace'}
               </span>
             </h2>
-            <span className="task-header-subtitle">
-              • Interactive task calendar, employee work assignments, deadline tracking, and performance reports.
-            </span>
           </div>
         </div>
 
@@ -1020,6 +1179,16 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
           {canAddTask && (
             <button className="task-add-btn" onClick={() => handleOpenAddModal()}>
               <span className="task-btn-icon">+</span> Add New Task
+            </button>
+          )}
+          {!isEmployee && (
+            <button
+              type="button"
+              className="task-refresh-btn"
+              onClick={() => setIsConfigModalOpen(true)}
+              title="Manage custom categories, statuses & per-type fields"
+            >
+              ⚙️ Customize
             </button>
           )}
           <button
@@ -1048,9 +1217,9 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
           <span className="task-tab-badge-default">Default</span>
         </button>
 
-        {/* 2. Tasks */}
+        {/* 2. Tasks (Unified: All | Pending | My Tasks | Assigned) */}
         <button
-          className={`task-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+          className={`task-tab-btn ${activeTab !== 'calendar' && activeTab !== 'reports' ? 'active' : ''}`}
           onClick={() => {
             setActiveTab('all');
             setFilterStatus('ALL');
@@ -1058,43 +1227,11 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
           }}
         >
           <span className="task-tab-icon">📋</span>
-          Tasks
+          Tasks &amp; Pending
           {tabCounts.all > 0 && <span className="task-tab-counter">{tabCounts.all}</span>}
         </button>
 
-        {/* 3. My Tasks */}
-        {!isEmployee && (
-          <button
-            className={`task-tab-btn ${activeTab === 'my_tasks' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('my_tasks');
-              setFilterStatus('ALL');
-              setPage(1);
-            }}
-          >
-            <span className="task-tab-icon">👤</span>
-            My Tasks
-            {tabCounts.myTasks > 0 && <span className="task-tab-counter">{tabCounts.myTasks}</span>}
-          </button>
-        )}
-
-        {/* 4. Assigned Tasks */}
-        {!isEmployee && (
-          <button
-            className={`task-tab-btn ${activeTab === 'assigned' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('assigned');
-              setFilterStatus('ALL');
-              setPage(1);
-            }}
-          >
-            <span className="task-tab-icon">👥</span>
-            Assigned Tasks
-            {tabCounts.assigned > 0 && <span className="task-tab-counter">{tabCounts.assigned}</span>}
-          </button>
-        )}
-
-        {/* 5. Reports */}
+        {/* 3. Reports */}
         <button
           className={`task-tab-btn ${activeTab === 'reports' ? 'active' : ''}`}
           onClick={() => setActiveTab('reports')}
@@ -1176,7 +1313,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               <span className="legend-dot" style={{ backgroundColor: '#10b981' }}></span> Completed
             </span>
             <span className="legend-item">
-              <span className="legend-dot" style={{ backgroundColor: '#f59e0b' }}></span> On Hold
+              <span className="legend-dot" style={{ backgroundColor: '#f59e0b' }}></span> Pending
             </span>
             <span className="legend-item">
               <span className="legend-dot" style={{ backgroundColor: '#64748b' }}></span> Not Started
@@ -1208,49 +1345,79 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   return (
                     <div
                       key={cell.dateStr}
-                      className={`task-cal-day-cell ${cell.isCurrentMonth ? '' : 'outside-month'} ${cell.isToday ? 'is-today' : ''
-                        } ${isSelected ? 'is-selected' : ''}`}
+                      className={`task-cal-day-cell task-cal-compact-cell ${cell.isCurrentMonth ? '' : 'outside-month'} ${cell.isToday ? 'is-today' : ''
+                        } ${isSelected ? 'is-selected' : ''} ${dayEvents.length > 0 ? 'has-tasks' : ''}`}
                       onClick={() => setSelectedCalendarDay(cell.dateStr)}
                     >
                       <div className="task-cell-header">
                         <span className={`task-cell-number ${cell.isToday ? 'today-pill' : ''}`}>
                           {cell.dayNum}
                         </span>
-                        {dayEvents.length > 0 && (
-                          <span className="task-cell-count-badge" title={`${dayEvents.length} tasks scheduled`}>
-                            {dayEvents.length}
-                          </span>
-                        )}
                       </div>
 
-                      <div className="task-cell-events">
-                        {dayEvents.slice(0, 3).map((ev) => {
-                          let chipColor = '#2563eb';
-                          if (ev.isOverdue) chipColor = '#ef4444';
-                          else if (ev.workStatus === 'Completed') chipColor = '#10b981';
-                          else if (ev.workStatus === 'On Hold') chipColor = '#f59e0b';
-                          else if (ev.workStatus === 'Not Started') chipColor = '#64748b';
+                      {dayEvents.length > 0 && (() => {
+                        const getEventColor = (ev) => {
+                          if (ev.isOverdue) return '#ef4444';
+                          const st = normalizeStatusLabel(ev.workStatus);
+                          if (st === 'Completed') return '#10b981';
+                          if (st === 'Pending') return '#f59e0b';
+                          if (st === 'Sent to Vendor') return '#7c3aed';
+                          if (st === 'Sent to Govt Portal') return '#0284c7';
+                          if (st === 'Received') return '#0d9488';
+                          if (st === 'Post/Courier') return '#ea580c';
+                          if (st === 'In Progress') return '#2563eb';
+                          return '#64748b';
+                        };
 
-                          return (
-                            <div
-                              key={ev._id || ev.taskId}
-                              className={`task-cal-chip ${ev.isOverdue ? 'overdue-chip' : ''}`}
-                              style={{ borderLeftColor: chipColor }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenViewModal(ev);
-                              }}
-                              title={`${ev.taskId}: ${ev.title} (${ev.workStatus})`}
-                            >
-                              <span className="task-chip-status-dot" style={{ backgroundColor: chipColor }}></span>
-                              <span className="task-chip-title">{ev.title}</span>
+                        let dotColor = '#64748b';
+                        if (dayEvents.some((ev) => ev.isOverdue)) dotColor = '#ef4444';
+                        else if (dayEvents.some((ev) => normalizeStatusLabel(ev.workStatus) === 'Pending')) dotColor = '#f59e0b';
+                        else if (dayEvents.some((ev) => ['In Progress', 'Sent to Vendor', 'Sent to Govt Portal', 'Received', 'Post/Courier'].includes(ev.workStatus))) dotColor = '#2563eb';
+                        else if (dayEvents.every((ev) => ev.workStatus === 'Completed')) dotColor = '#10b981';
+
+                        const dayOfWeek = new Date(cell.dateStr + 'T00:00:00').getDay();
+                        const alignRight = dayOfWeek >= 4;
+
+                        return (
+                          <>
+                            <div className="task-cell-dot-count">
+                              <span className="task-summary-dot" style={{ backgroundColor: dotColor }}></span>
+                              <span className="task-summary-count">{dayEvents.length}</span>
                             </div>
-                          );
-                        })}
-                        {dayEvents.length > 3 && (
-                          <div className="task-cell-more-badge">+{dayEvents.length - 3} more</div>
-                        )}
-                      </div>
+
+                            <div className={`task-cal-hover-popup ${alignRight ? 'popup-align-right' : 'popup-align-left'}`}>
+                              <div className="task-hover-head">
+                                <span>{cell.dayNum} {calendarDate.toLocaleDateString(undefined, { month: 'short' })}</span>
+                                <span className="task-hover-badge">{dayEvents.length} {dayEvents.length === 1 ? 'task' : 'tasks'}</span>
+                              </div>
+                              <div className="task-hover-list">
+                                {dayEvents.map((ev) => {
+                                  const evColor = getEventColor(ev);
+                                  const stLabel = normalizeStatusLabel(ev.workStatus);
+                                  return (
+                                    <div
+                                      key={ev._id || ev.taskId}
+                                      className="task-hover-item"
+                                      style={{ borderLeftColor: evColor }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenViewModal(ev);
+                                      }}
+                                    >
+                                      <div className="task-hover-item-title">{ev.title}</div>
+                                      <div className="task-hover-item-meta">
+                                        <span style={{ color: evColor, fontWeight: 700 }}>{stLabel}</span>
+                                        <span>•</span>
+                                        <span>{ev.assignedToName || 'Retailer'}</span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   );
                 })}
@@ -1453,6 +1620,51 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
         <div className="task-list-view-wrapper">
           {/* Filters Bar */}
           <div className="task-filters-card">
+            {/* Unified View Pills inside Tasks: All | Pending Work | My Tasks | Assigned */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid #f1f5f9' }}>
+              {[
+                { key: 'all', label: 'All Tasks', count: tabCounts.all || 0 },
+                { key: 'pending', label: 'Pending Work', count: tabCounts.pending || 0 },
+                { key: 'my_tasks', label: 'My Tasks', count: tabCounts.myTasks || 0 },
+                { key: 'assigned', label: 'Assigned to Staff', count: tabCounts.assigned || 0 }
+              ].map((pill) => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(pill.key);
+                    setFilterStatus('ALL');
+                    setPage(1);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 12px',
+                    borderRadius: '999px',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: activeTab === pill.key ? '1px solid #ea580c' : '1px solid #cbd5e1',
+                    background: activeTab === pill.key ? '#ea580c' : '#ffffff',
+                    color: activeTab === pill.key ? '#ffffff' : '#334155'
+                  }}
+                >
+                  <span>{pill.label}</span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      padding: '1px 6px',
+                      borderRadius: '999px',
+                      background: activeTab === pill.key ? 'rgba(255,255,255,0.22)' : '#f1f5f9',
+                      color: activeTab === pill.key ? '#ffffff' : '#475569'
+                    }}
+                  >
+                    {pill.count}
+                  </span>
+                </button>
+              ))}
+            </div>
             <div className="task-filter-row">
               <div className="task-search-box">
                 <span className="task-search-icon">🔍</span>
@@ -1513,7 +1725,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   className="task-filter-select"
                 >
                   <option value="ALL">All Statuses</option>
-                  {WORK_STATUSES.map((s) => (
+                  {taskStatuses.map((s) => (
                     <option key={s.value} value={s.value}>
                       {s.label}
                     </option>
@@ -1529,7 +1741,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                   className="task-filter-select"
                 >
                   <option value="ALL">All Categories</option>
-                  {TASK_CATEGORIES.map((cat) => (
+                  {taskCategories.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
@@ -1565,16 +1777,28 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               </div>
             ) : tasks.length === 0 ? (
               <div className="task-empty-state">
-                <div className="task-empty-icon">📂</div>
-                <h3>No Tasks Found</h3>
+                <div className="task-empty-icon">
+                  {activeTab === 'pending' ? '✅' : activeTab === 'assigned' ? '👥' : '📂'}
+                </div>
+                <h3>
+                  {activeTab === 'pending'
+                    ? 'No Pending Work'
+                    : activeTab === 'assigned'
+                      ? 'No Assigned Tasks'
+                      : 'No Tasks Found'}
+                </h3>
                 <p>
-                  {searchQuery || filterEmployee !== 'ALL'
-                    ? 'No tasks matched your current filter criteria.'
-                    : 'There are no tasks recorded in this category.'}
+                  {searchQuery || filterEmployee !== 'ALL' || filterStatus !== 'ALL' || filterCategory !== 'ALL' || filterPriority !== 'ALL'
+                    ? 'No tasks match your current filters.'
+                    : activeTab === 'pending'
+                      ? 'All customer work is completed or none added yet.'
+                      : activeTab === 'assigned'
+                        ? 'Tasks assigned to staff members will appear here.'
+                        : 'Create a task to start tracking work.'}
                 </p>
-                {canAddTask && (
+                {canAddTask && activeTab !== 'pending' && (
                   <button className="task-add-btn" onClick={() => handleOpenAddModal()}>
-                    + Create Your First Task
+                    + Add New Task
                   </button>
                 )}
               </div>
@@ -1649,16 +1873,44 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                             </div>
                           </td>
 
-                          <td>
-                            <span className={`task-prio-badge prio-${(task.priority || 'medium').toLowerCase()}`}>
-                              {task.priority || 'Medium'}
-                            </span>
+                          <td onClick={(e) => e.stopPropagation()}>
+                            {canUserEditTask(task) ? (
+                              <select
+                                className={`task-inline-select prio-${(task.priority || 'medium').toLowerCase()}`}
+                                value={task.priority || 'Medium'}
+                                onChange={(e) => handleInlinePriorityChange(task, e.target.value)}
+                                title="Change Priority"
+                              >
+                                {PRIORITIES.map((p) => (
+                                  <option key={p.value} value={p.value}>{p.label}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className={`task-prio-badge prio-${(task.priority || 'medium').toLowerCase()}`}>
+                                {task.priority || 'Medium'}
+                              </span>
+                            )}
                           </td>
 
-                          <td>
-                            <span className={`task-status-badge status-${(task.workStatus || 'not-started').replace(/\s+/g, '-').toLowerCase()}`}>
-                              {task.workStatus}
-                            </span>
+                          <td onClick={(e) => e.stopPropagation()}>
+                            {canUserEditTask(task) ? (
+                              <select
+                                className={`task-inline-select status-${(task.workStatus || 'not-started').replace(/[\s/]+/g, '-').toLowerCase()}`}
+                                value={normalizeStatusLabel(task.workStatus)}
+                                onChange={(e) => handleInlineStatusChange(task, e.target.value)}
+                                title="Change Work Status"
+                              >
+                                {taskStatuses.map((st) => (
+                                  <option key={st.value} value={st.value}>
+                                    {st.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className={`task-status-badge status-${(task.workStatus || 'not-started').replace(/\s+/g, '-').toLowerCase()}`}>
+                                {task.workStatus}
+                              </span>
+                            )}
                           </td>
 
                           <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
@@ -1737,7 +1989,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               <span className="reports-icon">📊</span>
               <div>
                 <h3>Task Performance & Summary Reports</h3>
-                <p>Google Forms-style response analytics and multi-sheet Microsoft Excel (.xlsx) export.</p>
+                <p>Task status analytics and multi-sheet Excel (.xlsx) export.</p>
               </div>
             </div>
 
@@ -1868,93 +2120,199 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 </div>
               </div>
 
-              {/* Visual Breakdown Cards (Google Forms Response Style) */}
+              {/* Visual SVG Donut Charts (Clean, Easy to Understand) */}
               <div className="task-charts-grid">
                 <div className="task-chart-card">
-                  <div className="chart-card-header">
-                    <h4>Work Status Distribution</h4>
-                    <span className="chart-sub">Breakdown of all active & completed jobs</span>
+                  <div className="chart-card-header" style={{ textAlign: 'left' }}>
+                    <h4>Work Status</h4>
+                    <span className="chart-sub">Active &amp; completed tasks</span>
                   </div>
-                  <div className="chart-card-body">
-                    {WORK_STATUSES.map((st) => {
-                      const count = reportStats.statusBreakdown ? reportStats.statusBreakdown[st.value] || 0 : 0;
-                      const pct = reportStats.total > 0 ? Math.round((count / reportStats.total) * 100) : 0;
-                      return (
-                        <div key={st.value} className="chart-dist-row">
-                          <div className="dist-row-label">
-                            <span className="dist-icon">{st.icon}</span>
-                            <span className="dist-text">{st.label}</span>
-                            <span className="dist-count">
-                              {count} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="dist-progress-track">
-                            <div
-                              className="dist-progress-fill"
-                              style={{ width: `${pct}%`, backgroundColor: st.color }}
-                            ></div>
-                          </div>
+                  {(() => {
+                    const slices = taskStatuses
+                      .map((st) => ({
+                        label: st.label,
+                        value: reportStats.statusBreakdown ? reportStats.statusBreakdown[st.value] || 0 : 0,
+                        color: st.color || '#64748b'
+                      }))
+                      .filter((s) => s.value > 0);
+                    const total = slices.reduce((sum, s) => sum + s.value, 0);
+                    const r = 56;
+                    const c = 2 * Math.PI * r;
+                    let offset = 0;
+
+                    if (total === 0) {
+                      return <div className="task-donut-empty">No task data for this period.</div>;
+                    }
+                    return (
+                      <div className="task-donut-layout">
+                        <svg viewBox="0 0 150 150" className="task-donut-svg">
+                          <circle cx="75" cy="75" r={r} fill="none" stroke="#f1f5f9" strokeWidth="22" />
+                          {slices.map((s) => {
+                            const frac = s.value / total;
+                            const dash = frac * c;
+                            const el = (
+                              <circle
+                                key={s.label}
+                                cx="75"
+                                cy="75"
+                                r={r}
+                                fill="none"
+                                stroke={s.color}
+                                strokeWidth="22"
+                                strokeDasharray={`${dash} ${c - dash}`}
+                                strokeDashoffset={-offset}
+                                transform="rotate(-90 75 75)"
+                              >
+                                <title>{`${s.label}: ${s.value} (${Math.round(frac * 100)}%)`}</title>
+                              </circle>
+                            );
+                            offset += dash;
+                            return el;
+                          })}
+                          <text x="75" y="71" textAnchor="middle" className="task-donut-big">{reportStats.completionRate || 0}%</text>
+                          <text x="75" y="88" textAnchor="middle" className="task-donut-small">Done</text>
+                        </svg>
+                        <div className="task-donut-legend">
+                          {slices.map((s) => (
+                            <div key={s.label} className="task-donut-legend-row">
+                              <span className="task-donut-dot" style={{ backgroundColor: s.color }} />
+                              <span className="task-donut-lbl">{s.label}</span>
+                              <strong className="task-donut-val">{s.value} <small>({Math.round((s.value / total) * 100)}%)</small></strong>
+                            </div>
+                          ))}
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="task-chart-card">
-                  <div className="chart-card-header">
-                    <h4>Task Priority Breakdown</h4>
-                    <span className="chart-sub">Urgency distribution of workload</span>
+                  <div className="chart-card-header" style={{ textAlign: 'left' }}>
+                    <h4>Priority Breakdown</h4>
+                    <span className="chart-sub">Urgency of workload</span>
                   </div>
-                  <div className="chart-card-body">
-                    {PRIORITIES.map((pr) => {
-                      const count = reportStats.priorityBreakdown ? reportStats.priorityBreakdown[pr.value] || 0 : 0;
-                      const pct = reportStats.total > 0 ? Math.round((count / reportStats.total) * 100) : 0;
-                      return (
-                        <div key={pr.value} className="chart-dist-row">
-                          <div className="dist-row-label">
-                            <span className="dist-dot" style={{ backgroundColor: pr.color }}></span>
-                            <span className="dist-text">{pr.label}</span>
-                            <span className="dist-count">
-                              {count} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="dist-progress-track">
-                            <div
-                              className="dist-progress-fill"
-                              style={{ width: `${pct}%`, backgroundColor: pr.color }}
-                            ></div>
-                          </div>
+                  {(() => {
+                    const slices = PRIORITIES
+                      .map((pr) => ({
+                        label: pr.label,
+                        value: reportStats.priorityBreakdown ? reportStats.priorityBreakdown[pr.value] || 0 : 0,
+                        color: pr.color || '#64748b'
+                      }))
+                      .filter((s) => s.value > 0);
+                    const total = slices.reduce((sum, s) => sum + s.value, 0);
+                    const r = 56;
+                    const c = 2 * Math.PI * r;
+                    let offset = 0;
+
+                    if (total === 0) {
+                      return <div className="task-donut-empty">No task data for this period.</div>;
+                    }
+                    return (
+                      <div className="task-donut-layout">
+                        <svg viewBox="0 0 150 150" className="task-donut-svg">
+                          <circle cx="75" cy="75" r={r} fill="none" stroke="#f1f5f9" strokeWidth="22" />
+                          {slices.map((s) => {
+                            const frac = s.value / total;
+                            const dash = frac * c;
+                            const el = (
+                              <circle
+                                key={s.label}
+                                cx="75"
+                                cy="75"
+                                r={r}
+                                fill="none"
+                                stroke={s.color}
+                                strokeWidth="22"
+                                strokeDasharray={`${dash} ${c - dash}`}
+                                strokeDashoffset={-offset}
+                                transform="rotate(-90 75 75)"
+                              >
+                                <title>{`${s.label}: ${s.value} (${Math.round(frac * 100)}%)`}</title>
+                              </circle>
+                            );
+                            offset += dash;
+                            return el;
+                          })}
+                          <text x="75" y="71" textAnchor="middle" className="task-donut-big">{total}</text>
+                          <text x="75" y="88" textAnchor="middle" className="task-donut-small">Tasks</text>
+                        </svg>
+                        <div className="task-donut-legend">
+                          {slices.map((s) => (
+                            <div key={s.label} className="task-donut-legend-row">
+                              <span className="task-donut-dot" style={{ backgroundColor: s.color }} />
+                              <span className="task-donut-lbl">{s.label}</span>
+                              <strong className="task-donut-val">{s.value} <small>({Math.round((s.value / total) * 100)}%)</small></strong>
+                            </div>
+                          ))}
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="task-chart-card full-width">
-                  <div className="chart-card-header">
-                    <h4>Category-Wise Task Distribution</h4>
-                    <span className="chart-sub">Service and workflow areas generating tasks</span>
+                  <div className="chart-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <div>
+                      <h4>Category Performance</h4>
+                      <span className="chart-sub">Active categories ranked by task volume</span>
+                    </div>
+                    <span className="cat-active-badge">
+                      {taskCategories.filter((c) => (reportStats.categoryBreakdown?.[c] || 0) > 0).length} active of {taskCategories.length}
+                    </span>
                   </div>
-                  <div className="chart-card-body cat-dist-grid">
-                    {TASK_CATEGORIES.map((cat) => {
-                      const count = reportStats.categoryBreakdown ? reportStats.categoryBreakdown[cat] || 0 : 0;
-                      const pct = reportStats.total > 0 ? Math.round((count / reportStats.total) * 100) : 0;
-                      return (
-                        <div key={cat} className="cat-dist-item">
-                          <div className="cat-item-top">
-                            <span className="cat-name">{cat}</span>
-                            <span className="cat-num">{count}</span>
-                          </div>
-                          <div className="dist-progress-track">
-                            <div
-                              className="dist-progress-fill"
-                              style={{ width: `${pct}%`, backgroundColor: '#3b82f6' }}
-                            ></div>
-                          </div>
+
+                  {(() => {
+                    const palette = ['#2563eb', '#ea580c', '#10b981', '#7c3aed', '#0d9488', '#f59e0b', '#ec4899', '#0284c7'];
+                    const items = taskCategories.map((cat) => ({
+                      cat,
+                      count: reportStats.categoryBreakdown ? reportStats.categoryBreakdown[cat] || 0 : 0
+                    }));
+                    const active = items.filter((i) => i.count > 0).sort((a, b) => b.count - a.count);
+                    const empty = items.filter((i) => i.count === 0);
+                    const maxCount = active.length > 0 ? Math.max(...active.map((i) => i.count), 1) : 1;
+
+                    if (active.length === 0) {
+                      return <div className="task-donut-empty">No category activity yet for this period.</div>;
+                    }
+
+                    return (
+                      <div>
+                        <div className="cat-visual-bars">
+                          {active.map((item, idx) => {
+                            const pct = reportStats.total > 0 ? Math.round((item.count / reportStats.total) * 100) : 0;
+                            const heightPct = Math.max(18, Math.round((item.count / maxCount) * 100));
+                            const color = palette[idx % palette.length];
+                            return (
+                              <div key={item.cat} className="cat-vbar-col" title={`${item.cat}: ${item.count} task(s) (${pct}%)`}>
+                                <div className="cat-vbar-count" style={{ color }}>{item.count}</div>
+                                <div className="cat-vbar-track">
+                                  <div
+                                    className="cat-vbar-fill"
+                                    style={{
+                                      height: `${heightPct}%`,
+                                      background: `linear-gradient(180deg, ${color} 0%, ${color}cc 100%)`
+                                    }}
+                                  >
+                                    <span className="cat-vbar-pct">{pct}%</span>
+                                  </div>
+                                </div>
+                                <div className="cat-vbar-label">{item.cat}</div>
+                              </div>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
-                  </div>
+
+                        {empty.length > 0 && (
+                          <div className="cat-idle-strip">
+                            <span className="cat-idle-title">No tasks yet:</span>
+                            {empty.map((item) => (
+                              <span key={item.cat} className="cat-idle-pill">{item.cat}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -2044,7 +2402,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
       {/* =================================================================== */}
       {/* 4. ADD / EDIT TASK MODAL */}
       {/* =================================================================== */}
-      {isAddEditModalOpen && (
+      {isAddEditModalOpen && isActiveTab && typeof document !== 'undefined' && createPortal(
         <div className="task-modal-backdrop" onClick={() => setIsAddEditModalOpen(false)}>
           <div className="task-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="task-modal-header">
@@ -2063,320 +2421,536 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveTask} className="task-modal-form">
-              <div className="task-form-grid">
-                <div className="task-form-group full-width">
-                  <label className="required-label">Task Title</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Verify Customer Aadhaar Documents for New Application"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className={`task-input ${formErrors.title ? 'is-invalid' : ''}`}
-                  />
-                  {formErrors.title && <span className="field-err">{formErrors.title}</span>}
-                </div>
-
-                <div className="task-form-group full-width">
-                  <label>Task Description</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Detailed instructions or context for this assignment..."
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="task-textarea"
-                  ></textarea>
-                </div>
-
-                <div className="task-form-group">
-                  <label>Category</label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="task-select"
-                  >
-                    {TASK_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="task-form-group">
-                  <label>Priority</label>
-                  <select
-                    value={formData.priority}
-                    onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                    className="task-select"
-                  >
-                    {PRIORITIES.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="task-form-group">
-                  <label className="required-label">Start Date</label>
-                  <input
-                    type="date"
-                    value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className={`task-input ${formErrors.startDate ? 'is-invalid' : ''}`}
-                  />
-                  {formErrors.startDate && <span className="field-err">{formErrors.startDate}</span>}
-                </div>
-
-                <div className="task-form-group">
-                  <label>Start Time (Optional)</label>
-                  <input
-                    type="time"
-                    value={formData.startTime}
-                    onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                    className="task-input"
-                  />
-                </div>
-
-                <div className="task-form-group">
-                  <label className="required-label">Due Date (Deadline)</label>
-                  <input
-                    type="date"
-                    value={formData.dueDate}
-                    onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
-                    className={`task-input ${formErrors.dueDate ? 'is-invalid' : ''}`}
-                  />
-                  {formErrors.dueDate && <span className="field-err">{formErrors.dueDate}</span>}
-                </div>
-
-                <div className="task-form-group">
-                  <label>Due Time (Optional)</label>
-                  <input
-                    type="time"
-                    value={formData.dueTime}
-                    onChange={(e) => setFormData({ ...formData, dueTime: e.target.value })}
-                    className="task-input"
-                  />
-                </div>
-
-                <div className="task-form-group full-width assignment-box">
-                  <label className="assignment-label">
-                    Assignment <span className="text-orange">*</span>
-                    <span className="assignment-subtext">
-                      {isEmployee
-                        ? 'Assign this task to the shop owner, yourself, or a team member'
-                        : 'Assign to yourself or delegate to your shop employees'}
-                    </span>
-                  </label>
-                  <div className="assignment-radio-group">
-                    {isEmployee ? (
-                      <>
-                        <label className="assignment-radio">
-                          <input
-                            type="radio"
-                            name="assignmentType"
-                            value="retailer"
-                            checked={formData.assignmentType === 'retailer'}
-                            onChange={() =>
-                              setFormData({
-                                ...formData,
-                                assignmentType: 'retailer',
-                                assignedEmployeeUids: []
-                              })
-                            }
-                          />
-                          <span>🏬 Assign to Retailer ({activeRetailerId})</span>
-                        </label>
-                        <label className="assignment-radio">
-                          <input
-                            type="radio"
-                            name="assignmentType"
-                            value="myself"
-                            checked={
-                              formData.assignmentType === 'myself' ||
-                              (formData.assignmentType === 'employee' &&
-                                formData.assignedEmployeeUids.length === 1 &&
-                                formData.assignedEmployeeUids[0] === currentEmployeeUid)
-                            }
-                            onChange={() =>
-                              setFormData({
-                                ...formData,
-                                assignmentType: 'myself',
-                                assignedEmployeeUids: currentEmployeeUid ? [currentEmployeeUid] : []
-                              })
-                            }
-                          />
-                          <span>👤 Assign to Myself ({currentEmployeeName})</span>
-                        </label>
-                        <label className="assignment-radio">
-                          <input
-                            type="radio"
-                            name="assignmentType"
-                            value="employee"
-                            checked={
-                              formData.assignmentType === 'employee' &&
-                              !(
-                                formData.assignedEmployeeUids.length === 1 &&
-                                formData.assignedEmployeeUids[0] === currentEmployeeUid
-                              )
-                            }
-                            onChange={() =>
-                              setFormData({
-                                ...formData,
-                                assignmentType: 'employee',
-                                assignedEmployeeUids: []
-                              })
-                            }
-                          />
-                          <span>👥 Assign to Other Employee(s)</span>
-                        </label>
-                      </>
-                    ) : (
-                      <>
-                        <label className="assignment-radio">
-                          <input
-                            type="radio"
-                            name="assignmentType"
-                            value="myself"
-                            checked={formData.assignmentType === 'myself'}
-                            onChange={() =>
-                              setFormData({
-                                ...formData,
-                                assignmentType: 'myself',
-                                assignedEmployeeUids: []
-                              })
-                            }
-                          />
-                          <span>👤 Assign to Myself (Retailer)</span>
-                        </label>
-                        <label className="assignment-radio">
-                          <input
-                            type="radio"
-                            name="assignmentType"
-                            value="employee"
-                            checked={formData.assignmentType === 'employee'}
-                            onChange={() =>
-                              setFormData({
-                                ...formData,
-                                assignmentType: 'employee'
-                              })
-                            }
-                          />
-                          <span>👥 Assign to Employee(s)</span>
-                        </label>
-                      </>
-                    )}
+            <form onSubmit={handleSaveTask} className="tm-form-wrap">
+              <div className="tm-scroll-body">
+                {/* Section 1: Task Info */}
+                <div className="tm-section">
+                  <div className="tm-field">
+                    <label className="tm-label required-label">Task Title</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Verify Customer Aadhaar Documents"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      className={`task-input tm-input tm-title-input ${formErrors.title ? 'is-invalid' : ''}`}
+                    />
+                    {formErrors.title && <span className="field-err">{formErrors.title}</span>}
                   </div>
 
-                  {isEmployee && formData.assignmentType === 'retailer' && (
-                    <div className="assignment-selected-pill">
-                      <span>🏬 Assigned To:</span>
-                      <strong>Retailer / Shop Owner ({activeRetailerId})</strong>
+                  <div className="tm-field">
+                    <label className="tm-label">Description</label>
+                    <textarea
+                      rows={2}
+                      placeholder="Short instructions or context (optional)..."
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      className="task-textarea tm-textarea"
+                    ></textarea>
+                  </div>
+
+                  <div className="tm-grid-2">
+                    <div className="tm-field">
+                      <label className="tm-label">Category / Work Type</label>
+                      <select
+                        value={formData.category}
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          if (val === '__CREATE_NEW_CAT__') {
+                            const { value: newCat } = await Swal.fire({
+                              title: 'Create New Category',
+                              input: 'text',
+                              inputPlaceholder: 'e.g. Driving License',
+                              showCancelButton: true,
+                              confirmButtonColor: '#ea580c',
+                              confirmButtonText: 'Add Category',
+                              inputValidator: (v) => (!v || !v.trim() ? 'Enter a category name' : null)
+                            });
+                            if (newCat && newCat.trim()) {
+                              const clean = newCat.trim();
+                              const nextCats = taskCategories.includes(clean) ? taskCategories : [...taskCategories, clean];
+                              await saveTaskConfig(nextCats, taskStatuses, dynamicFieldsByCategory);
+                              setFormData((prev) => ({ ...prev, category: clean, dynamicFields: {} }));
+                            }
+                            return;
+                          }
+                          setFormData({ ...formData, category: val, dynamicFields: {} });
+                        }}
+                        className="task-select tm-input"
+                      >
+                        {taskCategories.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                        <option value="__CREATE_NEW_CAT__">＋ Create New Category...</option>
+                      </select>
+                    </div>
+
+                    <div className="tm-field">
+                      <label className="tm-label">Work Status</label>
+                      <select
+                        value={formData.workStatus || 'Not Started'}
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          if (val === '__CREATE_NEW_STATUS__') {
+                            const { value: newSt } = await Swal.fire({
+                              title: 'Create New Status',
+                              input: 'text',
+                              inputPlaceholder: 'e.g. Sent to Courier',
+                              showCancelButton: true,
+                              confirmButtonColor: '#ea580c',
+                              confirmButtonText: 'Add Status',
+                              inputValidator: (v) => (!v || !v.trim() ? 'Enter a status name' : null)
+                            });
+                            if (newSt && newSt.trim()) {
+                              const clean = newSt.trim();
+                              const exists = taskStatuses.some((s) => s.value.toLowerCase() === clean.toLowerCase());
+                              const nextStatuses = exists
+                                ? taskStatuses
+                                : [...taskStatuses, { value: clean, label: clean, color: '#7c3aed', bg: '#f5f3ff', icon: '📌' }];
+                              await saveTaskConfig(taskCategories, nextStatuses, dynamicFieldsByCategory);
+                              setFormData((prev) => ({ ...prev, workStatus: clean }));
+                            }
+                            return;
+                          }
+                          setFormData({ ...formData, workStatus: val });
+                        }}
+                        className="task-select tm-input"
+                      >
+                        {taskStatuses.map((st) => (
+                          <option key={st.value} value={st.value}>
+                            {st.icon} {st.label}
+                          </option>
+                        ))}
+                        <option value="__CREATE_NEW_STATUS__">＋ Create New Status...</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="tm-grid-2">
+                    <div className="tm-field">
+                      <label className="tm-label">Priority</label>
+                      <select
+                        value={formData.priority}
+                        onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
+                        className="task-select tm-input"
+                      >
+                        {PRIORITIES.map((p) => (
+                          <option key={p.value} value={p.value}>
+                            {p.value === 'Urgent' ? '🔴 ' : p.value === 'High' ? '🟠 ' : p.value === 'Medium' ? '🔵 ' : '⚪ '}
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="tm-field">
+                      <label className="tm-label">Operated By</label>
+                      <select
+                        value={formData.operatedByUid || ''}
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          if (val === '__CREATE_OPERATOR__') {
+                            const { value: formVals } = await Swal.fire({
+                              title: 'Add New Staff / Operator',
+                              html: `
+                                <div style="text-align:left; font-size:13px;">
+                                  <label style="display:block; margin-bottom:4px; font-weight:700;">Full Name *</label>
+                                  <input id="q-emp-name" type="text" class="swal2-input" style="margin:0 0 10px 0; width:100%;" placeholder="Staff full name" />
+                                  <label style="display:block; margin-bottom:4px; font-weight:700;">Mobile Number (10 digits) *</label>
+                                  <input id="q-emp-mob" type="tel" maxlength="10" class="swal2-input" style="margin:0 0 10px 0; width:100%;" placeholder="10-digit mobile" />
+                                  <label style="display:block; margin-bottom:4px; font-weight:700;">Designation (optional)</label>
+                                  <input id="q-emp-role" type="text" class="swal2-input" style="margin:0; width:100%;" placeholder="e.g. Operator" />
+                                </div>
+                              `,
+                              showCancelButton: true,
+                              confirmButtonColor: '#ea580c',
+                              confirmButtonText: 'Add Staff',
+                              preConfirm: () => {
+                                const name = document.getElementById('q-emp-name').value.trim();
+                                const mob = document.getElementById('q-emp-mob').value.replace(/\D/g, '');
+                                if (!name) {
+                                  Swal.showValidationMessage('Enter staff name');
+                                  return false;
+                                }
+                                if (mob.length !== 10) {
+                                  Swal.showValidationMessage('Enter a valid 10-digit mobile number');
+                                  return false;
+                                }
+                                return {
+                                  fullName: name,
+                                  mobileNumber: mob,
+                                  designation: document.getElementById('q-emp-role').value.trim() || 'Operator'
+                                };
+                              }
+                            });
+                            if (formVals) {
+                              try {
+                                const empRes = await apiFetch('/api/crm/employees', {
+                                  method: 'POST',
+                                  headers: getRequestHeaders(),
+                                  body: JSON.stringify({
+                                    retailerId: activeRetailerId,
+                                    fullName: formVals.fullName,
+                                    mobileNumber: formVals.mobileNumber || '9999999999',
+                                    designation: formVals.designation,
+                                    status: 'Active'
+                                  })
+                                });
+                                const empData = await empRes.json();
+                                if (empRes.ok && empData.success && empData.employee) {
+                                  const newEmp = empData.employee;
+                                  setEmployees((prev) => [...prev, newEmp]);
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    operatedByUid: newEmp.employeeUid,
+                                    operatedByName: newEmp.fullName
+                                  }));
+                                  Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Added "${newEmp.fullName}"`, showConfirmButton: false, timer: 1200 });
+                                } else {
+                                  Swal.fire({ icon: 'error', title: 'Could not add staff', text: empData.message || 'Please check details.' });
+                                }
+                              } catch (err) {
+                                Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+                              }
+                            }
+                            return;
+                          }
+                          if (!val) {
+                            setFormData({ ...formData, operatedByUid: '', operatedByName: '' });
+                          } else if (val === activeRetailerId) {
+                            setFormData({ ...formData, operatedByUid: activeRetailerId, operatedByName: 'Retailer' });
+                          } else {
+                            const emp = employees.find(em => em.employeeUid === val);
+                            setFormData({ ...formData, operatedByUid: val, operatedByName: emp ? emp.fullName : val });
+                          }
+                        }}
+                        className="task-select tm-input"
+                      >
+                        <option value="">Select Operator...</option>
+                        <option value={activeRetailerId}>👑 Retailer (Owner)</option>
+                        {employees.map((emp) => (
+                          <option key={emp.employeeUid} value={emp.employeeUid}>
+                            👔 {emp.fullName} ({emp.employeeUid})
+                          </option>
+                        ))}
+                        {formData.operatedByUid &&
+                          formData.operatedByUid !== activeRetailerId &&
+                          !employees.some((emp) => emp.employeeUid === formData.operatedByUid) && (
+                            <option value={formData.operatedByUid}>
+                              👤 {formData.operatedByName || formData.operatedByUid} ({formData.operatedByUid} — inactive)
+                            </option>
+                          )}
+                        {!isEmployee && <option value="__CREATE_OPERATOR__">＋ Add New Staff / Operator...</option>}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category-specific details (soft inline band) */}
+                {Array.isArray(dynamicFieldsByCategory[formData.category]) &&
+                  dynamicFieldsByCategory[formData.category].length > 0 && (() => {
+                    const catFields = dynamicFieldsByCategory[formData.category];
+                    const gridCls = catFields.length === 2 ? 'tm-grid-2' : 'tm-grid-3';
+                    return (
+                      <div className="tm-tinted-band">
+                        <div className="tm-section-title">{formData.category} Details</div>
+                        <div className={gridCls}>
+                          {catFields.map((df) => (
+                            <div key={df.key} className="tm-field">
+                              <label className="tm-label">{df.label} {df.required ? '*' : ''}</label>
+                              <input
+                                type={df.type === 'date' ? 'date' : df.type === 'number' ? 'number' : 'text'}
+                                className="task-input tm-input"
+                                placeholder={df.placeholder || ''}
+                                required={Boolean(df.required)}
+                                value={(formData.dynamicFields && formData.dynamicFields[df.key]) || ''}
+                                onChange={(e) =>
+                                  setFormData({
+                                    ...formData,
+                                    dynamicFields: {
+                                      ...(formData.dynamicFields || {}),
+                                      [df.key]: e.target.value
+                                    }
+                                  })
+                                }
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                <div className="tm-divider" />
+
+                {/* Section 2: Schedule & Assignment */}
+                <div className="tm-section">
+                  <div className="tm-section-title">Schedule &amp; Assignment</div>
+
+                  <div className="tm-grid-3">
+                    <div className="tm-field">
+                      <label className="tm-label required-label">Start Date</label>
+                      <input
+                        type="date"
+                        value={formData.startDate}
+                        onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                        className={`task-input tm-input ${formErrors.startDate ? 'is-invalid' : ''}`}
+                      />
+                      {formErrors.startDate && <span className="field-err">{formErrors.startDate}</span>}
+                    </div>
+
+                    <div className="tm-field">
+                      <label className="tm-label required-label">Due Date</label>
+                      <input
+                        type="date"
+                        value={formData.dueDate}
+                        onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                        className={`task-input tm-input ${formErrors.dueDate ? 'is-invalid' : ''}`}
+                      />
+                      {formErrors.dueDate && <span className="field-err">{formErrors.dueDate}</span>}
+                    </div>
+
+                    <div className="tm-field">
+                      <label className="tm-label required-label">Assigned To</label>
+                      <select
+                        className={`task-select tm-input ${formErrors.assignedEmployeeUids ? 'is-invalid' : ''}`}
+                        value={
+                          formData.assignmentType === 'retailer'
+                            ? '__RETAILER__'
+                            : formData.assignmentType === 'myself'
+                              ? '__MYSELF__'
+                              : formData.assignedEmployeeUids.length === 1
+                                ? formData.assignedEmployeeUids[0]
+                                : '__MULTI__'
+                        }
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          if (val === '__CREATE_ASSIGNEE__') {
+                            const { value: formVals } = await Swal.fire({
+                              title: 'Add New Staff / Employee',
+                              html: `
+                                <div style="text-align:left; font-size:13px;">
+                                  <label style="display:block; margin-bottom:4px; font-weight:700;">Full Name *</label>
+                                  <input id="q-assign-name" type="text" class="swal2-input" style="margin:0 0 10px 0; width:100%;" placeholder="Staff full name" />
+                                  <label style="display:block; margin-bottom:4px; font-weight:700;">Mobile Number (10 digits) *</label>
+                                  <input id="q-assign-mob" type="tel" maxlength="10" class="swal2-input" style="margin:0 0 10px 0; width:100%;" placeholder="10-digit mobile" />
+                                  <label style="display:block; margin-bottom:4px; font-weight:700;">Designation (optional)</label>
+                                  <input id="q-assign-role" type="text" class="swal2-input" style="margin:0; width:100%;" placeholder="e.g. Operator" />
+                                </div>
+                              `,
+                              showCancelButton: true,
+                              confirmButtonColor: '#ea580c',
+                              confirmButtonText: 'Add Staff',
+                              preConfirm: () => {
+                                const name = document.getElementById('q-assign-name').value.trim();
+                                const mob = document.getElementById('q-assign-mob').value.replace(/\D/g, '');
+                                if (!name) {
+                                  Swal.showValidationMessage('Enter staff name');
+                                  return false;
+                                }
+                                if (mob.length !== 10) {
+                                  Swal.showValidationMessage('Enter a valid 10-digit mobile number');
+                                  return false;
+                                }
+                                return {
+                                  fullName: name,
+                                  mobileNumber: mob,
+                                  designation: document.getElementById('q-assign-role').value.trim() || 'Operator'
+                                };
+                              }
+                            });
+                            if (formVals) {
+                              try {
+                                const empRes = await apiFetch('/api/crm/employees', {
+                                  method: 'POST',
+                                  headers: getRequestHeaders(),
+                                  body: JSON.stringify({
+                                    retailerId: activeRetailerId,
+                                    fullName: formVals.fullName,
+                                    mobileNumber: formVals.mobileNumber || '9999999999',
+                                    designation: formVals.designation,
+                                    status: 'Active'
+                                  })
+                                });
+                                const empData = await empRes.json();
+                                if (empRes.ok && empData.success && empData.employee) {
+                                  const newEmp = empData.employee;
+                                  setEmployees((prev) => [...prev, newEmp]);
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    assignmentType: 'employee',
+                                    assignedEmployeeUids: [newEmp.employeeUid]
+                                  }));
+                                  Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Added & assigned "${newEmp.fullName}"`, showConfirmButton: false, timer: 1200 });
+                                } else {
+                                  Swal.fire({ icon: 'error', title: 'Could not add staff', text: empData.message || 'Please check details.' });
+                                }
+                              } catch (err) {
+                                Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+                              }
+                            }
+                            return;
+                          }
+                          if (val === '__RETAILER__') {
+                            setFormData({ ...formData, assignmentType: 'retailer', assignedEmployeeUids: [] });
+                          } else if (val === '__MYSELF__') {
+                            setFormData({
+                              ...formData,
+                              assignmentType: 'myself',
+                              assignedEmployeeUids: isEmployee && currentEmployeeUid ? [currentEmployeeUid] : []
+                            });
+                          } else if (val === '__MULTI__') {
+                            setFormData({ ...formData, assignmentType: 'employee' });
+                          } else {
+                            setFormData({ ...formData, assignmentType: 'employee', assignedEmployeeUids: [val] });
+                          }
+                        }}
+                      >
+                        {isEmployee ? (
+                          <>
+                            <option value="__RETAILER__">🏬 Retailer ({activeRetailerId})</option>
+                            <option value="__MYSELF__">👤 Myself ({currentEmployeeName})</option>
+                            {employees
+                              .filter((emp) => emp.employeeUid !== currentEmployeeUid)
+                              .map((emp) => (
+                                <option key={emp.employeeUid} value={emp.employeeUid}>
+                                  👔 {emp.fullName} ({emp.employeeUid})
+                                </option>
+                              ))}
+                            <option value="__MULTI__">👥 Multiple Staff Members...</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="__MYSELF__">👤 Myself (Retailer)</option>
+                            {employees.map((emp) => (
+                              <option key={emp.employeeUid} value={emp.employeeUid}>
+                                👔 {emp.fullName} ({emp.employeeUid})
+                              </option>
+                            ))}
+                            {employees.length > 1 && <option value="__MULTI__">👥 Multiple Staff Members...</option>}
+                            <option value="__CREATE_ASSIGNEE__">＋ Add New Staff / Employee...</option>
+                          </>
+                        )}
+                      </select>
+                      {formErrors.assignedEmployeeUids && (
+                        <span className="field-err">{formErrors.assignedEmployeeUids}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {formData.assignmentType === 'employee' && formData.assignedEmployeeUids.length !== 1 && employees.length > 0 && (
+                    <div className="employee-select-section" style={{ marginTop: '4px' }}>
+                      <label className="tm-label required-label">Select Staff Member(s)</label>
+                      {employees.length === 0 ? (
+                        <p className="no-emp-msg">
+                          No active employees found. Select &ldquo;＋ Add New Staff / Employee...&rdquo; from the dropdown above.
+                        </p>
+                      ) : (
+                        <div className="employee-checkbox-list">
+                          {employees.map((emp) => {
+                            const isChecked = formData.assignedEmployeeUids.includes(emp.employeeUid);
+                            const isCurrent = isEmployee && emp.employeeUid === currentEmployeeUid;
+                            return (
+                              <label
+                                key={emp.employeeUid}
+                                className={`emp-check-item ${isChecked ? 'checked' : ''}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setFormData({
+                                        ...formData,
+                                        assignedEmployeeUids: [...formData.assignedEmployeeUids, emp.employeeUid]
+                                      });
+                                    } else {
+                                      setFormData({
+                                        ...formData,
+                                        assignedEmployeeUids: formData.assignedEmployeeUids.filter((id) => id !== emp.employeeUid)
+                                      });
+                                    }
+                                  }}
+                                />
+                                <div className="emp-check-info">
+                                  <span className="emp-check-name">
+                                    {emp.fullName} {isCurrent ? '(You)' : ''}
+                                  </span>
+                                  <span className="emp-check-uid">
+                                    {emp.employeeUid} ({emp.designation || 'Staff'})
+                                  </span>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
+                </div>
 
-                  {isEmployee &&
-                    (formData.assignmentType === 'myself' ||
-                      (formData.assignmentType === 'employee' &&
-                        formData.assignedEmployeeUids.length === 1 &&
-                        formData.assignedEmployeeUids[0] === currentEmployeeUid)) && (
-                      <div className="assignment-selected-pill">
-                        <span>👤 Assigned To:</span>
-                        <strong>
-                          {currentEmployeeName} ({currentEmployeeUid || 'You'})
-                        </strong>
+                {/* Expandable Optional Fields */}
+                <button
+                  type="button"
+                  className="tm-more-link"
+                  onClick={() => setShowMoreTaskOptions((prev) => !prev)}
+                >
+                  <span>{showMoreTaskOptions ? '▾ Hide time, reminder & notes' : '＋ Add time, reminder & notes (optional)'}</span>
+                  {(formData.startTime || formData.dueTime || formData.reminderDateTime || formData.notes) && (
+                    <span className="tm-more-dot">Filled</span>
+                  )}
+                </button>
+
+                {showMoreTaskOptions && (
+                  <div className="tm-tinted-band">
+                    <div className="tm-grid-3">
+                      <div className="tm-field">
+                        <label className="tm-label">Start Time</label>
+                        <input
+                          type="time"
+                          value={formData.startTime}
+                          onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                          className="task-input tm-input"
+                        />
                       </div>
-                    )}
 
-                  {((!isEmployee && formData.assignmentType === 'employee') ||
-                    (isEmployee &&
-                      formData.assignmentType === 'employee' &&
-                      !(
-                        formData.assignedEmployeeUids.length === 1 &&
-                        formData.assignedEmployeeUids[0] === currentEmployeeUid
-                      ))) && (
-                      <div className="employee-select-section">
-                        <label className="required-label">Select Employee(s) to assign:</label>
-                        {employees.length === 0 ? (
-                          <p className="no-emp-msg">
-                            No active employees found under this shop.
-                          </p>
-                        ) : (
-                          <div className="employee-checkbox-list">
-                            {employees.map((emp) => {
-                              const isChecked = formData.assignedEmployeeUids.includes(emp.employeeUid);
-                              const isCurrent = isEmployee && emp.employeeUid === currentEmployeeUid;
-                              return (
-                                <label
-                                  key={emp.employeeUid}
-                                  className={`emp-check-item ${isChecked ? 'checked' : ''}`}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={(e) => {
-                                      if (e.target.checked) {
-                                        setFormData({
-                                          ...formData,
-                                          assignedEmployeeUids: [
-                                            ...formData.assignedEmployeeUids,
-                                            emp.employeeUid
-                                          ]
-                                        });
-                                      } else {
-                                        setFormData({
-                                          ...formData,
-                                          assignedEmployeeUids: formData.assignedEmployeeUids.filter(
-                                            (id) => id !== emp.employeeUid
-                                          )
-                                        });
-                                      }
-                                    }}
-                                  />
-                                  <div className="emp-check-info">
-                                    <span className="emp-check-name">
-                                      {emp.fullName} {isCurrent ? '(You)' : ''}
-                                    </span>
-                                    <span className="emp-check-uid">
-                                      {emp.employeeUid} ({emp.designation || 'Staff'})
-                                    </span>
-                                  </div>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        )}
-                        {formErrors.assignedEmployeeUids && (
-                          <span className="field-err">{formErrors.assignedEmployeeUids}</span>
-                        )}
+                      <div className="tm-field">
+                        <label className="tm-label">Due Time</label>
+                        <input
+                          type="time"
+                          value={formData.dueTime}
+                          onChange={(e) => setFormData({ ...formData, dueTime: e.target.value })}
+                          className="task-input tm-input"
+                        />
                       </div>
-                    )}
-                </div>
 
-                <div className="task-form-group">
-                  <label>Additional Notes / Checklist</label>
-                  <textarea
-                    rows={1}
-                    placeholder="Reference links, phone numbers, notes or document numbers..."
-                    value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    className="task-textarea"
-                  ></textarea>
-                </div>
+                      <div className="tm-field">
+                        <label className="tm-label">Reminder Alert</label>
+                        <input
+                          type="datetime-local"
+                          value={formData.reminderDateTime}
+                          onChange={(e) => setFormData({ ...formData, reminderDateTime: e.target.value })}
+                          className="task-input tm-input"
+                        />
+                      </div>
+                    </div>
 
-                <div className="task-form-group">
-                  <label>Reminder Alert (Optional)</label>
-                  <input
-                    type="datetime-local"
-                    value={formData.reminderDateTime}
-                    onChange={(e) => setFormData({ ...formData, reminderDateTime: e.target.value })}
-                    className="task-input"
-                  />
-                </div>
+                    <div className="tm-field" style={{ marginTop: '10px' }}>
+                      <label className="tm-label">Additional Notes / Checklist</label>
+                      <textarea
+                        rows={2}
+                        placeholder="Reference links, phone numbers, notes or document numbers..."
+                        value={formData.notes}
+                        onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                        className="task-textarea tm-textarea"
+                      ></textarea>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="task-modal-footer">
+              <div className="task-modal-footer tm-footer">
                 <button
                   type="button"
                   className="task-btn-secondary"
@@ -2386,7 +2960,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 </button>
                 <button
                   type="submit"
-                  className="task-btn-primary"
+                  className="task-btn-primary tm-save-btn"
                   disabled={savingTask}
                 >
                   {savingTask ? 'Saving Task...' : editingTask ? 'Update Task' : 'Save Task'}
@@ -2394,13 +2968,14 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* =================================================================== */}
       {/* 5. TASK DETAILS & STATUS UPDATER MODAL */}
       {/* =================================================================== */}
-      {viewingTask && (
+      {viewingTask && typeof document !== 'undefined' && createPortal(
         <div className="task-modal-backdrop" onClick={() => setViewingTask(null)}>
           <div className="task-modal-card detail-modal" onClick={(e) => e.stopPropagation()}>
             <div className="task-modal-header">
@@ -2487,6 +3062,34 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                 )}
               </div>
 
+              {(viewingTask.operatedByName || viewingTask.operatedByUid || (viewingTask.dynamicFields && Object.keys(viewingTask.dynamicFields).length > 0)) && (
+                <div className="detail-section" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px' }}>
+                  { (viewingTask.operatedByName || viewingTask.operatedByUid) && (
+                    <div style={{ marginBottom: '8px', fontSize: '13px' }}>
+                      <strong>Operated By:</strong>{' '}
+                      <span style={{ color: '#0f172a', fontWeight: 700 }}>
+                        {viewingTask.operatedByName || viewingTask.operatedByUid}
+                      </span>
+                    </div>
+                  )}
+                  {viewingTask.dynamicFields && Object.keys(viewingTask.dynamicFields).length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
+                      {Object.entries(viewingTask.dynamicFields)
+                        .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+                        .map(([k, v]) => {
+                          const def = (dynamicFieldsByCategory[viewingTask.category] || []).find(f => f.key === k);
+                          return (
+                            <div key={k} style={{ fontSize: '12.5px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '6px 10px' }}>
+                              <div style={{ color: '#64748b', fontSize: '11px', fontWeight: 700 }}>{def ? def.label : k}</div>
+                              <div style={{ color: '#0f172a', fontWeight: 700 }}>{String(v)}</div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="detail-section">
                 <h4 className="detail-section-title">Description</h4>
                 <div className="detail-text-box">
@@ -2538,7 +3141,7 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
                         onChange={(e) => setQuickStatus(e.target.value)}
                         className="task-select"
                       >
-                        {WORK_STATUSES.map((st) => (
+                        {taskStatuses.map((st) => (
                           <option key={st.value} value={st.value}>
                             {st.icon} {st.label}
                           </option>
@@ -2639,7 +3242,199 @@ export default function TaskManagementView({ user, onBack, userPermissions }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
+      )}
+
+      {/* =================================================================== */}
+      {/* 5. CUSTOMIZE CATEGORIES, STATUSES & PER-TYPE DYNAMIC FIELDS MODAL */}
+      {/* =================================================================== */}
+      {isConfigModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="task-modal-backdrop" onClick={() => setIsConfigModalOpen(false)}>
+          <div className="task-modal-card" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="task-modal-header">
+              <div className="modal-title-box">
+                <span className="modal-icon">⚙️</span>
+                <div>
+                  <h3>Customize Task Categories, Statuses &amp; Dynamic Fields</h3>
+                  <p>Changes sync automatically to filters, add/edit forms, and reports.</p>
+                </div>
+              </div>
+              <button className="task-modal-close-btn" onClick={() => setIsConfigModalOpen(false)}>✕</button>
+            </div>
+
+            <div className="task-modal-form" style={{ maxHeight: '72vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Categories */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px' }}>
+                <h4 style={{ margin: '0 0 8px', fontSize: '14px' }}>🗂️ Work Categories</h4>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                  <input
+                    type="text"
+                    className="task-input"
+                    placeholder="Add category (e.g. Driving License)"
+                    value={newCategoryInput}
+                    onChange={(e) => setNewCategoryInput(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="task-btn-primary"
+                    disabled={savingConfig}
+                    onClick={() => {
+                      const val = newCategoryInput.trim();
+                      if (!val) return;
+                      if (taskCategories.includes(val)) return;
+                      const next = [...taskCategories, val];
+                      setNewCategoryInput('');
+                      saveTaskConfig(next, taskStatuses, dynamicFieldsByCategory);
+                    }}
+                  >
+                    + Add
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {taskCategories.map((cat) => (
+                    <span key={cat} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', background: '#fff', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: 600 }}>
+                      {cat}
+                      <button
+                        type="button"
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444', fontWeight: 800, padding: 0 }}
+                        onClick={() => saveTaskConfig(taskCategories.filter(c => c !== cat), taskStatuses, dynamicFieldsByCategory)}
+                        title="Remove category"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Statuses */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px' }}>
+                <h4 style={{ margin: '0 0 8px', fontSize: '14px' }}>🏷️ Custom Statuses</h4>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    className="task-input"
+                    placeholder="Add status (e.g. Sent to Courier)"
+                    value={newStatusInput}
+                    onChange={(e) => setNewStatusInput(e.target.value)}
+                  />
+                  <input
+                    type="color"
+                    value={newStatusColor}
+                    onChange={(e) => setNewStatusColor(e.target.value)}
+                    style={{ width: '40px', height: '36px', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer' }}
+                  />
+                  <button
+                    type="button"
+                    className="task-btn-primary"
+                    disabled={savingConfig}
+                    onClick={() => {
+                      const val = newStatusInput.trim();
+                      if (!val) return;
+                      if (taskStatuses.some(s => s.value.toLowerCase() === val.toLowerCase())) return;
+                      const next = [...taskStatuses, { value: val, label: val, color: newStatusColor, bg: `${newStatusColor}18`, icon: '📌' }];
+                      setNewStatusInput('');
+                      saveTaskConfig(taskCategories, next, dynamicFieldsByCategory);
+                    }}
+                  >
+                    + Add
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {taskStatuses.map((st) => (
+                    <span key={st.value} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', background: st.bg || '#fff', border: `1px solid ${st.color || '#cbd5e1'}`, color: st.color || '#0f172a', fontSize: '12px', fontWeight: 700 }}>
+                      {st.icon} {st.label}
+                      {!['Not Started', 'Completed', 'Pending'].includes(st.value) && (
+                        <button
+                          type="button"
+                          style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444', fontWeight: 800, padding: 0 }}
+                          onClick={() => saveTaskConfig(taskCategories, taskStatuses.filter(s => s.value !== st.value), dynamicFieldsByCategory)}
+                          title="Remove status"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Per-Category Dynamic Fields */}
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px' }}>
+                <h4 style={{ margin: '0 0 8px', fontSize: '14px' }}>🧩 Per-Category Dynamic Fields (e.g., Acknowledgment No, DOB)</h4>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                  <select className="task-select" style={{ maxWidth: '180px' }} value={configTargetCategory} onChange={(e) => setConfigTargetCategory(e.target.value)}>
+                    {taskCategories.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <input
+                    type="text"
+                    className="task-input"
+                    style={{ flex: 1, minWidth: '140px' }}
+                    placeholder="Field label (e.g. Ack No)"
+                    value={newDynField.label}
+                    onChange={(e) => setNewDynField({ ...newDynField, label: e.target.value })}
+                  />
+                  <select className="task-select" style={{ maxWidth: '110px' }} value={newDynField.type} onChange={(e) => setNewDynField({ ...newDynField, type: e.target.value })}>
+                    <option value="text">Text</option>
+                    <option value="date">Date</option>
+                    <option value="number">Number</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="task-btn-primary"
+                    disabled={savingConfig}
+                    onClick={() => {
+                      const label = newDynField.label.trim();
+                      if (!label) return;
+                      const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                      const existing = Array.isArray(dynamicFieldsByCategory[configTargetCategory]) ? dynamicFieldsByCategory[configTargetCategory] : [];
+                      const nextMap = {
+                        ...dynamicFieldsByCategory,
+                        [configTargetCategory]: [...existing, { key, label, type: newDynField.type, placeholder: '', required: false }]
+                      };
+                      setNewDynField({ label: '', type: 'text', placeholder: '', required: false });
+                      saveTaskConfig(taskCategories, taskStatuses, nextMap);
+                    }}
+                  >
+                    + Add Field
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {(dynamicFieldsByCategory[configTargetCategory] || []).length === 0 ? (
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>No custom fields for {configTargetCategory} yet.</span>
+                  ) : (
+                    (dynamicFieldsByCategory[configTargetCategory] || []).map((df) => (
+                      <span key={df.key} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', background: '#fff', border: '1px solid #cbd5e1', fontSize: '12px' }}>
+                        <strong>{df.label}</strong> ({df.type})
+                        <button
+                          type="button"
+                          style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444', fontWeight: 800, padding: 0 }}
+                          onClick={() => {
+                            const nextMap = {
+                              ...dynamicFieldsByCategory,
+                              [configTargetCategory]: (dynamicFieldsByCategory[configTargetCategory] || []).filter(f => f.key !== df.key)
+                            };
+                            saveTaskConfig(taskCategories, taskStatuses, nextMap);
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="task-modal-footer">
+              <button type="button" className="task-btn-primary" onClick={() => setIsConfigModalOpen(false)}>
+                Done
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

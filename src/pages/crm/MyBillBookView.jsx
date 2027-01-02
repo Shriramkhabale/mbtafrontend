@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Swal from 'sweetalert2';
+import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
 import { API_URL, apiFetch } from '../../utils/apiClient';
 import { hasUserAccess, getStoredUserPermissions } from '../../utils/userPermissions';
+import BillingQuickEntryModal from './BillingQuickEntryModal';
+import BillInvoiceModal from './BillInvoiceModal';
+import { BillingCashBookTab, BillingSettingsTab } from './BillingCashBookTab';
 import './MyBillBookView.css';
 
 const MONTHS_LIST = [
@@ -20,7 +25,7 @@ const MONTHS_LIST = [
   { value: '12', label: 'December' }
 ];
 
-export default function MyBillBookView({ user, onBack, userPermissions }) {
+export default function MyBillBookView({ user, onBack, userPermissions, quickOpenTrigger = 0, isActiveTab = true }) {
   const effectivePermissions = useMemo(() => {
     return userPermissions || getStoredUserPermissions();
   }, [userPermissions]);
@@ -30,7 +35,53 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
   }, [effectivePermissions]);
 
   // Navigation sub-tab
-  const [activeTab, setActiveTab] = useState('transactions'); // 'transactions' | 'profit_loss' | 'customers' | 'bills' | 'monthly'
+  const [activeTab, setActiveTab] = useState('cashbook'); // 'cashbook' | 'transactions' | 'profit_loss' | 'customers' | 'bills' | 'monthly' | 'settings'
+
+  // Balance Privacy / Blur Toggle (protects sensitive balances from walk-in customers)
+  const [blurBalances, setBlurBalances] = useState(() => {
+    try {
+      return localStorage.getItem('crm_billing_blur_balances') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleBlurBalances = () => {
+    setBlurBalances((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('crm_billing_blur_balances', String(next));
+      } catch (_) {}
+      return next;
+    });
+  };
+
+  const blurCls = blurBalances ? 'crm-blur-value' : '';
+
+  // Enhanced Billing / Cash Book State
+  const [showFastEntry, setShowFastEntry] = useState(false);
+  const [fastEntryMode, setFastEntryMode] = useState('in'); // 'in' | 'out'
+
+  // Directly open the Fast Entry modal when launched from CRM Quick Shortcut tab (preserves open draft)
+  useEffect(() => {
+    if (quickOpenTrigger > 0 && !showFastEntry) {
+      setFastEntryMode('');
+      setShowFastEntry(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickOpenTrigger]);
+  const [cbFilterMode, setCbFilterMode] = useState('day'); // 'day' | 'month' | 'custom'
+  const [cbDate, setCbDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [cbMonth, setCbMonth] = useState(() => new Date().getMonth() + 1);
+  const [cbYear, setCbYear] = useState(() => new Date().getFullYear());
+  const [cbCustomStart, setCbCustomStart] = useState(() => new Date().toISOString().split('T')[0]);
+  const [cbCustomEnd, setCbCustomEnd] = useState(() => new Date().toISOString().split('T')[0]);
+  const [cashbookData, setCashbookData] = useState(null);
+  const [loadingCashbook, setLoadingCashbook] = useState(true);
+  const [billingConfig, setBillingConfig] = useState(null);
+  const [billingCategories, setBillingCategories] = useState([]);
+  const [rateChart, setRateChart] = useState([]);
+  const [billingOperators, setBillingOperators] = useState([]);
 
   // Resolve canonical Retailer ID
   const activeRetailerId = useMemo(() => {
@@ -72,26 +123,16 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
   const [loadingFinancial, setLoadingFinancial] = useState(true);
   const [selectedTxnModal, setSelectedTxnModal] = useState(null);
 
-  // Profit & Loss State (Pie Chart, Day/Month Wise)
+  // Profit & Loss State (synced to shared Cash Book period filter: Day / Monthly / Custom)
   const [profitLossData, setProfitLossData] = useState(null);
-  const [plMode, setPlMode] = useState('day'); // 'day' | 'month'
-  const [plDate, setPlDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [plYear, setPlYear] = useState(() => new Date().getFullYear());
-  const [plMonth, setPlMonth] = useState(() => new Date().getMonth() + 1);
   const [loadingPL, setLoadingPL] = useState(false);
 
-  // Summary State
-  const [summary, setSummary] = useState({
-    totalRevenue: 0,
-    thisMonthRevenue: 0,
-    thisMonthBills: 0,
-    totalCustomers: 0,
-    totalBills: 0,
-    currentMonthName: 'Current Month',
-    currentYear: new Date().getFullYear()
-  });
+  // Expenses Tab Search & Category Filter
+  const [expenseSearch, setExpenseSearch] = useState('');
+  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('ALL');
+
+  // Summary State (monthlyAnalysis used by Monthly tab)
   const [monthlyAnalysis, setMonthlyAnalysis] = useState([]);
-  const [loadingSummary, setLoadingSummary] = useState(true);
 
   // Customer-wise State
   const [customers, setCustomers] = useState([]);
@@ -116,21 +157,19 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
   // PDF Preview Modal
   const [previewPdfUrl, setPreviewPdfUrl] = useState(null);
   const [previewBillNumber, setPreviewBillNumber] = useState('');
+  // Non-GST Printable Bill Book Modal
+  const [invoiceModalEntry, setInvoiceModalEntry] = useState(null);
 
   // 1. Fetch Summary & Monthly Trend
   const fetchSummary = useCallback(async () => {
     try {
-      setLoadingSummary(true);
       const res = await apiFetch('/api/crm/billbook/summary');
       const data = await res.json();
       if (data.success) {
-        setSummary(data.summary || {});
         setMonthlyAnalysis(data.monthlyAnalysis || []);
       }
     } catch (err) {
       console.error('Error fetching billbook summary:', err);
-    } finally {
-      setLoadingSummary(false);
     }
   }, []);
 
@@ -138,10 +177,15 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
   const fetchCustomers = useCallback(async () => {
     try {
       setLoadingCustomers(true);
-      const query = new URLSearchParams();
+      const query = new URLSearchParams({ retailerId: activeRetailerId });
       if (customerSearch.trim()) query.append('search', customerSearch.trim());
 
-      const res = await apiFetch(`/api/crm/billbook/customers?${query.toString()}`);
+      const res = await apiFetch(`/api/crm/billbook/customers?${query.toString()}`, {
+        headers: {
+          'x-retailer-id': activeRetailerId,
+          'x-user-id': activeRetailerId
+        }
+      });
       const data = await res.json();
       if (data.success) {
         setCustomers(data.customers || []);
@@ -151,20 +195,25 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     } finally {
       setLoadingCustomers(false);
     }
-  }, [customerSearch]);
+  }, [activeRetailerId, customerSearch]);
 
   // 3. Fetch All Bills
   const fetchBills = useCallback(async () => {
     try {
       setLoadingBills(true);
-      const query = new URLSearchParams();
+      const query = new URLSearchParams({ retailerId: activeRetailerId });
       if (billSearch.trim()) query.append('search', billSearch.trim());
       if (filterYear !== 'ALL') query.append('year', filterYear);
       if (filterMonth !== 'ALL') query.append('month', filterMonth);
       if (filterStartDate) query.append('startDate', filterStartDate);
       if (filterEndDate) query.append('endDate', filterEndDate);
 
-      const res = await apiFetch(`/api/crm/billbook/bills?${query.toString()}`);
+      const res = await apiFetch(`/api/crm/billbook/bills?${query.toString()}`, {
+        headers: {
+          'x-retailer-id': activeRetailerId,
+          'x-user-id': activeRetailerId
+        }
+      });
       const data = await res.json();
       if (data.success) {
         setBills(data.bills || []);
@@ -174,7 +223,7 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     } finally {
       setLoadingBills(false);
     }
-  }, [billSearch, filterYear, filterMonth, filterStartDate, filterEndDate]);
+  }, [activeRetailerId, billSearch, filterYear, filterMonth, filterStartDate, filterEndDate]);
 
   // 4. Fetch Financial Transactions (16 Required Columns)
   const fetchFinancialTransactions = useCallback(async () => {
@@ -204,17 +253,22 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     }
   }, [activeRetailerId, financialStatus, financialSearch, financialStartDate, financialEndDate]);
 
-  // 5. Fetch Profit & Loss Data (Day-Wise & Month-Wise)
+  // 5. Fetch Profit & Loss Data (Synced to shared period filter)
   const fetchProfitLoss = useCallback(async () => {
     try {
       setLoadingPL(true);
+      const effectiveMode = cbFilterMode === 'month' ? 'month' : 'day';
       const params = new URLSearchParams({
         retailerId: activeRetailerId,
-        mode: plMode,
-        date: plDate,
-        year: String(plYear),
-        month: String(plMonth)
+        mode: effectiveMode,
+        date: cbFilterMode === 'custom' ? (cbCustomStart || cbDate) : cbDate,
+        year: String(cbYear),
+        month: String(cbMonth)
       });
+      if (cbFilterMode === 'custom') {
+        if (cbCustomStart) params.append('startDate', cbCustomStart);
+        if (cbCustomEnd) params.append('endDate', cbCustomEnd);
+      }
 
       const res = await apiFetch(`/api/crm/billbook/profit-loss?${params.toString()}`, {
         headers: {
@@ -231,7 +285,59 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     } finally {
       setLoadingPL(false);
     }
-  }, [activeRetailerId, plMode, plDate, plYear, plMonth]);
+  }, [activeRetailerId, cbFilterMode, cbDate, cbYear, cbMonth, cbCustomStart, cbCustomEnd]);
+
+  // 6. Fetch Cash Book, Multi-Bank/Wallet Balances & Today's KPIs
+  const fetchCashbook = useCallback(async () => {
+    try {
+      setLoadingCashbook(true);
+      const params = new URLSearchParams({
+        retailerId: activeRetailerId,
+        mode: cbFilterMode,
+        date: cbDate,
+        month: String(cbMonth),
+        year: String(cbYear)
+      });
+      if (cbFilterMode === 'custom') {
+        if (cbCustomStart) params.append('startDate', cbCustomStart);
+        if (cbCustomEnd) params.append('endDate', cbCustomEnd);
+      }
+      const res = await apiFetch(`/api/crm/billing/cashbook?${params.toString()}`, {
+        headers: {
+          'x-retailer-id': activeRetailerId,
+          'x-user-id': activeRetailerId
+        }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCashbookData(data);
+      }
+    } catch (err) {
+      console.error('Error fetching cashbook:', err);
+    } finally {
+      setLoadingCashbook(false);
+    }
+  }, [activeRetailerId, cbFilterMode, cbDate, cbMonth, cbYear, cbCustomStart, cbCustomEnd]);
+
+  // 7. Fetch Billing Config, Dynamic Categories & Read-only Rate Chart
+  const fetchBillingMeta = useCallback(async () => {
+    try {
+      const hdrs = { 'x-retailer-id': activeRetailerId, 'x-user-id': activeRetailerId };
+      const [cfgRes, catRes, rateRes, opRes] = await Promise.all([
+        apiFetch('/api/crm/billing/config', { headers: hdrs }),
+        apiFetch('/api/crm/billing/categories', { headers: hdrs }),
+        apiFetch('/api/crm/billing/rate-chart', { headers: hdrs }),
+        apiFetch('/api/crm/billing/operators', { headers: hdrs })
+      ]);
+      const [cfgData, catData, rateData, opData] = await Promise.all([cfgRes.json(), catRes.json(), rateRes.json(), opRes.json()]);
+      if (cfgData.success) setBillingConfig(cfgData.config);
+      if (catData.success) setBillingCategories(catData.categories || []);
+      if (rateData.success) setRateChart(rateData.rateChart || []);
+      if (opData.success) setBillingOperators(opData.operators || []);
+    } catch (err) {
+      console.error('Error fetching billing meta:', err);
+    }
+  }, [activeRetailerId]);
 
   // Initial Load
   useEffect(() => {
@@ -254,6 +360,54 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     fetchProfitLoss();
   }, [fetchProfitLoss]);
 
+  useEffect(() => {
+    fetchCashbook();
+  }, [fetchCashbook]);
+
+  useEffect(() => {
+    fetchBillingMeta();
+  }, [fetchBillingMeta]);
+
+  // Edit Opening Cash Balance modal
+  const handleEditOpeningBalance = async () => {
+    const currentVal = Number(cashbookData?.cashDrawer?.openingCashBalance ?? billingConfig?.openingCashBalance ?? 0);
+    const { value } = await Swal.fire({
+      title: 'Set Opening Cash Balance',
+      text: 'Set the starting cash balance for your shop drawer.',
+      input: 'number',
+      inputValue: currentVal,
+      inputAttributes: { min: '0', step: '0.01' },
+      showCancelButton: true,
+      confirmButtonColor: '#ea580c',
+      confirmButtonText: 'Save Opening Balance',
+      inputValidator: (v) => {
+        if (v === '' || Number.isNaN(Number(v))) return 'Enter a valid amount';
+        if (Number(v) < 0) return 'Opening balance cannot be negative';
+        return null;
+      }
+    });
+    if (value === undefined) return;
+    try {
+      const res = await apiFetch('/api/crm/billing/config', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-retailer-id': activeRetailerId,
+          'x-user-id': activeRetailerId
+        },
+        body: JSON.stringify({ openingCashBalance: Number(value) })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setBillingConfig(data.config);
+        await fetchCashbook();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Opening balance updated!', showConfirmButton: false, timer: 1300 });
+      }
+    } catch (err) {
+      Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+    }
+  };
+
   // Refresh All Data
   const handleRefreshAll = async () => {
     await Promise.all([
@@ -261,7 +415,9 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
       fetchCustomers(),
       fetchBills(),
       fetchFinancialTransactions(),
-      fetchProfitLoss()
+      fetchProfitLoss(),
+      fetchCashbook(),
+      fetchBillingMeta()
     ]);
     Swal.fire({
       toast: true,
@@ -278,7 +434,12 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     setSelectedCustomerUid(customerUid);
     setLoadingDetail(true);
     try {
-      const res = await apiFetch(`/api/crm/billbook/customers/${customerUid}`);
+      const res = await apiFetch(`/api/crm/billbook/customers/${customerUid}?retailerId=${encodeURIComponent(activeRetailerId)}`, {
+        headers: {
+          'x-retailer-id': activeRetailerId,
+          'x-user-id': activeRetailerId
+        }
+      });
       const data = await res.json();
       if (data.success) {
         setCustomerDetail(data.customer);
@@ -403,6 +564,164 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
     setFilterEndDate('');
   };
 
+  // Single deduplicated Expenses list (merges CrmQuickEntry cash-out + legacy BusinessExpense)
+  const unifiedExpenses = useMemo(() => {
+    const quickOut = (cashbookData?.entries || [])
+      .filter((e) => e.direction === 'out')
+      .map((e) => ({
+        key: `q_${e._id}`,
+        id: e.entryId,
+        date: e.entryDate,
+        category: e.categoryName || 'Shop Expense',
+        title: e.workName || e.categoryName || 'Expense',
+        operatedBy: e.operatedByName || e.createdByName || 'Retailer',
+        account: e.accountName || e.paymentMode || 'Cash Drawer',
+        amount: Number(e.totalAmount || e.amountCharged || 0),
+        remarks: e.remarks || '',
+        canDelete: true,
+        rawId: e._id
+      }));
+
+    const seenQuickIds = new Set(quickOut.map((r) => String(r.id || '')));
+
+    const legacyOut = (profitLossData?.expensesBreakdown?.items || [])
+      .filter((it) => {
+        const titleStr = String(it.title || '');
+        if (titleStr.includes('QENT-')) return false;
+        if (it.id && seenQuickIds.has(String(it.id))) return false;
+        return true;
+      })
+      .map((it, idx) => ({
+        key: `leg_${it._id || idx}`,
+        id: it.id || `EXP-${idx + 1}`,
+        date: it.date,
+        category: it.category || 'Shop Expense',
+        title: it.title || it.category || 'Business Expense',
+        operatedBy: it.createdByName || 'Retailer',
+        account: it.paymentMode || 'Cash',
+        amount: Number(it.amount || 0),
+        remarks: it.remarks || '',
+        canDelete: false,
+        rawId: null
+      }));
+
+    return [...quickOut, ...legacyOut].sort((a, b) => new Date(b.date) - new Date(a.date));
+  }, [cashbookData, profitLossData]);
+
+  const expenseCategoriesList = useMemo(() => {
+    const set = new Set(unifiedExpenses.map((e) => e.category).filter(Boolean));
+    return Array.from(set).sort();
+  }, [unifiedExpenses]);
+
+  const filteredExpenses = useMemo(() => {
+    return unifiedExpenses.filter((row) => {
+      if (expenseCategoryFilter !== 'ALL' && row.category !== expenseCategoryFilter) return false;
+      if (!expenseSearch.trim()) return true;
+      const q = expenseSearch.trim().toLowerCase();
+      return (
+        (row.id || '').toLowerCase().includes(q) ||
+        (row.title || '').toLowerCase().includes(q) ||
+        (row.category || '').toLowerCase().includes(q) ||
+        (row.account || '').toLowerCase().includes(q) ||
+        (row.operatedBy || '').toLowerCase().includes(q)
+      );
+    });
+  }, [unifiedExpenses, expenseCategoryFilter, expenseSearch]);
+
+  const handleExportExpensesExcel = () => {
+    if (filteredExpenses.length === 0) {
+      Swal.fire({ icon: 'info', title: 'No expenses to export', text: 'Adjust your filters or add an expense first.' });
+      return;
+    }
+    const rows = filteredExpenses.map((r) => ({
+      ID: r.id,
+      Date: formatDate(r.date),
+      Category: r.category,
+      'Expense Details': r.title,
+      'Operated By': r.operatedBy,
+      'Paid From': r.account,
+      'Amount (₹)': r.amount,
+      Remarks: r.remarks || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{ wch: 15 }, { wch: 13 }, { wch: 16 }, { wch: 26 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 24 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Expenses');
+    XLSX.writeFile(wb, `MBMitra_Expenses_${cbDate}.xlsx`);
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Exported ${rows.length} expense(s)`, showConfirmButton: false, timer: 1300 });
+  };
+
+  const handleExportExpensesPdf = () => {
+    if (filteredExpenses.length === 0) {
+      Swal.fire({ icon: 'info', title: 'No expenses to export', text: 'Adjust your filters or add an expense first.' });
+      return;
+    }
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+    const pageH = doc.internal.pageSize.getHeight();
+    const margin = 32;
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('MB Mitra One — Shop Expenses Report', margin, 40);
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(80, 90, 105);
+    doc.text(`Period: ${cashbookData?.periodLabel || cbDate}  |  Records: ${filteredExpenses.length}  |  Generated: ${new Date().toLocaleString('en-IN')}`, margin, 56);
+
+    const cols = [
+      { label: 'ID', w: 78 },
+      { label: 'Date', w: 66 },
+      { label: 'Category', w: 86 },
+      { label: 'Details', w: 145 },
+      { label: 'Account', w: 82 },
+      { label: 'Amount', w: 72, align: 'right' }
+    ];
+    let y = 76;
+    const rowH = 19;
+    const drawHead = () => {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(margin, y, cols.reduce((s, c) => s + c.w, 0), rowH + 2, 'F');
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(255, 255, 255);
+      let x = margin;
+      cols.forEach((c) => {
+        doc.text(c.label, c.align === 'right' ? x + c.w - 4 : x + 4, y + 13, c.align === 'right' ? { align: 'right' } : undefined);
+        x += c.w;
+      });
+      y += rowH + 2;
+    };
+    drawHead();
+    let total = 0;
+    filteredExpenses.forEach((r, idx) => {
+      if (y + rowH > pageH - 44) {
+        doc.addPage();
+        y = 36;
+        drawHead();
+      }
+      if (idx % 2 === 1) {
+        doc.setFillColor(248, 250, 252);
+        doc.rect(margin, y, cols.reduce((s, c) => s + c.w, 0), rowH, 'F');
+      }
+      total += r.amount;
+      const vals = [r.id, formatDate(r.date), r.category, r.title, r.account, `Rs.${r.amount.toLocaleString('en-IN')}`];
+      doc.setFontSize(8.2);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(15, 23, 42);
+      let x = margin;
+      cols.forEach((c, ci) => {
+        const txt = String(vals[ci] || '').slice(0, ci === 3 ? 28 : 16);
+        doc.text(txt, c.align === 'right' ? x + c.w - 4 : x + 4, y + 13, c.align === 'right' ? { align: 'right' } : undefined);
+        x += c.w;
+      });
+      y += rowH;
+    });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Total Expenses: Rs.${total.toLocaleString('en-IN')}`, margin, Math.min(y + 20, pageH - 20));
+    doc.save(`MBMitra_Expenses_${cbDate}.pdf`);
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Exported ${filteredExpenses.length} expense(s)`, showConfirmButton: false, timer: 1300 });
+  };
+
   return (
     <div className="crm-billbook-container">
       {/* 1. Header Banner */}
@@ -418,87 +737,136 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
           <div className="crm-billbook-top-actions">
             <button
               type="button"
+              className={`crm-billbook-blur-btn ${blurBalances ? 'is-blurred' : ''}`}
+              onClick={toggleBlurBalances}
+              title="Blur/mask sensitive cash and bank balances from walk-in customers"
+            >
+              <span>{blurBalances ? '👁️' : '🙈'}</span> {blurBalances ? 'Show Balances' : 'Blur Balances'}
+            </button>
+            <button
+              type="button"
+              className="crm-billbook-refresh-btn"
+              onClick={handleEditOpeningBalance}
+              title="Set opening cash balance"
+            >
+              <span>💵</span> Opening: <span className={blurCls}>{formatInr(cashbookData?.cashDrawer?.openingCashBalance || 0)}</span>
+            </button>
+            <button
+              type="button"
+              className="crm-billbook-fast-btn"
+              onClick={() => { setFastEntryMode(''); setShowFastEntry(true); }}
+              title="Add new billing or cash entry"
+            >
+              <span>⚡</span> Fast Entry
+            </button>
+            <button
+              type="button"
               className="crm-billbook-refresh-btn"
               onClick={handleRefreshAll}
               title="Refresh revenue calculations"
             >
-              <span>🔄</span> Refresh Data
+              <span>🔄</span> Refresh
             </button>
           </div>
         </div>
 
         <div className="crm-billbook-header-intro">
-          <h2>My Bill Book — Revenue & Business Ledger</h2>
-          <p>
-            Monitor business earnings, analyze customer-level billing records, and track monthly revenue performance from existing issued customer bills.
-          </p>
+          <h2>My Bill Book</h2>
+          <p>Quick billing, cash drawer, bank/wallet balances, and profit reports.</p>
         </div>
 
-        {/* 2. Top 4 Revenue Summary Cards */}
+        {/* 2. Top 4 Simple Balance Cards (mirrors client handover notes) */}
         <div className="crm-revenue-cards-grid">
-          {/* Card A: Total Revenue */}
+          {/* Card A: Cash Balance */}
+          <div className="crm-rev-card card-orange">
+            <div className="rev-card-top">
+              <span className="rev-card-badge">Cash</span>
+              <span className="rev-card-icon">💵</span>
+            </div>
+            <div className="rev-card-body">
+              <span className="rev-card-label">Cash Balance</span>
+              <h3 className={`rev-card-value ${blurCls}`}>{loadingCashbook ? '...' : formatInr(cashbookData?.cashDrawer?.remainingCashBalance || 0)}</h3>
+              <p className="rev-card-sub">
+                In <span className={blurCls}>+{formatInr(cashbookData?.today?.cashIn || 0)}</span> • Out <span className={blurCls}>−{formatInr(cashbookData?.today?.cashOut || 0)}</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Card B: Online Balance (Banks + Wallets + MB Mitra) */}
+          <div className="crm-rev-card card-purple">
+            <div className="rev-card-top">
+              <span className="rev-card-badge">Online</span>
+              <span className="rev-card-icon">🏦</span>
+            </div>
+            <div className="rev-card-body">
+              <span className="rev-card-label">Online Balance</span>
+              <h3 className={`rev-card-value ${blurCls}`}>
+                {loadingCashbook ? '...' : formatInr(cashbookData?.totals?.totalOnlineBalance || 0)}
+              </h3>
+              <p className="rev-card-sub">
+                Bank: <span className={blurCls}>{formatInr(cashbookData?.totals?.totalBankBalance || 0)}</span> ({(cashbookData?.accounts || []).length} acct)
+              </p>
+            </div>
+          </div>
+
+          {/* Card C: MB Mitra Wallet Balance (Live) */}
+          <div className="crm-rev-card card-blue">
+            <div className="rev-card-top">
+              <span className="rev-card-badge">Portal Wallet</span>
+              <span className="rev-card-icon">🟠</span>
+            </div>
+            <div className="rev-card-body">
+              <span className="rev-card-label">MB Mitra Wallet</span>
+              <h3 className={`rev-card-value ${blurCls}`}>
+                {loadingCashbook ? '...' : formatInr(cashbookData?.totals?.mbMitraWalletBalance || 0)}
+              </h3>
+              <p className="rev-card-sub">Live balance (auto-synced)</p>
+            </div>
+          </div>
+
+          {/* Card D: Total Remaining Money (Cash + Online) */}
           <div className="crm-rev-card card-emerald">
             <div className="rev-card-top">
-              <span className="rev-card-badge">Lifetime</span>
+              <span className="rev-card-badge">Remaining</span>
               <span className="rev-card-icon">💰</span>
             </div>
             <div className="rev-card-body">
-              <span className="rev-card-label">Total Revenue</span>
-              <h3 className="rev-card-value">{loadingSummary ? '...' : formatInr(summary.totalRevenue)}</h3>
-              <p className="rev-card-sub">Earned from all issued customer bills</p>
-            </div>
-          </div>
-
-          {/* Card B: This Month's Revenue */}
-          <div className="crm-rev-card card-orange">
-            <div className="rev-card-top">
-              <span className="rev-card-badge">{summary.currentMonthName} {summary.currentYear}</span>
-              <span className="rev-card-icon">📅</span>
-            </div>
-            <div className="rev-card-body">
-              <span className="rev-card-label">This Month's Revenue</span>
-              <h3 className="rev-card-value">{loadingSummary ? '...' : formatInr(summary.thisMonthRevenue)}</h3>
-              <p className="rev-card-sub">{summary.thisMonthBills} bill(s) generated this month</p>
-            </div>
-          </div>
-
-          {/* Card C: Total Customers */}
-          <div className="crm-rev-card card-purple">
-            <div className="rev-card-top">
-              <span className="rev-card-badge">Billed Clients</span>
-              <span className="rev-card-icon">👥</span>
-            </div>
-            <div className="rev-card-body">
-              <span className="rev-card-label">Total Customers</span>
-              <h3 className="rev-card-value">{loadingSummary ? '...' : summary.totalCustomers}</h3>
-              <p className="rev-card-sub">Unique clients with at least 1 bill</p>
-            </div>
-          </div>
-
-          {/* Card D: Total Bills */}
-          <div className="crm-rev-card card-blue">
-            <div className="rev-card-top">
-              <span className="rev-card-badge">Generated Invoices</span>
-              <span className="rev-card-icon">🧾</span>
-            </div>
-            <div className="rev-card-body">
-              <span className="rev-card-label">Total Bills</span>
-              <h3 className="rev-card-value">{loadingSummary ? '...' : summary.totalBills}</h3>
-              <p className="rev-card-sub">Original PDF invoices issued to date</p>
+              <span className="rev-card-label">Total Remaining Money</span>
+              <h3 className={`rev-card-value ${blurCls}`}>
+                {loadingCashbook ? '...' : formatInr(cashbookData?.totals?.totalLiquidBalance || 0)}
+              </h3>
+              <p className="rev-card-sub">
+                {(cashbookData?.today?.profit || 0) >= 0 ? (
+                  <>Today&apos;s Profit: <strong className={blurCls}>{formatInr(cashbookData?.today?.profit || 0)}</strong></>
+                ) : (
+                  <>Today&apos;s Net Loss: <strong className={blurCls} style={{ color: '#dc2626' }}>{formatInr(Math.abs(cashbookData?.today?.profit || 0))}</strong></>
+                )}
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Main Navigation Tab Strip */}
+      {/* 3. Main Navigation Tab Strip (4 clean, zero-duplication tabs) */}
       <div className="crm-billbook-tabs-strip">
         <button
           type="button"
-          className={`crm-billbook-tab-btn ${activeTab === 'transactions' ? 'active' : ''}`}
-          onClick={() => setActiveTab('transactions')}
+          className={`crm-billbook-tab-btn ${activeTab === 'cashbook' ? 'active' : ''}`}
+          onClick={() => setActiveTab('cashbook')}
         >
-          <span>💸</span> Financial Transactions
-          <span className="tab-count-pill">{financialTransactions.length}</span>
+          Cash Book
+          <span className="tab-count-pill">{(cashbookData?.period?.entriesCount || 0) + (cashbookData?.period?.billsCount || 0) + (cashbookData?.period?.txnsCount || 0)}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`crm-billbook-tab-btn ${activeTab === 'expenses' ? 'active' : ''}`}
+          onClick={() => setActiveTab('expenses')}
+        >
+          Expenses
+          <span className="tab-count-pill" style={unifiedExpenses.length > 0 ? { background: '#fee2e2', color: '#b91c1c' } : {}}>
+            {unifiedExpenses.length}
+          </span>
         </button>
 
         <button
@@ -506,7 +874,7 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
           className={`crm-billbook-tab-btn ${activeTab === 'profit_loss' ? 'active' : ''}`}
           onClick={() => setActiveTab('profit_loss')}
         >
-          <span>📊</span> Profit &amp; Loss Analytics
+          Profit &amp; Loss
         </button>
 
         <button
@@ -514,28 +882,66 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
           className={`crm-billbook-tab-btn ${activeTab === 'customers' ? 'active' : ''}`}
           onClick={() => setActiveTab('customers')}
         >
-          <span>👥</span> Customer-wise Revenue
+          Customers
           <span className="tab-count-pill">{customers.length}</span>
         </button>
 
         <button
           type="button"
-          className={`crm-billbook-tab-btn ${activeTab === 'bills' ? 'active' : ''}`}
-          onClick={() => setActiveTab('bills')}
+          className={`crm-billbook-tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('settings')}
         >
-          <span>🧾</span> All Bills History
-          <span className="tab-count-pill">{bills.length}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`crm-billbook-tab-btn ${activeTab === 'monthly' ? 'active' : ''}`}
-          onClick={() => setActiveTab('monthly')}
-        >
-          <span>📈</span> Monthly Revenue Analysis
-          <span className="tab-count-pill">{monthlyAnalysis.length} mos</span>
+          Settings
+          <span className="tab-count-pill">{billingCategories.length}</span>
         </button>
       </div>
+
+      {/* ======================================================================
+          UNIFIED TAB: CASH BOOK (Work, Transfers, Bills, Opening & Wallets)
+          ====================================================================== */}
+      {canViewLedger && activeTab === 'cashbook' && (
+        <BillingCashBookTab
+          cashbook={cashbookData}
+          loading={loadingCashbook}
+          blurBalances={blurBalances}
+          filterMode={cbFilterMode}
+          setFilterMode={setCbFilterMode}
+          filterDate={cbDate}
+          setFilterDate={setCbDate}
+          filterMonth={cbMonth}
+          setFilterMonth={setCbMonth}
+          filterYear={cbYear}
+          setFilterYear={setCbYear}
+          customStart={cbCustomStart}
+          setCustomStart={setCbCustomStart}
+          customEnd={cbCustomEnd}
+          setCustomEnd={setCbCustomEnd}
+          onOpenFastEntry={() => { setFastEntryMode(''); setShowFastEntry(true); }}
+          onRefresh={handleRefreshAll}
+          retailerId={activeRetailerId}
+          onEditOpeningBalance={handleEditOpeningBalance}
+          moneyTransactions={financialTransactions}
+          customerBills={bills}
+          onViewPdf={handleViewPdf}
+          onDownloadPdf={handleDownloadPdf}
+          onPrintBill={(rawEntry) => setInvoiceModalEntry(rawEntry)}
+        />
+      )}
+
+      {/* ======================================================================
+          NEW TAB: DYNAMIC WORK CATEGORIES, CUSTOM FIELDS & RATE CHART
+          ====================================================================== */}
+      {canViewLedger && activeTab === 'settings' && (
+        <BillingSettingsTab
+          categories={billingCategories}
+          rateChart={rateChart}
+          config={billingConfig}
+          retailerId={activeRetailerId}
+          onRefresh={async () => {
+            await Promise.all([fetchBillingMeta(), fetchCashbook()]);
+          }}
+        />
+      )}
 
       {/* ======================================================================
           TAB A: FINANCIAL TRANSACTIONS (16 EXACT REQUIRED COLUMNS)
@@ -799,47 +1205,271 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
       )}
 
       {/* ======================================================================
-          TAB B: PROFIT & LOSS ANALYTICS (Day Wise & Month Wise Pie Chart)
+          DEDICATED TAB: EXPENSES (Synced Period + Merged Quick & Legacy)
+          ====================================================================== */}
+      {canViewLedger && activeTab === 'expenses' && (() => {
+        const totalExp = filteredExpenses.reduce((s, r) => s + r.amount, 0);
+        const expByCat = Array.from(
+          filteredExpenses.reduce((map, r) => {
+            map.set(r.category, (map.get(r.category) || 0) + r.amount);
+            return map;
+          }, new Map()).entries()
+        ).sort((a, b) => b[1] - a[1]);
+
+        const handleRemoveExpense = async (row) => {
+          const confirm = await Swal.fire({
+            title: `Remove ${row.id}?`,
+            text: `Removes "${row.title} (${formatInr(row.amount)})" from this list while keeping balance history preserved.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            confirmButtonText: 'Remove'
+          });
+          if (!confirm.isConfirmed) return;
+          const res = await apiFetch(`/api/crm/billing/entries/${row.rawId}`, {
+            method: 'DELETE',
+            headers: { 'x-retailer-id': activeRetailerId, 'x-user-id': activeRetailerId }
+          });
+          const data = await res.json();
+          if (data.success) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Expense row removed', showConfirmButton: false, timer: 1200 });
+            await Promise.all([fetchCashbook(), fetchProfitLoss()]);
+          }
+        };
+
+        return (
+          <div className="crm-billbook-section">
+            {/* Shared Period Filter Toolbar */}
+            <div className="pl-controls-card" style={{ marginBottom: '12px' }}>
+              <div className="pl-mode-switch">
+                <button type="button" className={`pl-switch-btn ${cbFilterMode === 'day' ? 'active' : ''}`} onClick={() => setCbFilterMode('day')}>📅 Day</button>
+                <button type="button" className={`pl-switch-btn ${cbFilterMode === 'month' ? 'active' : ''}`} onClick={() => setCbFilterMode('month')}>📆 Monthly</button>
+                <button type="button" className={`pl-switch-btn ${cbFilterMode === 'custom' ? 'active' : ''}`} onClick={() => setCbFilterMode('custom')}>🗓️ Custom</button>
+              </div>
+              <div className="pl-picker-group">
+                {cbFilterMode === 'day' && (
+                  <input type="date" className="crm-date-input" value={cbDate} onChange={(e) => setCbDate(e.target.value)} />
+                )}
+                {cbFilterMode === 'month' && (
+                  <>
+                    <select className="crm-filter-select" value={cbMonth} onChange={(e) => setCbMonth(Number(e.target.value))}>
+                      {MONTHS_LIST.filter((m) => m.value !== 'ALL').map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                    </select>
+                    <select className="crm-filter-select" value={cbYear} onChange={(e) => setCbYear(Number(e.target.value))}>
+                      {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                  </>
+                )}
+                {cbFilterMode === 'custom' && (
+                  <>
+                    <input type="date" className="crm-date-input" value={cbCustomStart} onChange={(e) => setCbCustomStart(e.target.value)} />
+                    <span style={{ color: '#94a3b8' }}>to</span>
+                    <input type="date" className="crm-date-input" value={cbCustomEnd} onChange={(e) => setCbCustomEnd(e.target.value)} />
+                  </>
+                )}
+                <div
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    background: totalExp > 0 ? '#fef2f2' : '#f8fafc',
+                    border: `1px solid ${totalExp > 0 ? '#fecaca' : '#e2e8f0'}`,
+                    color: totalExp > 0 ? '#b91c1c' : '#475569',
+                    fontWeight: 800,
+                    fontSize: '13.5px'
+                  }}
+                >
+                  Total: <span className={blurCls}>{formatInr(totalExp)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="crm-btn-primary"
+                  style={{ background: '#dc2626', border: 'none', padding: '7px 14px', fontSize: '12.5px' }}
+                  onClick={() => { setFastEntryMode('out'); setShowFastEntry(true); }}
+                >
+                  − Add Expense
+                </button>
+              </div>
+            </div>
+
+            {/* Search, Category Filter & Export Toolbar */}
+            <div className="crm-billbook-toolbar" style={{ marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <div className="crm-billbook-search-box" style={{ minWidth: '220px' }}>
+                <span className="search-icon">🔍</span>
+                <input
+                  type="text"
+                  placeholder="Search expense, category, account..."
+                  value={expenseSearch}
+                  onChange={(e) => setExpenseSearch(e.target.value)}
+                />
+                {expenseSearch && (
+                  <button type="button" className="search-clear-btn" onClick={() => setExpenseSearch('')}>✕</button>
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <select
+                  className="crm-filter-select"
+                  value={expenseCategoryFilter}
+                  onChange={(e) => setExpenseCategoryFilter(e.target.value)}
+                >
+                  <option value="ALL">All Categories ({unifiedExpenses.length})</option>
+                  {expenseCategoriesList.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="crm-btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px', fontWeight: 700, borderColor: '#bbf7d0', background: '#f0fdf4', color: '#15803d' }}
+                  onClick={handleExportExpensesExcel}
+                >
+                  📊 Excel
+                </button>
+                <button
+                  type="button"
+                  className="crm-btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px', fontWeight: 700, borderColor: '#fecaca', background: '#fef2f2', color: '#b91c1c' }}
+                  onClick={handleExportExpensesPdf}
+                >
+                  📄 PDF
+                </button>
+              </div>
+            </div>
+
+            {expByCat.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                {expByCat.map(([cat, amt]) => (
+                  <button
+                    type="button"
+                    key={cat}
+                    onClick={() => setExpenseCategoryFilter(expenseCategoryFilter === cat ? 'ALL' : cat)}
+                    style={{
+                      padding: '5px 12px',
+                      background: expenseCategoryFilter === cat ? '#fef2f2' : '#fff',
+                      border: `1px solid ${expenseCategoryFilter === cat ? '#f87171' : '#e2e8f0'}`,
+                      borderRadius: '999px',
+                      fontSize: '12px',
+                      color: '#334155',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <strong>{cat}:</strong> <span className={blurCls} style={{ color: '#dc2626', fontWeight: 700 }}>{formatInr(amt)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="crm-billbook-table-container">
+              <table className="crm-billbook-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Expense Details</th>
+                    <th>Operated By</th>
+                    <th>Paid From</th>
+                    <th style={{ textAlign: 'right' }}>Amount</th>
+                    <th style={{ textAlign: 'center', width: '70px' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredExpenses.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: 'center', padding: '44px', color: '#64748b' }}>
+                        <div style={{ fontSize: '30px', marginBottom: '6px' }}>🧾</div>
+                        <strong>No expenses logged for this period</strong>
+                        <p style={{ fontSize: '12.5px', marginTop: '4px' }}>
+                          Click <strong>− Add Expense</strong> to log rent, electricity, staff salary, paper/toner, or any shop payout.
+                        </p>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredExpenses.map((row) => (
+                      <tr key={row.key}>
+                        <td><code className="crm-uid-badge">{row.id}</code></td>
+                        <td><span className="crm-table-date">{formatDate(row.date)}</span></td>
+                        <td><span className="status-pill status-failed">{row.category}</span></td>
+                        <td>
+                          <strong>{row.title}</strong>
+                          {row.remarks && <div style={{ fontSize: '11px', color: '#64748b' }}>{row.remarks}</div>}
+                        </td>
+                        <td>{row.operatedBy}</td>
+                        <td><span className="crm-mode-badge">{row.account}</span></td>
+                        <td style={{ textAlign: 'right' }}>
+                          <strong className={`text-rose ${blurCls}`}>−{formatInr(row.amount)}</strong>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {row.canDelete && (
+                            <button
+                              type="button"
+                              className="cb-del-mini"
+                              onClick={() => handleRemoveExpense(row)}
+                              title="Remove expense row"
+                            >
+                              🗑️
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ======================================================================
+          TAB B: PROFIT & LOSS ANALYTICS (Simplified & Easy to Understand)
           ====================================================================== */}
       {activeTab === 'profit_loss' && (
         <div className="crm-billbook-section pl-section">
-          {/* Controls: Day Wise vs Month Wise */}
+          {/* Controls: Synced Period Filter (Day / Monthly / Custom) */}
           <div className="pl-controls-card">
             <div className="pl-mode-switch">
               <button
                 type="button"
-                className={`pl-switch-btn ${plMode === 'day' ? 'active' : ''}`}
-                onClick={() => setPlMode('day')}
+                className={`pl-switch-btn ${cbFilterMode === 'day' ? 'active' : ''}`}
+                onClick={() => setCbFilterMode('day')}
               >
-                📅 Day Wise Report
+                📅 Day Wise
               </button>
               <button
                 type="button"
-                className={`pl-switch-btn ${plMode === 'month' ? 'active' : ''}`}
-                onClick={() => setPlMode('month')}
+                className={`pl-switch-btn ${cbFilterMode === 'month' ? 'active' : ''}`}
+                onClick={() => setCbFilterMode('month')}
               >
-                📆 Month Wise Report
+                📆 Month Wise
+              </button>
+              <button
+                type="button"
+                className={`pl-switch-btn ${cbFilterMode === 'custom' ? 'active' : ''}`}
+                onClick={() => setCbFilterMode('custom')}
+              >
+                🗓️ Custom
               </button>
             </div>
 
             <div className="pl-picker-group">
-              {plMode === 'day' ? (
+              {cbFilterMode === 'day' && (
                 <div className="pl-input-wrap">
-                  <label>Select Date:</label>
+                  <label>Date:</label>
                   <input
                     type="date"
                     className="crm-date-input"
-                    value={plDate}
-                    onChange={(e) => setPlDate(e.target.value)}
+                    value={cbDate}
+                    onChange={(e) => setCbDate(e.target.value)}
                   />
                 </div>
-              ) : (
+              )}
+              {cbFilterMode === 'month' && (
                 <div className="pl-input-wrap">
-                  <label>Select Month &amp; Year:</label>
+                  <label>Month:</label>
                   <select
                     className="crm-filter-select"
-                    value={plMonth}
-                    onChange={(e) => setPlMonth(Number(e.target.value))}
+                    value={cbMonth}
+                    onChange={(e) => setCbMonth(Number(e.target.value))}
                   >
                     {MONTHS_LIST.filter(m => m.value !== 'ALL').map(m => (
                       <option key={m.value} value={m.value}>{m.label}</option>
@@ -847,8 +1477,8 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
                   </select>
                   <select
                     className="crm-filter-select"
-                    value={plYear}
-                    onChange={(e) => setPlYear(Number(e.target.value))}
+                    value={cbYear}
+                    onChange={(e) => setCbYear(Number(e.target.value))}
                   >
                     {availableYears.map(y => (
                       <option key={y} value={y}>{y}</option>
@@ -856,74 +1486,137 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
                   </select>
                 </div>
               )}
+              {cbFilterMode === 'custom' && (
+                <div className="pl-input-wrap">
+                  <input type="date" className="crm-date-input" value={cbCustomStart} onChange={(e) => setCbCustomStart(e.target.value)} />
+                  <span style={{ color: '#94a3b8' }}>to</span>
+                  <input type="date" className="crm-date-input" value={cbCustomEnd} onChange={(e) => setCbCustomEnd(e.target.value)} />
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="crm-btn-primary"
+                style={{ background: '#dc2626', border: 'none', padding: '7px 12px', fontSize: '12.5px' }}
+                onClick={() => { setFastEntryMode('out'); setShowFastEntry(true); }}
+              >
+                − Add Expense
+              </button>
 
               <button
                 type="button"
                 className="crm-billbook-refresh-btn"
-                onClick={fetchProfitLoss}
-                title="Calculate profit & loss"
+                onClick={() => { fetchCashbook(); fetchProfitLoss(); }}
+                title="Refresh Profit & Loss"
               >
-                <span>🔄</span> Recalculate
+                <span>🔄</span> Refresh
               </button>
             </div>
           </div>
 
-          {/* Profit & Loss Headline Cards */}
-          {profitLossData && (
-            <div className="pl-kpi-grid">
-              <div className="pl-kpi-card pl-card-profit">
-                <span className="pl-kpi-icon">📈</span>
-                <div className="pl-kpi-data">
-                  <span className="pl-kpi-label">Total Profit</span>
-                  <h3 className="pl-kpi-val text-emerald">
-                    {formatInr(profitLossData.summary.netProfit)}
-                  </h3>
-                  <span className="pl-kpi-percent">
-                    Profit Margin: <strong>{profitLossData.summary.profitPercentage}%</strong>
-                  </span>
+          {/* Simple Visual Formula: How Profit & Loss Works */}
+          {profitLossData && (() => {
+            const s = profitLossData.summary;
+            const totalExpVal = Number(s.totalExpenses || 0);
+            const hasExp = totalExpVal > 0;
+            const isNetProfit = Number(s.netProfit || 0) >= Number(s.netLoss || 0);
+            const netAmt = isNetProfit ? Number(s.netProfit || 0) : Number(s.netLoss || 0);
+            return (
+              <>
+                <div
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    padding: '12px 16px',
+                    marginBottom: '12px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '13.5px', color: '#0f172a' }}>
+                    <span><strong>Earned:</strong> <span className={`text-emerald ${blurCls}`} style={{ fontWeight: 800 }}>{formatInr(s.totalIncome)}</span></span>
+                    <span style={{ fontWeight: 900, color: '#64748b' }}>−</span>
+                    <span>
+                      <strong>Expenses:</strong>{' '}
+                      <span className={`${hasExp ? 'text-rose' : ''} ${blurCls}`} style={{ fontWeight: 800, color: hasExp ? undefined : '#475569' }}>
+                        {formatInr(totalExpVal)}
+                      </span>
+                    </span>
+                    <span style={{ fontWeight: 900, color: '#64748b' }}>=</span>
+                    <span
+                      style={{
+                        padding: '3px 10px',
+                        borderRadius: '999px',
+                        fontWeight: 800,
+                        background: isNetProfit ? '#dcfce7' : '#fee2e2',
+                        color: isNetProfit ? '#166534' : '#991b1b'
+                      }}
+                    >
+                      {isNetProfit ? 'Profit: ' : 'Net Loss: '}
+                      <span className={blurCls}>{formatInr(netAmt)}</span>
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                    <strong>How it works:</strong> Service Profit (<em>Charged − Portal Fee</em>) + Commission + Bills − Expenses
+                  </div>
                 </div>
-              </div>
 
-              <div className="pl-kpi-card pl-card-loss">
-                <span className="pl-kpi-icon">📉</span>
-                <div className="pl-kpi-data">
-                  <span className="pl-kpi-label">Total Loss</span>
-                  <h3 className="pl-kpi-val text-rose">
-                    {formatInr(profitLossData.summary.netLoss)}
-                  </h3>
-                  <span className="pl-kpi-percent">
-                    Loss Deficit: <strong>{profitLossData.summary.lossPercentage}%</strong>
-                  </span>
-                </div>
-              </div>
+                {/* 3 Clear Equal-Height KPI Cards */}
+                <div className="pl-kpi-3-grid">
+                  <div className="pl-kpi-card pl-card-income">
+                    <span className="pl-kpi-icon">💰</span>
+                    <div className="pl-kpi-data">
+                      <span className="pl-kpi-label">1. Money Earned (Income)</span>
+                      <h3 className={`pl-kpi-val ${blurCls}`}>{formatInr(s.totalIncome)}</h3>
+                      <span className="pl-kpi-sub">
+                        Service Profit <span className={blurCls}>{formatInr(s.serviceProfit || 0)}</span> • Bills <span className={blurCls}>{formatInr(s.billingRevenue || 0)}</span> • Comm <span className={blurCls}>{formatInr(s.commissionIncome || 0)}</span>
+                      </span>
+                    </div>
+                  </div>
 
-              <div className="pl-kpi-card pl-card-income">
-                <span className="pl-kpi-icon">💰</span>
-                <div className="pl-kpi-data">
-                  <span className="pl-kpi-label">Total Income</span>
-                  <h3 className="pl-kpi-val">
-                    {formatInr(profitLossData.summary.totalIncome)}
-                  </h3>
-                  <span className="pl-kpi-sub">
-                    Commissions ({formatInr(profitLossData.summary.commissionIncome)}) + Bills ({formatInr(profitLossData.summary.billingRevenue)})
-                  </span>
-                </div>
-              </div>
+                  <div className="pl-kpi-card pl-card-expenses">
+                    <span className="pl-kpi-icon">🧾</span>
+                    <div className="pl-kpi-data">
+                      <span className="pl-kpi-label">2. Money Spent (Expenses)</span>
+                      <h3
+                        className={`pl-kpi-val ${hasExp ? 'text-rose' : ''} ${blurCls}`}
+                        style={{ color: hasExp ? undefined : '#475569' }}
+                      >
+                        {formatInr(totalExpVal)}
+                      </h3>
+                      <span className="pl-kpi-sub">
+                        {hasExp ? `${s.expensesCount} entry(s)` : 'No expenses logged'} •{' '}
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('expenses')}
+                          style={{ border: 'none', background: 'none', padding: 0, color: '#ea580c', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                        >
+                          Manage Expenses →
+                        </button>
+                      </span>
+                    </div>
+                  </div>
 
-              <div className="pl-kpi-card pl-card-expenses">
-                <span className="pl-kpi-icon">🧾</span>
-                <div className="pl-kpi-data">
-                  <span className="pl-kpi-label">Total Expenses</span>
-                  <h3 className="pl-kpi-val text-rose">
-                    {formatInr(profitLossData.summary.totalExpenses)}
-                  </h3>
-                  <span className="pl-kpi-sub">
-                    {profitLossData.summary.expensesCount} shop expense entries
-                  </span>
+                  <div className={`pl-kpi-card ${isNetProfit ? 'pl-card-profit' : 'pl-card-loss'}`}>
+                    <span className="pl-kpi-icon">{isNetProfit ? '✅' : '📉'}</span>
+                    <div className="pl-kpi-data">
+                      <span className="pl-kpi-label">3. {isNetProfit ? 'Net Profit' : 'Net Loss'}</span>
+                      <h3 className={`pl-kpi-val ${isNetProfit ? 'text-emerald' : 'text-rose'} ${blurCls}`}>
+                        {isNetProfit ? '+' : '−'}{formatInr(netAmt)}
+                      </h3>
+                      <span className="pl-kpi-percent">
+                        {isNetProfit ? <>Margin: <strong>{s.profitPercentage}%</strong></> : <>Loss: <strong>{s.lossPercentage}%</strong></>}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
+              </>
+            );
+          })()}
 
           {/* Graphical Representation: Interactive Donut / Pie Chart */}
           <div className="pl-graph-section">
@@ -959,7 +1652,8 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
                     const slices = [
                       { label: 'Commission Earnings', value: s.commissionIncome || 0, color: '#7c3aed' },
                       { label: 'Customer Bills Revenue', value: s.billingRevenue || 0, color: '#0284c7' },
-                      { label: 'Business Expenses', value: s.totalExpenses || 0, color: '#ef4444' }
+                      { label: 'Service Profit (Rate Chart)', value: Math.max(0, s.serviceProfit || 0), color: '#10b981' },
+                      { label: 'Business Expenses / Cash-Out', value: s.totalExpenses || 0, color: '#ef4444' }
                     ].filter(sl => sl.value > 0);
 
                     const totalVal = slices.reduce((acc, sl) => acc + sl.value, 0);
@@ -1109,6 +1803,50 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
                       </div>
                     )}
                   </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Merged Monthly Revenue Trend Chart & Table */}
+          <div className="crm-chart-card" style={{ marginTop: '18px' }}>
+            <div className="crm-chart-header">
+              <div className="crm-chart-title-wrap">
+                <span className="crm-chart-icon">📈</span>
+                <div>
+                  <h4>Monthly Revenue Trend</h4>
+                  <p>Billing performance across calendar months</p>
+                </div>
+              </div>
+              <span className={`crm-chart-summary-badge ${blurCls}`}>
+                Total: {formatInr(filteredMonthlyRecords.reduce((s, m) => s + m.totalRevenue, 0))}
+              </span>
+            </div>
+
+            {filteredMonthlyRecords.length === 0 ? (
+              <div className="crm-chart-empty">
+                <span>📉</span>
+                <p>No monthly billing data recorded yet.</p>
+              </div>
+            ) : (
+              <div className="crm-chart-bars-container">
+                <div className="crm-chart-bars-wrap">
+                  {filteredMonthlyRecords.map((m) => {
+                    const heightPercent = Math.max(12, Math.round((m.totalRevenue / maxMonthlyRevenue) * 100));
+                    return (
+                      <div key={m.key} className="crm-chart-col">
+                        <div className={`crm-bar-label-top ${blurCls}`}>{formatInr(m.totalRevenue)}</div>
+                        <div className="crm-bar-track">
+                          <div
+                            className="crm-bar-fill"
+                            style={{ height: `${heightPercent}%` }}
+                            title={`${m.fullLabel}: ${formatInr(m.totalRevenue)} (${m.totalBills} bills, ${m.totalCustomers} clients)`}
+                          />
+                        </div>
+                        <div className="crm-bar-label-bottom">{m.monthLabel}</div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1929,6 +2667,43 @@ export default function MyBillBookView({ user, onBack, userPermissions }) {
           </div>
         </div>
       )}
+
+      {/* ======================================================================
+          MODAL 3: FAST ENTRY MODAL
+          ====================================================================== */}
+      <BillingQuickEntryModal
+        isOpen={showFastEntry && isActiveTab}
+        initialDirection={fastEntryMode}
+        onClose={() => setShowFastEntry(false)}
+        onSaved={async () => {
+          await Promise.all([fetchCashbook(), fetchProfitLoss(), fetchCustomers(), fetchFinancialTransactions()]);
+        }}
+        retailerId={activeRetailerId}
+        categories={billingCategories}
+        rateChart={rateChart}
+        accounts={cashbookData?.accounts || []}
+        customFields={billingConfig?.customFields || []}
+        operators={billingOperators}
+        defaultCustomerLabel={billingConfig?.defaultCustomerName || 'As a Customer'}
+      />
+
+      {/* ======================================================================
+          MODAL 4: PRINTABLE NON-GST BILL BOOK (MB Mitra One Template)
+          ====================================================================== */}
+      <BillInvoiceModal
+        isOpen={Boolean(invoiceModalEntry)}
+        entry={invoiceModalEntry}
+        retailerId={activeRetailerId}
+        onClose={() => setInvoiceModalEntry(null)}
+        onUpdated={async (updatedEntry) => {
+          setInvoiceModalEntry(updatedEntry);
+          await Promise.all([fetchCashbook(), fetchProfitLoss(), fetchCustomers(), fetchFinancialTransactions()]);
+        }}
+        onOpenLegacyPdf={(billNo) => {
+          setInvoiceModalEntry(null);
+          handleViewPdf(billNo);
+        }}
+      />
     </div>
   );
 }

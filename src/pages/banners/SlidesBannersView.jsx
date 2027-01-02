@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import Swal from 'sweetalert2';
 
-const API_URL = process.env.REACT_APP_API_URL || '';
+const API_URL = process.env.REACT_APP_API_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' ? 'https://api.mbmitra.in' : 'http://localhost:5000');
 const resolveAssetUrl = (value) => /^https?:\/\//i.test(value || '') ? value : `${API_URL}${value || ''}`;
 
 const SlidesBannersView = () => {

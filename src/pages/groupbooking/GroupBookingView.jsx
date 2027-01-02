@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+import { API_URL } from '../../utils/apiClient';
 
 const CATEGORIES = [
   { id: 'Bus', label: 'Bus Group Booking', icon: '🚌' },
@@ -37,7 +36,7 @@ const getAuthHeaders = () => {
 const resolveFileUrl = (path) => {
   if (!path) return '';
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  return `${API_BASE}${path}`;
+  return `${API_URL}${path}`;
 };
 
 export default function GroupBookingView() {
@@ -67,7 +66,7 @@ export default function GroupBookingView() {
   const fetchMyRequests = useCallback(async () => {
     setLoadingRequests(true);
     try {
-      const res = await fetch(`${API_BASE}/api/group-bookings/my-requests`, {
+      const res = await fetch(`${API_URL}/api/group-bookings/my-requests`, {
         headers: getAuthHeaders(),
       });
       const data = await res.json();
@@ -83,7 +82,7 @@ export default function GroupBookingView() {
 
   useEffect(() => {
     fetchMyRequests();
-    fetch(`${API_BASE}/api/group-bookings/config`)
+    fetch(`${API_URL}/api/group-bookings/config`)
       .then((r) => r.json())
       .then((d) => {
         if (d.success && d.data) setDefaultServiceFee(Number(d.data.defaultServiceFee || 0));
@@ -133,7 +132,7 @@ export default function GroupBookingView() {
         formData.append('attachment', attachment);
       }
 
-      const res = await fetch(`${API_BASE}/api/group-bookings/submit`, {
+      const res = await fetch(`${API_URL}/api/group-bookings/submit`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: formData,
@@ -165,7 +164,7 @@ export default function GroupBookingView() {
   const handleRespondQuote = async (id, action) => {
     setActionLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/group-bookings/${id}/respond-quote`, {
+      const res = await fetch(`${API_URL}/api/group-bookings/${id}/respond-quote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ action }),
@@ -188,7 +187,7 @@ export default function GroupBookingView() {
   const handlePayNow = async (id) => {
     setActionLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/group-bookings/${id}/pay`, {
+      const res = await fetch(`${API_URL}/api/group-bookings/${id}/pay`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       });

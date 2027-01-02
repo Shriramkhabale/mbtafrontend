@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Login from './pages/login/Login';
 import Dashboard from './pages/dashboard/Dashboard';
 import PublicFeedbackPage from './pages/feedback/PublicFeedbackPage';
+import PublicRetailerProfile from './pages/dashboard/PublicRetailerProfile';
 import AdminPanel from './pages/admin/AdminPanel';
 import AdminLogin from './pages/admin/AdminLogin';
 import AdminJobsPage from './pages/admin/jobs/AdminJobsPage';
@@ -62,6 +63,8 @@ function App() {
           <Route path="/marketplace" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
           <Route path="/job-updates" element={<RequireUserAuth><Dashboard /></RequireUserAuth>} />
             <Route path="/feedback/:token" element={<PublicFeedbackPage />} />
+            <Route path="/shop/:slug" element={<PublicRetailerProfile />} />
+            <Route path="/:retailerId/Profile" element={<PublicRetailerProfile />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin-panel" element={<AdminPanel />} />
             <Route path="/admin-jobs" element={<AdminJobsPage />} />
